@@ -1,0 +1,85 @@
+version: '3'
+
+silent: true
+
+env:
+  PATH_EXE: ./bin
+  PATH_MAIN: ./cmd/bot
+  PATH_CONFIG: ./config/config.yaml
+  PORT: 8080
+  COVERAGE_FILE: coverage.out
+
+dotenv: ['.env', '{{.PATH_CONFIG}}/.env']
+
+vars:
+  MODULES: agent bot report scrapper
+
+tasks:
+  help:
+    desc: Display usage information
+    cmds:
+      - echo "Available commands:"
+      - echo "  task build        - Build all modules ({{.MODULES}})"
+      - echo "  task build_agent  - Build agent module"
+      - echo "  task build_bot    - Build bot module" 
+      - echo "  task build_report - Build report module"
+      - echo "  task build_scrapper - Build scrapper module"
+      - echo "  task test         - Run all tests"
+      - echo "  task run          - Run the application (bot)"
+      - echo "  task air          - Run air"
+
+  build:
+    desc: Build all modules
+    cmds:
+      - echo "Building all modules {{.MODULES}}"
+      - task: build_agent
+      - task: build_bot
+      - task: build_report
+      - task: build_scrapper
+
+  build_agent:
+    desc: Build agent module  
+    cmds:
+      - echo "Building module agent"
+
+      - go build -o {{.PATH_EXE}}/agent.exe ./cmd/agent
+
+  build_bot:
+    desc: Build bot module
+    cmds:
+      - echo "Building module bot"
+
+      - go build -o {{.PATH_EXE}}/bot.exe ./cmd/bot
+
+  build_report:
+    desc: Build report module
+    cmds:
+      - echo "Building module report"
+
+      - go build -o {{.PATH_EXE}}/report.exe ./cmd/report
+
+  build_scrapper:
+    desc: Build scrapper module
+    cmds:
+      - echo "Building module scrapper"
+
+      - go build -o {{.PATH_EXE}}/scrapper.exe ./cmd/scrapper
+
+  test:
+    desc: Run all tests
+    cmds:
+      - go test -coverpkg='gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/...' --race -count=1 -coverprofile='{{.COVERAGE_FILE}}' ./...
+      - go tool cover -func='{{.COVERAGE_FILE}}'
+
+  run:
+    desc: Run the application (bot)
+    cmds:
+      - echo "Run the application"
+      - go run {{.PATH_MAIN}}/main.go
+
+  air:
+    desc: Run air
+    deps: [test]
+    cmds:
+      - echo "Run air"
+      - air -d
