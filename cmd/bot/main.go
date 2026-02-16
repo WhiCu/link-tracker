@@ -1,5 +1,7 @@
-package main
+package bot
+
+import "fmt"
 
 func main() {
-	// TODO
+	fmt.Println("Bot is running!")
 }
