@@ -1,6 +1,6 @@
 version: '3'
 
-silent: true
+silent: false
 
 env:
   PATH_EXE: ./bin
