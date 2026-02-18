@@ -1,0 +1,9 @@
+telegram_server:
+
+logger:
+  level: "info" 
+  path: "logs/school-museum.log"
+  size: 128
+  age: 7
+  backups: 16
+  compress: true
