@@ -1,7 +1,10 @@
-package bot
+package main
 
-import "fmt"
+import (
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/di"
+	"go.uber.org/fx"
+)
 
 func main() {
-	fmt.Println("Bot is running!")
+	fx.New(di.App()).Run()
 }
