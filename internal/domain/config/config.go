@@ -1,7 +1,11 @@
 package config
 
 type TelegramServerConfig struct {
-	Token string `env:"TELEGRAM_TOKEN" env-required:"true"`
+	Token      string `env:"TELEGRAM_TOKEN" env-required:"true"`
+	WorkerPool struct {
+		Workers   int `yaml:"workers" env:"TELEGRAM_WORKERS" env-default:"16"`
+		WorkerBuf int `yaml:"worker_buf" env:"TELEGRAM_WORKER_BUF" env-default:"100"`
+	} `yaml:"worker_pool"`
 }
 
 type LoggerConfig struct {
