@@ -4,8 +4,8 @@ tmp_dir = "tmp"
 
 [build]
   args_bin = []
-  bin = "./tmp/bin/main.exe"
-  cmd = "task build"
+  bin = "./bin/bot.exe"
+  cmd = "task build_bot"
   delay = 1000
   exclude_dir = ["assets", "tmp", "vendor", "testdata", "node_modules"]
   exclude_file = []

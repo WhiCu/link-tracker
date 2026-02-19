@@ -1,6 +1,7 @@
 package config
 
-type ServerConfig struct {
+type TelegramServerConfig struct {
+	Token string `env:"TELEGRAM_TOKEN" env-required:"true"`
 }
 
 type LoggerConfig struct {
@@ -13,6 +14,6 @@ type LoggerConfig struct {
 }
 
 type Config struct {
-	TelegramServer ServerConfig `yaml:"telegram_server"`
-	Logger         LoggerConfig `yaml:"logger"`
+	TelegramServer TelegramServerConfig `yaml:"telegram_server"`
+	Logger         LoggerConfig         `yaml:"logger"`
 }
