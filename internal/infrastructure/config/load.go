@@ -7,9 +7,7 @@ import (
 	"github.com/ilyakaznacheev/cleanenv"
 )
 
-const (
-	configPath = "PATH_CONFIG"
-)
+const configPath = "PATH_CONFIG"
 
 func Load() (*Config, error) {
 	const op = "config.Load"

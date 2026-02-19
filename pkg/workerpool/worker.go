@@ -1,4 +1,4 @@
-package worker
+package workerpool
 
 import (
 	"context"
@@ -16,31 +16,27 @@ type WorkerPool[T any] struct {
 	log *slog.Logger
 }
 
-func NewWorkerPool[T any](workers int, workerFn func(T) error, buf int, log *slog.Logger) *WorkerPool[T] {
-
+func New[T any](workers int, workerFn func(T) error, buf int, log *slog.Logger) *WorkerPool[T] {
 	wp := &WorkerPool[T]{
 		tasks:    make(chan T, buf),
 		workerFn: workerFn,
+		log:      log,
 	}
-
-	wp.log = log
 
 	wp.wg.Add(workers)
 	for i := range workers {
 		log := wp.log.With(slog.Int("workerID", i))
 		go func() {
 			defer wp.wg.Done()
-			var err error
 			log.Debug("worker started")
 			for task := range wp.tasks {
 				log.Debug("task received")
-				err = func() error {
+				err := func() error {
 					defer func() {
 						if r := recover(); r != nil {
 							log.WithGroup("panic").Error("recovered panic in worker", slog.Any("ERR", r))
 						}
 					}()
-
 					return workerFn(task)
 				}()
 				if err != nil {
@@ -51,12 +47,9 @@ func NewWorkerPool[T any](workers int, workerFn func(T) error, buf int, log *slo
 			log.Debug("worker stopped")
 		}()
 	}
-	wp.log.Debug("worcker pool created", slog.Int("workers", workers), slog.Int("buf", buf))
-	return wp
-}
 
-func (wp *WorkerPool[T]) AddLogger(log *slog.Logger) {
-	wp.log = log
+	wp.log.Debug("worker pool created", slog.Int("workers", workers), slog.Int("buf", buf))
+	return wp
 }
 
 func (wp *WorkerPool[T]) Serve(task T) bool {
