@@ -42,7 +42,7 @@ func App() fx.Option {
 				return log.With(slog.String("module", "bot")).WithGroup("bot")
 			}),
 			fx.Provide(bot.NewServer),
-			fx.Invoke((*bot.Server).Run),
+			fx.Invoke(func(_ *bot.Server) {}),
 		),
 
 		// StopFxModule(),

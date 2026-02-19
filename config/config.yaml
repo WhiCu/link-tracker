@@ -1,4 +1,7 @@
 telegram_server:
+  worker_pool:
+    workers: 4
+    worker_buf: 100
 
 logger:
   level: "debug" 

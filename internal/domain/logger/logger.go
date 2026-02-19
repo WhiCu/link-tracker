@@ -6,27 +6,31 @@ import (
 	"os"
 	"time"
 
-	"gitlab.com/greyxor/slogor"
+	"github.com/lmittmann/tint"
 )
 
 func MustInitLogger(level string) (slog.Handler, error) {
 	const op = "logger.MustInitLogger"
 
-	var log slog.Handler
-
-	out := os.Stdout
+	var lvl slog.Level
 
 	switch level {
 	case "debug":
-		log = slogor.NewHandler(out, slogor.SetLevel(slog.LevelDebug), slogor.SetTimeFormat(time.ANSIC))
+		lvl = slog.LevelDebug
 	case "info":
-		log = slogor.NewHandler(out, slogor.SetLevel(slog.LevelInfo), slogor.SetTimeFormat(time.ANSIC))
+		lvl = slog.LevelInfo
 	case "warn":
-		log = slogor.NewHandler(out, slogor.SetLevel(slog.LevelWarn), slogor.SetTimeFormat(time.ANSIC))
+		lvl = slog.LevelWarn
 	case "error":
-		log = slogor.NewHandler(out, slogor.SetLevel(slog.LevelError), slogor.SetTimeFormat(time.ANSIC))
+		lvl = slog.LevelError
 	default:
 		return nil, fmt.Errorf("%s: level - {%s} not in {debug, info, warn, error}", op, level)
 	}
-	return log, nil
+
+	handler := tint.NewHandler(os.Stdout, &tint.Options{
+		Level:      lvl,
+		TimeFormat: time.ANSIC,
+	})
+
+	return handler, nil
 }
