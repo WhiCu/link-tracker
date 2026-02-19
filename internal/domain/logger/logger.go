@@ -9,7 +9,7 @@ import (
 	"gitlab.com/greyxor/slogor"
 )
 
-func MustInitLogger(level string) slog.Handler {
+func MustInitLogger(level string) (slog.Handler, error) {
 	const op = "logger.MustInitLogger"
 
 	var log slog.Handler
@@ -26,7 +26,7 @@ func MustInitLogger(level string) slog.Handler {
 	case "error":
 		log = slogor.NewHandler(out, slogor.SetLevel(slog.LevelError), slogor.SetTimeFormat(time.ANSIC))
 	default:
-		panic(fmt.Sprintf("%s: level - {%s} not in {debug, info, warn, error}", op, level))
+		return nil, fmt.Errorf("%s: level - {%s} not in {debug, info, warn, error}", op, level)
 	}
-	return log
+	return log, nil
 }
