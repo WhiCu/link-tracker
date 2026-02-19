@@ -8,8 +8,8 @@ import (
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
-func GetLogger(cfg config.LoggerConfig) *slog.Logger {
-	h := make([]slog.Handler, 0, 2)
+func GetLogger(cfg config.LoggerConfig) (*slog.Logger, error) {
+	loggers := make([]slog.Handler, 0, 2)
 
 	if cfg.Path != "" {
 		logFile := &lumberjack.Logger{
@@ -21,12 +21,17 @@ func GetLogger(cfg config.LoggerConfig) *slog.Logger {
 			Compress:   cfg.Compress,
 		}
 
-		h = append(h, slog.NewJSONHandler(logFile, &slog.HandlerOptions{
+		loggers = append(loggers, slog.NewJSONHandler(logFile, &slog.HandlerOptions{
 			Level: slog.LevelDebug,
 		}))
 	}
 
-	h = append(h, MustInitLogger(cfg.Level))
+	defaultLogger, err := MustInitLogger(cfg.Level)
+	if err != nil {
+		return nil, err
+	}
 
-	return slog.New(slogmulti.Fanout(h...))
+	loggers = append(loggers, defaultLogger)
+
+	return slog.New(slogmulti.Fanout(loggers...)), nil
 }

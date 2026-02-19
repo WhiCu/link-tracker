@@ -1,17 +1,9 @@
 telegram_server:
-  worker_pool:
-    workers: 64
-    worker_buf: 256
-  timeout: 25
 
 logger:
   level: "debug" 
-  path: "logs/link-tracker.log"
+  path: "logs/school-museum.log"
   size: 128
   age: 7
   backups: 16
   compress: true
-
-di:
-  start_timeout: 20s
-  stop_timeout: 30s
