@@ -4,7 +4,7 @@ import (
 	"log/slog"
 
 	slogmulti "github.com/samber/slog-multi"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 

@@ -5,14 +5,13 @@ import (
 	"log/slog"
 )
 
-type NOPHandler struct {
-}
+type NOPHandler struct{}
 
 func (m NOPHandler) Enabled(_ context.Context, _ slog.Level) bool {
 	return false
 }
 
-func (m NOPHandler) Handle(_ context.Context, r slog.Record) error {
+func (m NOPHandler) Handle(_ context.Context, _ slog.Record) error {
 	return nil
 }
 
