@@ -5,6 +5,7 @@ import (
 	"log/slog"
 )
 
+// SlogLogger адаптирует *slog.Logger для интерфейса telegram-bot-api (Println/Printf).
 type SlogLogger struct {
 	Logger *slog.Logger
 }

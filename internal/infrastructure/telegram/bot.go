@@ -13,24 +13,20 @@ type Handler func(update tg.Update) error
 
 type Bot struct {
 	tg.BotAPI
-	timeout               int
-	commands              []tg.BotCommand
-	commandsHandlers      map[string]Handler
-	unknownCommandHandler Handler
-	handler               Handler
-	wp                    *workerpool.WorkerPool[tg.Update]
-	log                   *slog.Logger
-	done                  chan struct{} // сигнал о завершении Run()
+	commands         []tg.BotCommand
+	commandsHandlers map[string]Handler
+	handler          Handler
+	wp               *workerpool.WorkerPool[tg.Update]
+	log              *slog.Logger
+	done             chan struct{} // сигнал о завершении Run()
 }
 
 func New(log *slog.Logger, cfg config.TelegramServerConfig) (*Bot, error) {
 	bot := &Bot{
-		timeout:               cfg.Timeout,
-		log:                   log.WithGroup("bot"),
-		commandsHandlers:      make(map[string]Handler),
-		unknownCommandHandler: func(update tg.Update) error { return nil },
-		handler:               func(update tg.Update) error { return nil },
-		done:                  make(chan struct{}),
+		log:              log.WithGroup("bot"),
+		commandsHandlers: make(map[string]Handler),
+		handler:          func(update tg.Update) error { return nil },
+		done:             make(chan struct{}),
 	}
 
 	b, err := tg.NewBotAPI(cfg.Token)
@@ -52,10 +48,9 @@ func New(log *slog.Logger, cfg config.TelegramServerConfig) (*Bot, error) {
 			if u.Message.IsCommand() {
 				if handler, ok := bot.commandsHandlers[u.Message.Command()]; ok {
 					return handler(u)
-				} else {
-					return bot.unknownCommandHandler(u)
 				}
-
+				log.Debug("unknown command", slog.String("command", u.Message.Command()))
+				return nil
 			}
 			return bot.handler(u)
 		},
@@ -76,10 +71,6 @@ func (b *Bot) AddCommands(command string, description string, handler Handler) {
 	b.commandsHandlers[command] = handler
 }
 
-func (b *Bot) SetUnknownCommandHandler(handler Handler) {
-	b.unknownCommandHandler = handler
-}
-
 func (b *Bot) SetHandler(handler Handler) {
 	b.handler = handler
 }
@@ -92,7 +83,7 @@ func (b *Bot) Run() error {
 	}
 
 	u := tg.NewUpdate(0)
-	u.Timeout = b.timeout
+	u.Timeout = 60
 
 	setCommandsConfig := tg.NewSetMyCommands(b.commands...)
 
