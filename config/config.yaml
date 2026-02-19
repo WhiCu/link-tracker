@@ -1,7 +1,7 @@
 telegram_server:
 
 logger:
-  level: "info" 
+  level: "debug" 
   path: "logs/school-museum.log"
   size: 128
   age: 7
