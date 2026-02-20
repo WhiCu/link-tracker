@@ -2,6 +2,7 @@ package di
 
 import (
 	"log/slog"
+	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
@@ -12,7 +13,11 @@ import (
 
 func App() fx.Option {
 	return fx.Options(
-		// Initialize config
+		// Set timeouts for start and stop
+		fx.StartTimeout(20*time.Second),
+		fx.StopTimeout(30*time.Second),
+
+		// Load configuration
 		fx.Module(
 			"config",
 			fx.Provide(fx.Private, config.Load),
@@ -24,18 +29,18 @@ func App() fx.Option {
 			}),
 		),
 
-		// Initialize logger
+		// Set up logger
 		fx.Module(
 			"logger",
 			fx.Provide(logger.GetLogger),
 		),
 
-		// Change default logger
+		// Set up fx logger to use our slog logger
 		fx.WithLogger(func(logger *slog.Logger) fxevent.Logger {
 			return &fxevent.SlogLogger{Logger: logger}
 		}),
 
-		// Start bot
+		// Set up the bot server
 		fx.Module(
 			"bot",
 			fx.Decorate(func(log *slog.Logger) *slog.Logger {
