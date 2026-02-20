@@ -83,3 +83,9 @@ tasks:
     cmds:
       - echo "Run air"
       - air -d
+  docker:test:
+    desc: Run docker tests
+    cmds:
+      - echo "Running docker tests"
+      - docker build -t link-tracker .
+      - docker run --env-file .env link-tracker

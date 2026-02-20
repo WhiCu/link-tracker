@@ -1,11 +1,14 @@
 package config
 
+import "time"
+
 type TelegramServerConfig struct {
 	Token      string `env:"TELEGRAM_TOKEN" env-required:"true"`
 	WorkerPool struct {
 		Workers   int `yaml:"workers" env:"TELEGRAM_WORKERS" env-default:"16"`
 		WorkerBuf int `yaml:"worker_buf" env:"TELEGRAM_WORKER_BUF" env-default:"100"`
 	} `yaml:"worker_pool"`
+	Timeout int `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
 }
 
 type LoggerConfig struct {
@@ -20,4 +23,11 @@ type LoggerConfig struct {
 type Config struct {
 	TelegramServer TelegramServerConfig `yaml:"telegram_server"`
 	Logger         LoggerConfig         `yaml:"logger"`
+	DI             DI                   `yaml:"di"`
+}
+
+// Dependency Injection
+type DI struct {
+	StartTimeout time.Duration `yaml:"start_timeout" env:"START_TIMEOUT" env-default:"20s"`
+	StopTimeout  time.Duration `yaml:"stop_timeout" env:"STOP_TIMEOUT" env-default:"30s"`
 }

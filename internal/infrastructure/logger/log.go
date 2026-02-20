@@ -26,7 +26,7 @@ func GetLogger(cfg config.LoggerConfig) (*slog.Logger, error) {
 		}))
 	}
 
-	defaultLogger, err := MustInitLogger(cfg.Level)
+	defaultLogger, err := InitLogger(cfg.Level)
 	if err != nil {
 		return nil, err
 	}
