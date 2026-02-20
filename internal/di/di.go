@@ -2,6 +2,8 @@ package di
 
 import (
 	"log/slog"
+	"os"
+	"path"
 	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot"
@@ -10,6 +12,8 @@ import (
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
 )
+
+const defaultConfigPath = "config/config.yaml"
 
 func App() fx.Option {
 	return fx.Options(
@@ -20,7 +24,15 @@ func App() fx.Option {
 		// Load configuration
 		fx.Module(
 			"config",
-			fx.Provide(fx.Private, config.Load),
+			fx.Provide(fx.Private, func() (*config.Config, error) {
+				root, err := os.Getwd()
+				if err != nil {
+					return nil, err
+				}
+				ConfigPath := path.Join(root, defaultConfigPath)
+				slog.Debug("loading configuration", slog.String("path", ConfigPath))
+				return config.LoadWithDefault(ConfigPath)
+			}),
 			fx.Provide(func(cfg *config.Config) config.DI {
 				return cfg.DI
 			}),
