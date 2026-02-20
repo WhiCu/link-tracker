@@ -11,11 +11,10 @@ COPY pkg pkg
 COPY internal internal
 COPY config config
 COPY Makefile Makefile
-
-RUN apk add --no-cache make && make build
+RUN apk add --no-cache make && CGO_ENABLED=0 make build
 
 # Runtime
-FROM alpine:3.21 AS runtime
+FROM alpine:3.23 AS runtime
 
 WORKDIR /src
 
@@ -25,5 +24,6 @@ COPY config/ /src/config/
 EXPOSE 8080
 
 ENV PATH_CONFIG=/src/config/config.yaml
+ENV LOG_LEVEL=info
 
 ENTRYPOINT ["/src/bin/bot"]
