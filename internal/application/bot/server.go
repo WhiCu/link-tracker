@@ -35,13 +35,22 @@ func NewServer(cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycl
 		return nil, err
 	}
 
+	b.SetUnknownCommandHandler(func(update tg.Update) error {
+		msg := tg.NewMessage(update.Message.Chat.ID, "Unknown command. Use /help to see available commands.")
+		_, err := b.Send(msg)
+		return err
+	})
 	b.AddCommands("start", "Запустить бота и начать работу", func(update tg.Update) error {
 		msg := tg.NewMessage(update.Message.Chat.ID, "Welcome to the bot! Use /help to see available commands.")
 		_, err := b.Send(msg)
 		return err
 	})
 	b.AddCommands("help", "Получить справку по командам", func(update tg.Update) error {
-		msg := tg.NewMessage(update.Message.Chat.ID, "Available commands:\n/open - show numeric keyboard\n/close - hide keyboard\n/help - show this message")
+		msg := tg.NewMessage(update.Message.Chat.ID, `
+		Available commands:
+		/open - show numeric keyboard
+		/close - hide keyboard
+		/help - show this message`)
 		_, err := b.Send(msg)
 		return err
 	})
