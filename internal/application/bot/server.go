@@ -3,7 +3,6 @@ package bot
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	tg "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
@@ -68,7 +67,6 @@ func NewServer(cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycl
 	})
 	b.SetHandler(func(update tg.Update) error {
 		msg := tg.NewMessage(update.Message.Chat.ID, update.Message.Text)
-		time.Sleep(5 * time.Second)
 		_, err := b.Send(msg)
 		return err
 	})

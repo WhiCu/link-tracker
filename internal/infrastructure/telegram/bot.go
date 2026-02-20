@@ -13,6 +13,7 @@ type Handler func(update tg.Update) error
 
 type Bot struct {
 	tg.BotAPI
+	timeout               int
 	commands              []tg.BotCommand
 	commandsHandlers      map[string]Handler
 	unknownCommandHandler Handler
@@ -24,6 +25,7 @@ type Bot struct {
 
 func New(log *slog.Logger, cfg config.TelegramServerConfig) (*Bot, error) {
 	bot := &Bot{
+		timeout:               cfg.Timeout,
 		log:                   log.WithGroup("bot"),
 		commandsHandlers:      make(map[string]Handler),
 		unknownCommandHandler: func(update tg.Update) error { return nil },
@@ -90,7 +92,7 @@ func (b *Bot) Run() error {
 	}
 
 	u := tg.NewUpdate(0)
-	u.Timeout = 25
+	u.Timeout = b.timeout
 
 	setCommandsConfig := tg.NewSetMyCommands(b.commands...)
 

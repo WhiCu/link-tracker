@@ -21,6 +21,9 @@ func App() fx.Option {
 		fx.Module(
 			"config",
 			fx.Provide(fx.Private, config.Load),
+			fx.Provide(func(cfg *config.Config) config.DI {
+				return cfg.DI
+			}),
 			fx.Provide(func(cfg *config.Config) config.LoggerConfig {
 				return cfg.Logger
 			}),
@@ -49,7 +52,5 @@ func App() fx.Option {
 			fx.Provide(bot.NewServer),
 			fx.Invoke(func(_ *bot.Server) {}),
 		),
-
-		// StopFxModule(),
 	)
 }

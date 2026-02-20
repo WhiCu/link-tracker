@@ -9,7 +9,7 @@ import (
 	"github.com/lmittmann/tint"
 )
 
-func MustInitLogger(level string) (slog.Handler, error) {
+func InitLogger(level string) (slog.Handler, error) {
 	const op = "logger.MustInitLogger"
 
 	var lvl slog.Level
