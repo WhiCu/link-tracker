@@ -108,7 +108,6 @@ func TestLoad(t *testing.T) {
 				So(cfg.Logger.Size, ShouldEqual, 64)
 				So(cfg.Logger.Age, ShouldEqual, 3)
 				So(cfg.Logger.Backups, ShouldEqual, 5)
-				// cleanenv applies env-default:"true" over YAML false (zero value for bool)
 				So(cfg.Logger.Compress, ShouldBeTrue)
 			})
 
