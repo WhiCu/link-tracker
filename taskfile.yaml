@@ -5,16 +5,24 @@ silent: false
 env:
   PATH_EXE: ./bin
   PATH_MAIN: ./cmd/bot
-  PATH_CONFIG: ./config/config.yaml
+  DIR_CONFIG: ./config
+  PATH_CONFIG: '{{.DIR_CONFIG}}/config.yaml'
   PORT: 8080
   COVERAGE_FILE: coverage.out
 
-dotenv: ['.env', '{{.PATH_CONFIG}}/.env']
+dotenv: 
+  - '.env'
+  - '{{.DIR_CONFIG}}/.env'
 
 vars:
-  MODULES: agent bot report scrapper
+  MODULES: 
+    - agent
+    - bot
+    - report
+    - scrapper
 
 tasks:
+# Help task to display usage information
   help:
     desc: Display usage information
     cmds:
@@ -28,6 +36,7 @@ tasks:
       - echo "  task run          - Run the application (bot)"
       - echo "  task air          - Run air"
 
+# Build tasks for each module
   build:
     desc: Build all modules
     cmds:
@@ -65,14 +74,17 @@ tasks:
 
       - go build -o {{.PATH_EXE}}/scrapper.exe ./cmd/scrapper
 
+# Test task to run all tests
   test:
     desc: Run all tests
     cmds:
       - go test -coverpkg='gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/...' --race -count=1 -coverprofile='{{.COVERAGE_FILE}}' ./...
       - go tool cover -func='{{.COVERAGE_FILE}}'
 
+# Run task to start 
   run:
     desc: Run the application (bot)
+    deps: [test]
     cmds:
       - echo "Run the application"
       - go run {{.PATH_MAIN}}/main.go
@@ -83,9 +95,18 @@ tasks:
     cmds:
       - echo "Run air"
       - air -d
+
+# Docker tasks
+  docker:build:
+    desc: Build docker image
+    cmds:
+      - echo "Building docker image"
+      - docker build -t link-tracker .
+
   docker:test:
     desc: Run docker tests
+    deps: [docker:build]
     cmds:
       - echo "Running docker tests"
-      - docker build -t link-tracker .
       - docker run --env-file .env link-tracker
+
