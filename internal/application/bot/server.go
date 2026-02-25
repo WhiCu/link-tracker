@@ -49,7 +49,9 @@ func NewServer(cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycl
 		log.Info("user requested help", slog.String("username", update.Message.From.UserName))
 		msg := tg.NewMessage(update.Message.Chat.ID, `
 		Available commands:
-		/help - show this message`)
+		/help - show this message
+		/start - start the bot`)
+		//
 		// /open - show numeric keyboard
 		// /close - hide keyboard
 		_, err := b.Send(msg)

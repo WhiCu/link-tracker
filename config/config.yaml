@@ -6,7 +6,7 @@ telegram_server:
 
 logger:
   level: "debug" 
-  path: "logs/school-museum.log"
+  path: "logs/link-tracker.log"
   size: 128
   age: 7
   backups: 16
