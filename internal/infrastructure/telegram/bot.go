@@ -2,7 +2,9 @@ package telegram
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"strings"
 
 	tg "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
@@ -38,6 +40,7 @@ func New(log *slog.Logger, cfg config.TelegramServerConfig) (*Bot, error) {
 	b.Debug = true
 	bot.BotAPI = *b
 
+	// TODO: перейти на проверенный воркерпул, например ants
 	wp := workerpool.New(
 		cfg.WorkerPool.Workers,
 		func(u tg.Update) error {
@@ -75,6 +78,25 @@ func (b *Bot) SetHandler(handler Handler) {
 	b.handler = handler
 }
 
+// TODO: сделать поэффективнее, не перебирать все команды при каждом запросе помощи
+func (b *Bot) EnableHelpCommand() {
+	b.AddCommands("help", "Show available commands", func(update tg.Update) error {
+		b.log.Debug("user requested help", slog.String("username", update.Message.From.UserName))
+		msg := tg.NewMessage(update.Message.Chat.ID,
+			fmt.Sprintf("Available commands:\n%s", b.getCommandList()))
+		_, err := b.Send(msg)
+		return err
+	})
+}
+
+func (b *Bot) getCommandList() string {
+	sb := &strings.Builder{}
+	for _, cmd := range b.commands {
+		fmt.Fprintf(sb, "/%s - %s\n", cmd.Command, cmd.Description)
+	}
+	return sb.String()
+}
+
 func (b *Bot) Run() error {
 	defer close(b.done)
 
@@ -109,6 +131,8 @@ func (b *Bot) Run() error {
 
 func (b *Bot) Stop(ctx context.Context) error {
 	b.StopReceivingUpdates()
+
+	b.log.Info("stopping pulling updates")
 
 	select {
 	case <-b.done:

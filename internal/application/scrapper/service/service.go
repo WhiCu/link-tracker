@@ -4,14 +4,10 @@ import (
 	"context"
 	"log/slog"
 	"net/url"
-	"time"
 
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
 	server "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
-	"go.uber.org/fx"
 )
 
 type Client interface {
@@ -25,19 +21,12 @@ type Storage interface {
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link domain.Link) (*domain.Link, error)
 	RemoveLink(ctx context.Context, chatID int64, linkURL url.URL) (*domain.Link, error)
-	GetAllChatLinks(ctx context.Context) (map[int64][]domain.Link, error)
-	UpdateLinkLastChecked(ctx context.Context, chatID int64, linkURL url.URL, at time.Time) error
-}
-
-type LinkChecker interface {
-	CheckForUpdates(ctx context.Context, link url.URL, since time.Time) (*client.CheckResult, error)
 }
 
 type Service struct {
-	Scheduler *Scheduler
-	client    Client
-	storage   Storage
-	log       *slog.Logger
+	client  Client
+	storage Storage
+	log     *slog.Logger
 }
 
 var _ server.Service = (*Service)(nil)
@@ -77,7 +66,7 @@ func (s *Service) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, er
 		return nil, err
 	}
 
-	s.log.InfoContext(ctx, "links retrieved",
+	s.log.DebugContext(ctx, "links retrieved",
 		slog.Int64("chatID", chatID),
 		slog.Int("count", len(links)),
 	)
@@ -92,19 +81,14 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 		slog.String("url", link.String()),
 	)
 
-	if !IsHostSupported(link.Host) {
-		return nil, srverror.ErrHostNotSupported
-	}
-
 	if !s.storage.ChatExists(ctx, chatID) {
 		return nil, srverror.ErrChatNotFound
 	}
 
 	domainLink := domain.Link{
-		URL:           link,
-		Tags:          tags,
-		Filters:       filters,
-		LastCheckedAt: time.Now(),
+		URL:     link,
+		Tags:    tags,
+		Filters: filters,
 	}
 
 	added, err := s.storage.AddLink(ctx, chatID, domainLink)
@@ -146,30 +130,11 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 	return removed, nil
 }
 
-func New(cfg config.ScrapperServiceConfig, log *slog.Logger, lc fx.Lifecycle, client Client, storage Storage, checker LinkChecker) (*Service, error) {
-	scheduler, err := NewScheduler(cfg.Scheduler, log.WithGroup("scheduler"), storage, checker, client)
-	if err != nil {
-		return nil, err
+// New creates a new Service.
+func New(log *slog.Logger, client Client, storage Storage) *Service {
+	return &Service{
+		client:  client,
+		storage: storage,
+		log:     log,
 	}
-
-	svc := &Service{
-		Scheduler: scheduler,
-		client:    client,
-		storage:   storage,
-		log:       log,
-	}
-
-	lc.Append(fx.Hook{
-		OnStart: func(ctx context.Context) error {
-			svc.Scheduler.Start()
-			log.Info("scheduler started")
-			return nil
-		},
-		OnStop: func(ctx context.Context) error {
-			log.Info("scheduler stopping")
-			return svc.Scheduler.Stop()
-		},
-	})
-
-	return svc, nil
 }

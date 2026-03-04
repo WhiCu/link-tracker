@@ -1,9 +1,26 @@
 telegram_server:
+  worker_pool:
+    workers: 64
+    worker_buf: 256
+  timeout: 25
 
 logger:
   level: "debug" 
-  path: "logs/school-museum.log"
+  path: "logs/link-tracker.log"
   size: 128
   age: 7
   backups: 16
   compress: true
+
+storage:
+
+di:
+  start_timeout: 20s
+  stop_timeout: 30s
+
+server:
+  host: "0.0.0.0"
+  port: "8080"
+  read_timeout: "10s"
+  write_timeout: "30s"
+  idle_timeout: "30s"
