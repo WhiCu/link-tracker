@@ -4,7 +4,8 @@ silent: false
 
 env:
   PATH_EXE: ./bin
-  PATH_MAIN: ./cmd/bot
+  PATH_MAIN_BOT: ./cmd/bot
+  PATH_MAIN_SCRAPPER: ./cmd/scrapper
   DIR_CONFIG: ./config
   PATH_CONFIG: '{{.DIR_CONFIG}}/config.yaml'
   PORT: 8080
@@ -82,12 +83,19 @@ tasks:
       - go tool cover -func='{{.COVERAGE_FILE}}'
 
 # Run task to start 
-  run:
+  run:bot:
     desc: Run the application (bot)
     deps: [test]
     cmds:
       - echo "Run the application"
-      - go run {{.PATH_MAIN}}/main.go
+      - go run {{.PATH_MAIN_BOT}}/main.go
+    
+  run:scrapper:
+    desc: Run the application (scrapper)
+    # deps: [test]
+    cmds:
+      - echo "Run the application"
+      - go run {{.PATH_MAIN_SCRAPPER}}/main.go
 
   air:
     desc: Run air

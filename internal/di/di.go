@@ -6,7 +6,7 @@ import (
 	"path"
 	"time"
 
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
 	"go.uber.org/fx"
@@ -24,7 +24,7 @@ func App() fx.Option {
 		// Load configuration
 		fx.Module(
 			"config",
-			fx.Provide(fx.Private, func() (*config.Config, error) {
+			fx.Provide(func() (*config.Config, error) {
 				root, err := os.Getwd()
 				if err != nil {
 					return nil, err
@@ -55,14 +55,10 @@ func App() fx.Option {
 			return &fxevent.SlogLogger{Logger: logger}
 		}),
 
-		// Set up the bot server
-		fx.Module(
-			"bot",
-			fx.Decorate(func(log *slog.Logger) *slog.Logger {
-				return log.With(slog.String("module", "bot")).WithGroup("bot")
-			}),
-			fx.Provide(bot.NewServer),
-			fx.Invoke(func(_ *bot.Server) {}),
-		),
+		// // Set up the bot server
+		// bot.Module,
+
+		// Set up the scrapper
+		scrapper.HTTPModule,
 	)
 }
