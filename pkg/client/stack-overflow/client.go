@@ -34,7 +34,7 @@ func (c *Client) get(ctx context.Context, endpoint string, out any) error {
 	c.setHeaders(req)
 	c.setQuery(req)
 
-	c.log.Debug("stackoverflow api request", slog.String("req", req.URL.String()))
+	c.log.Debug("stackoverflow api request", slog.String("req", req.URL.Path))
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("do request: %w", err)
