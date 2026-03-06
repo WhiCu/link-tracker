@@ -11,8 +11,17 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/workerpool"
 )
 
+type state string
+
+type StorageState interface {
+	GetState(ctx context.Context, userID int64) (state, error)
+}
+
 type Handler func(update tg.Update) error
 
+// TODO: Переведи на fsm c интерфейсом [StorageState]
+// Каждай команда Имеет уникальный id
+// Все команды вычстраиваются в граф комманд
 type Bot struct {
 	tg.BotAPI
 	commands         []tg.BotCommand

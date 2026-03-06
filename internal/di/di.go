@@ -9,6 +9,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
+	inmemory "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/in-memory"
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
 )
@@ -33,12 +34,7 @@ func App() fx.Option {
 				slog.Debug("loading configuration", slog.String("path", ConfigPath))
 				return config.LoadWithDefault(ConfigPath)
 			}),
-			fx.Provide(func(cfg *config.Config) config.DI {
-				return cfg.DI
-			}),
-			fx.Provide(func(cfg *config.Config) config.LoggerConfig {
-				return cfg.Logger
-			}),
+
 			fx.Provide(func(cfg *config.Config) config.TelegramServerConfig {
 				return cfg.TelegramServer
 			}),
@@ -47,7 +43,17 @@ func App() fx.Option {
 		// Set up logger
 		fx.Module(
 			"logger",
+			fx.Provide(func(cfg *config.Config) config.LoggerConfig {
+				return cfg.Logger
+			}),
 			fx.Provide(logger.GetLogger),
+		),
+
+		fx.Module("storage",
+			fx.Decorate(func(log *slog.Logger) *slog.Logger {
+				return log.WithGroup("storage")
+			}),
+			fx.Provide(inmemory.NewStorage),
 		),
 
 		// Set up fx logger to use our slog logger
