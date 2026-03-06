@@ -24,11 +24,12 @@ type StorageConfig struct {
 }
 
 type Config struct {
-	Server         ServerConfig         `yaml:"server"`
-	Storage        StorageConfig        `yaml:"storage"`
-	TelegramServer TelegramServerConfig `yaml:"telegram_server"`
-	Logger         LoggerConfig         `yaml:"logger"`
-	DI             DI                   `yaml:"di"`
+	Server          ServerConfig          `yaml:"server"`
+	Storage         StorageConfig         `yaml:"storage"`
+	TelegramServer  TelegramServerConfig  `yaml:"telegram_server"`
+	Logger          LoggerConfig          `yaml:"logger"`
+	DI              DI                    `yaml:"di"`
+	ScrapperService ScrapperServiceConfig `yaml:"scrapper_service"`
 }
 
 // Dependency Injection
@@ -43,4 +44,23 @@ type ServerConfig struct {
 	ReadTimeout  time.Duration `yaml:"read_timeout" env:"SERVER_READ_TIMEOUT" env-default:"10s"`
 	WriteTimeout time.Duration `yaml:"write_timeout" env:"SERVER_WRITE_TIMEOUT" env-default:"30s"`
 	IdleTimeout  time.Duration `yaml:"idle_timeout" env:"SERVER_IDLE_TIMEOUT" env-default:"30s"`
+}
+
+type ScrapperServiceConfig struct {
+	Scheduler     SchedulerConfig     `yaml:"scheduler"`
+	GitHub        GitHubConfig        `yaml:"github"`
+	StackOverflow StackOverflowConfig `yaml:"stackoverflow"`
+}
+
+type SchedulerConfig struct {
+	Interval      time.Duration `yaml:"interval" env:"SCHEDULER_INTERVAL" env-default:"60s"`
+	ClientTimeout time.Duration `yaml:"client_timeout" env:"SCHEDULER_CLIENT_TIMEOUT" env-default:"10s"`
+}
+
+type GitHubConfig struct {
+	Token string `env:"GITHUB_TOKEN" env-default:""`
+}
+
+type StackOverflowConfig struct {
+	Token string `env:"STACKOVERFLOW_TOKEN" env-default:""`
 }
