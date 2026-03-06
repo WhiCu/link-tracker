@@ -4,10 +4,11 @@ import (
 	"log/slog"
 
 	client "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/http"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage"
 	server "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	inmemory "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/in-memory"
+	pkgclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
 	"go.uber.org/fx"
 )
 
@@ -20,18 +21,9 @@ var HTTPModule = fx.Module(
 	fx.Provide(func(cfg *config.Config) config.ServerConfig {
 		return cfg.Server
 	}),
-
-	fx.Module("storage",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("storage")
-		}),
-		fx.Provide(
-			fx.Annotate(
-				inmemory.NewStorage,
-				fx.As(new(service.Storage)),
-			),
-		),
-	), // Storage
+	fx.Provide(func(cfg *config.Config) config.ScrapperServiceConfig {
+		return cfg.ScrapperService
+	}),
 
 	fx.Module("client",
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
@@ -44,6 +36,33 @@ var HTTPModule = fx.Module(
 			),
 		),
 	), // Client
+
+	fx.Module("storage",
+		fx.Decorate(func(log *slog.Logger) *slog.Logger {
+			return log.WithGroup("storage")
+		}),
+		fx.Provide(
+			fx.Annotate(
+				storage.NewStorage,
+				fx.As(new(service.Storage)),
+			),
+		),
+	), // Storage
+
+	fx.Module("checker",
+		fx.Decorate(func(log *slog.Logger) *slog.Logger {
+			return log.WithGroup("checker")
+		}),
+
+		fx.Provide(
+			fx.Annotate(
+				func(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkgclient.Client {
+					return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log)
+				},
+				fx.As(new(service.LinkChecker)),
+			),
+		),
+	), // LinkChecker
 
 	fx.Module("service",
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
@@ -58,5 +77,5 @@ var HTTPModule = fx.Module(
 	), // Service
 
 	fx.Provide(server.New), // Server
-	fx.Invoke(New),         // Lifecycle hooks for server
+	fx.Invoke(New),
 )
