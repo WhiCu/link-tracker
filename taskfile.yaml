@@ -92,7 +92,7 @@ tasks:
 # Run task to start 
   run:bot:
     desc: Run the application (bot)
-    deps: [test]
+    # deps: [test]
     cmds:
       - echo "Run the application"
       - go run {{.PATH_MAIN_BOT}}/main.go
