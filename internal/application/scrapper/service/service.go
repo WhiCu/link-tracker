@@ -107,10 +107,10 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 	}
 
 	domainLink := domain.Link{
-		URL:     link,
-		Tags:    tags,
-		Filters: filters,
-		// LastCheckedAt: time.Now(),
+		URL:           link,
+		Tags:          tags,
+		Filters:       filters,
+		LastCheckedAt: time.Now(),
 	}
 
 	added, err := s.storage.AddLink(ctx, chatID, domainLink)

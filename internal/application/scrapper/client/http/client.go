@@ -17,9 +17,8 @@ type Client struct {
 
 var _ service.Client = (*Client)(nil)
 
-func New(log *slog.Logger) (*Client, error) {
-	botURL := "http://localhost:8081" // TODO: взять из конфига
-	bot, err := api.NewClient(botURL)
+func New(log *slog.Logger, target string) (*Client, error) {
+	bot, err := api.NewClient(target)
 	if err != nil {
 		return nil, fmt.Errorf("create bot client: %w", err)
 	}
