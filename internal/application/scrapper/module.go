@@ -18,11 +18,11 @@ var HTTPModule = fx.Module(
 		return log.With(slog.String("module", "scrapper")).WithGroup("scrapper")
 	}),
 
-	fx.Provide(func(cfg *config.Config) config.ServerConfig {
-		return cfg.Server
-	}),
 	fx.Provide(func(cfg *config.Config) config.ScrapperServiceConfig {
 		return cfg.ScrapperService
+	}),
+	fx.Provide(func(cfg config.ScrapperServiceConfig) config.ServerConfig {
+		return cfg.Server
 	}),
 
 	fx.Module("client",
@@ -31,7 +31,9 @@ var HTTPModule = fx.Module(
 		}),
 		fx.Provide(
 			fx.Annotate(
-				client.New,
+				func(cfg config.ScrapperServiceConfig, log *slog.Logger) (*client.Client, error) {
+					return client.New(log, cfg.ClientTargetURL)
+				},
 				fx.As(new(service.Client)),
 			),
 		),

@@ -1,4 +1,4 @@
-package srverror
+package scrappererror
 
 import "errors"
 
