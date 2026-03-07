@@ -2,11 +2,14 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 
 	api "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/scrapper/http"
+	clienterror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/error"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
@@ -15,9 +18,8 @@ type Client struct {
 	log      *slog.Logger
 }
 
-func New(log *slog.Logger) (*Client, error) {
-	scrapperURL := "http://localhost:8080" // TODO: взять из конфига
-	scrapper, err := api.NewClient(scrapperURL)
+func New(log *slog.Logger, target string) (*Client, error) {
+	scrapper, err := api.NewClient(target)
 	if err != nil {
 		return nil, fmt.Errorf("create scrapper client: %w", err)
 	}
@@ -28,27 +30,60 @@ func New(log *slog.Logger) (*Client, error) {
 	}, nil
 }
 
-// RegisterChat registers a chat in the scrapper service.
 func (c *Client) RegisterChat(ctx context.Context, chatID int64) error {
 	res, err := c.scrapper.TgChatIDPost(ctx, api.TgChatIDPostParams{ID: chatID})
 	if err != nil {
-		return fmt.Errorf("register chat: %w", err)
+		c.log.Error("failed to register chat", slog.Any("error", err))
+		var netErr net.Error
+		if errors.As(err, &netErr) {
+			return clienterror.ErrNetwork
+		}
+		return fmt.Errorf("failed to register chat")
 	}
 
-	switch res.(type) {
+	switch res := res.(type) {
 	case *api.TgChatIDPostOK:
 		return nil
 	case *api.TgChatIDPostConflict:
-		return nil // already registered, that's fine
+		return clienterror.ErrChatAlreadyRegistered
+	case *api.TgChatIDPostBadRequest:
+		return fmt.Errorf("bad request: %s", api.ApiErrorResponse(*res).Description.Or("unknown"))
 	default:
 		return fmt.Errorf("unexpected response: %T", res)
 	}
 }
 
-// GetLinks returns all tracked links for a chat.
+func (c *Client) DeleteChat(ctx context.Context, chatID int64) error {
+	res, err := c.scrapper.TgChatIDDelete(ctx, api.TgChatIDDeleteParams{ID: chatID})
+	if err != nil {
+		c.log.Error("failed to delete chat", slog.Any("error", err))
+		var netErr net.Error
+		if errors.As(err, &netErr) {
+			return clienterror.ErrNetwork
+		}
+		return fmt.Errorf("delete chat: %w", err)
+	}
+
+	switch res := res.(type) {
+	case *api.TgChatIDDeleteOK:
+		return nil
+	case *api.TgChatIDDeleteNotFound:
+		return clienterror.ErrChatNotFound
+	case *api.TgChatIDDeleteBadRequest:
+		return fmt.Errorf("bad request: %s", api.ApiErrorResponse(*res).Description.Or("unknown"))
+	default:
+		return fmt.Errorf("unexpected response: %T", res)
+	}
+}
+
 func (c *Client) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error) {
 	res, err := c.scrapper.LinksGet(ctx, api.LinksGetParams{TgChatID: chatID})
 	if err != nil {
+		c.log.Error("failed to get links", slog.Any("error", err))
+		var netErr net.Error
+		if errors.As(err, &netErr) {
+			return nil, clienterror.ErrNetwork
+		}
 		return nil, fmt.Errorf("get links: %w", err)
 	}
 
@@ -60,13 +95,14 @@ func (c *Client) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, err
 		}
 		return links, nil
 	case *api.LinksGetNotFound:
-		return nil, fmt.Errorf("chat not found")
+		return nil, clienterror.ErrChatNotFound
+	case *api.LinksGetBadRequest:
+		return nil, fmt.Errorf("bad request: %s", api.ApiErrorResponse(*res).Description.Or("unknown"))
 	default:
 		return nil, fmt.Errorf("unexpected response: %T", res)
 	}
 }
 
-// AddLink adds a link to tracking for a chat.
 func (c *Client) AddLink(ctx context.Context, chatID int64, link url.URL, tags []string) (*domain.Link, error) {
 	req := &api.AddLinkRequest{
 		Link: api.NewOptURI(link),
@@ -74,6 +110,11 @@ func (c *Client) AddLink(ctx context.Context, chatID int64, link url.URL, tags [
 	}
 	res, err := c.scrapper.LinksPost(ctx, req, api.LinksPostParams{TgChatID: chatID})
 	if err != nil {
+		c.log.Error("failed to add link", slog.Any("error", err))
+		var netErr net.Error
+		if errors.As(err, &netErr) {
+			return nil, clienterror.ErrNetwork
+		}
 		return nil, fmt.Errorf("add link: %w", err)
 	}
 
@@ -82,9 +123,9 @@ func (c *Client) AddLink(ctx context.Context, chatID int64, link url.URL, tags [
 		l := apiLinkToDomain(*res)
 		return &l, nil
 	case *api.LinksPostConflict:
-		return nil, ErrLinkAlreadyTracked
+		return nil, clienterror.ErrLinkAlreadyTracked
 	case *api.LinksPostNotFound:
-		return nil, fmt.Errorf("chat not found")
+		return nil, clienterror.ErrChatNotFound
 	case *api.LinksPostBadRequest:
 		return nil, fmt.Errorf("bad request: %s", api.ApiErrorResponse(*res).Description.Or("unknown"))
 	default:
@@ -92,13 +133,17 @@ func (c *Client) AddLink(ctx context.Context, chatID int64, link url.URL, tags [
 	}
 }
 
-// RemoveLink removes a link from tracking for a chat.
-func (c *Client) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error) {
+func (c *Client) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error) {
 	req := &api.RemoveLinkRequest{
 		Link: api.NewOptURI(link),
 	}
 	res, err := c.scrapper.LinksDelete(ctx, req, api.LinksDeleteParams{TgChatID: chatID})
 	if err != nil {
+		c.log.Error("failed to delete link", slog.Any("error", err))
+		var netErr net.Error
+		if errors.As(err, &netErr) {
+			return nil, clienterror.ErrNetwork
+		}
 		return nil, fmt.Errorf("remove link: %w", err)
 	}
 
@@ -107,7 +152,7 @@ func (c *Client) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*d
 		l := apiLinkToDomain(*res)
 		return &l, nil
 	case *api.LinksDeleteNotFound:
-		return nil, fmt.Errorf("link not found")
+		return nil, clienterror.ErrLinkNotFound
 	case *api.LinksDeleteBadRequest:
 		return nil, fmt.Errorf("bad request: %s", api.ApiErrorResponse(*res).Description.Or("unknown"))
 	default:
