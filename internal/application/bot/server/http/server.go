@@ -39,14 +39,13 @@ func (s *Server) UpdatesPost(ctx context.Context, req *api.LinkUpdate) (api.Upda
 	return &api.UpdatesPostOK{}, nil
 }
 
-// New creates an [*http.Server].
 func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Server, error) {
 	srv := &Server{log: log, service: service}
 	handler, err := api.NewServer(srv, api.WithErrorHandler(HandleError))
 	if err != nil {
 		return nil, err
 	}
-
+	log.Debug("server started", slog.String("host", cfg.Host), slog.String("port", cfg.Port))
 	return &http.Server{
 		Addr:    cfg.Host + ":" + cfg.Port,
 		Handler: handler,
