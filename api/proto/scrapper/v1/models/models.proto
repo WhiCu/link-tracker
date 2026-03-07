@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package scrapper.v1.models;
+
+option go_package = "github.com/WhiCu/ogen/gen/proto/scrapper/v1/models";
+
+import "buf/validate/validate.proto";
+
+message LinkResponse {
+  int64 id = 1; 
+  string url = 2 [(buf.validate.field).string.uri = true];
+  repeated string tags = 3;
+  repeated string filters = 4;
+}
+
+message ListLinksResponse {
+  repeated LinkResponse links = 1;
+  int32 size = 2;
+}
+
+message AddLinkRequest {
+  string link = 1 [(buf.validate.field).string.uri = true];
+  repeated string tags = 2;
+  repeated string filters = 3;
+}
+
+message RemoveLinkRequest {
+  string link = 1 [(buf.validate.field).string.uri = true];
+}
+
+message ApiErrorResponse {
+  string description = 1;
+  string code = 2;
+  string exception_name = 3;
+  string exception_message = 4;
+  repeated string stacktrace = 5;
+}

@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package bot.v1.service;
+
+option go_package = "github.com/WhiCu/ogen/gen/proto/bot/v1/service";
+
+import "bot/v1/models/models.proto";
+
+message SendUpdateRequest {
+  bot.v1.models.LinkUpdate update = 1;
+}
+
+message SendUpdateResponse {}
+
+service BotService {
+  // Отправить обновление
+  rpc SendUpdate(SendUpdateRequest) returns (SendUpdateResponse);
+}
