@@ -3,12 +3,14 @@ package config
 import "time"
 
 type TelegramServerConfig struct {
-	Token      string `env:"TELEGRAM_TOKEN" env-required:"true"`
+	Server     ServerConfig `yaml:"server"`
+	Token      string       `env:"TELEGRAM_TOKEN" env-required:"true"`
 	WorkerPool struct {
 		Workers   int `yaml:"workers" env:"TELEGRAM_WORKERS" env-default:"16"`
 		WorkerBuf int `yaml:"worker_buf" env:"TELEGRAM_WORKER_BUF" env-default:"100"`
 	} `yaml:"worker_pool"`
-	Timeout int `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
+	Timeout         int    `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
+	ClientTargetURL string `yaml:"client_target_url" env:"TELEGRAM_CLIENT_TARGET_URL" env-required:"true"`
 }
 
 type LoggerConfig struct {
@@ -24,7 +26,7 @@ type StorageConfig struct {
 }
 
 type Config struct {
-	Server          ServerConfig          `yaml:"server"`
+	// Server          ServerConfig          `yaml:"server"`
 	Storage         StorageConfig         `yaml:"storage"`
 	TelegramServer  TelegramServerConfig  `yaml:"telegram_server"`
 	Logger          LoggerConfig          `yaml:"logger"`
@@ -47,9 +49,11 @@ type ServerConfig struct {
 }
 
 type ScrapperServiceConfig struct {
-	Scheduler     SchedulerConfig     `yaml:"scheduler"`
-	GitHub        GitHubConfig        `yaml:"github"`
-	StackOverflow StackOverflowConfig `yaml:"stackoverflow"`
+	Server          ServerConfig        `yaml:"server"`
+	Scheduler       SchedulerConfig     `yaml:"scheduler"`
+	GitHub          GitHubConfig        `yaml:"github"`
+	StackOverflow   StackOverflowConfig `yaml:"stackoverflow"`
+	ClientTargetURL string              `yaml:"client_target_url" env:"SCRAPPER_CLIENT_TARGET_URL" env-required:"true"`
 }
 
 type SchedulerConfig struct {
