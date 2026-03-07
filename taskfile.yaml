@@ -74,6 +74,13 @@ tasks:
       - echo "Building module scrapper"
 
       - go build -o {{.PATH_EXE}}/scrapper.exe ./cmd/scrapper
+  
+# Generate gRPC code from proto files
+  generate:grpc:
+    desc: Generate gRPC code from proto files
+    cmds:
+      - easyp --debug lint --path proto --root api
+      - easyp --debug generate
 
 # Test task to run all tests
   test:

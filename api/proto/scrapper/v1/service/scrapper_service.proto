@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package scrapper.v1.service;
+
+option go_package = "github.com/WhiCu/ogen/gen/proto/scrapper/v1/service";
+
+import "buf/validate/validate.proto";
+import "scrapper/v1/models/models.proto";
+
+message RegisterChatRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message RegisterChatResponse {}
+
+message DeleteChatRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message DeleteChatResponse {}
+
+message GetLinksRequest {
+  int64 tg_chat_id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message AddLinkRequest {
+  int64 tg_chat_id = 1 [(buf.validate.field).int64.gt = 0];
+  scrapper.v1.models.AddLinkRequest link = 2;
+}
+
+message GetLinksResponse {
+  repeated scrapper.v1.models.LinkResponse links = 1;
+  int32 size = 2;
+}
+
+message AddLinkResponse {
+  scrapper.v1.models.LinkResponse link = 1;
+}
+
+message RemoveLinkRequest {
+  int64 tg_chat_id = 1 [(buf.validate.field).int64.gt = 0];
+  scrapper.v1.models.RemoveLinkRequest link = 2;
+}
+
+message RemoveLinkResponse {
+  scrapper.v1.models.LinkResponse link = 1;
+}
+
+service ScrapperService {
+  // Зарегистрировать чат
+  rpc RegisterChat(RegisterChatRequest) returns (RegisterChatResponse);
+
+  // Удалить чат
+  rpc DeleteChat(DeleteChatRequest) returns (DeleteChatResponse);
+
+  // Получить все отслеживаемые ссылки
+  rpc GetLinks(GetLinksRequest) returns (GetLinksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Добавить отслеживание ссылки
+  rpc AddLink(AddLinkRequest) returns (AddLinkResponse);
+
+  // Убрать отслеживание ссылки
+  rpc RemoveLink(RemoveLinkRequest) returns (RemoveLinkResponse);
+}

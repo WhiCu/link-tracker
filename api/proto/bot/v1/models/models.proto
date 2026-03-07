@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package bot.v1.models;
+
+option go_package = "github.com/WhiCu/ogen/gen/proto/bot/v1/models";
+
+import "buf/validate/validate.proto";
+
+message LinkUpdate {
+  int64 id = 1;
+  string url = 2 [(buf.validate.field).string.uri = true];
+  string description = 3;
+  repeated int64 tg_chat_ids = 4;
+}
+
+message ApiErrorResponse {
+  string description = 1;
+  string code = 2;
+  string exception_name = 3;
+  string exception_message = 4;
+  repeated string stacktrace = 5;
+}
