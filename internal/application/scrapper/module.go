@@ -2,6 +2,8 @@ package scrapper
 
 import (
 	"log/slog"
+	"net/http"
+	"time"
 
 	grpcclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/grpc"
 	client "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/http"
@@ -20,7 +22,7 @@ var HTTPModule = fx.Module(
 		return log.With(slog.String("module", "scrapper")).WithGroup("scrapper")
 	}),
 
-	fx.Provide(func(cfg *config.Config) config.ScrapperServiceConfig {
+	fx.Provide(func(cfg *config.ScrapperConfig) config.ScrapperServiceConfig {
 		return cfg.ScrapperService
 	}),
 	fx.Provide(func(cfg config.ScrapperServiceConfig) config.ServerConfig {
@@ -31,10 +33,13 @@ var HTTPModule = fx.Module(
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
 			return log.WithGroup("client")
 		}),
+		fx.Provide(func(cfg config.ScrapperServiceConfig) config.ClientConfig {
+			return cfg.Client
+		}),
 		fx.Provide(
 			fx.Annotate(
-				func(cfg config.ScrapperServiceConfig, log *slog.Logger) (*client.Client, error) {
-					return client.New(log, cfg.ClientTargetURL)
+				func(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
+					return client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
 				},
 				fx.As(new(service.Client)),
 			),
@@ -61,7 +66,8 @@ var HTTPModule = fx.Module(
 		fx.Provide(
 			fx.Annotate(
 				func(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkgclient.Client {
-					return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log)
+					client := &http.Client{Timeout: 10 * time.Second} // TODO: добавить конфигурирование таймаута
+					return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log, client)
 				},
 				fx.As(new(service.LinkChecker)),
 			),
@@ -90,7 +96,7 @@ var GRPCModule = fx.Module(
 		return log.With(slog.String("module", "scrapper")).WithGroup("scrapper")
 	}),
 
-	fx.Provide(func(cfg *config.Config) config.ScrapperServiceConfig {
+	fx.Provide(func(cfg *config.ScrapperConfig) config.ScrapperServiceConfig {
 		return cfg.ScrapperService
 	}),
 	fx.Provide(func(cfg config.ScrapperServiceConfig) config.ServerConfig {
@@ -101,10 +107,13 @@ var GRPCModule = fx.Module(
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
 			return log.WithGroup("client")
 		}),
+		fx.Provide(func(cfg config.ScrapperServiceConfig) config.ClientConfig {
+			return cfg.Client
+		}),
 		fx.Provide(
 			fx.Annotate(
-				func(cfg config.ScrapperServiceConfig, log *slog.Logger) (*grpcclient.Client, error) {
-					return grpcclient.New(log, cfg.ClientTargetURL)
+				func(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
+					return grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
 				},
 				fx.As(new(service.Client)),
 			),
@@ -131,7 +140,8 @@ var GRPCModule = fx.Module(
 		fx.Provide(
 			fx.Annotate(
 				func(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkgclient.Client {
-					return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log)
+					client := &http.Client{Timeout: 10 * time.Second} // TODO: добавить конфигурирование таймаута
+					return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log, client)
 				},
 				fx.As(new(service.LinkChecker)),
 			),

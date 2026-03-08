@@ -32,21 +32,21 @@ func BotApp(grpc bool) fx.Option {
 		// Load configuration
 		fx.Module(
 			"config",
-			fx.Provide(func() (*config.Config, error) {
+			fx.Provide(func() (*config.BotConfig, error) {
 				root, err := os.Getwd()
 				if err != nil {
 					return nil, err
 				}
 				ConfigPath := path.Join(root, defaultConfigPath)
 				slog.Debug("loading configuration", slog.String("path", ConfigPath))
-				return config.LoadWithDefault(ConfigPath)
+				return config.LoadWithDefault[config.BotConfig](ConfigPath)
 			}),
 		),
 
 		// Set up logger
 		fx.Module(
 			"logger",
-			fx.Provide(func(cfg *config.Config) config.LoggerConfig {
+			fx.Provide(func(cfg *config.BotConfig) config.LoggerConfig {
 				return cfg.Logger
 			}),
 			fx.Provide(logger.GetLogger),
@@ -86,21 +86,21 @@ func ScrapperApp(grpc bool) fx.Option {
 		// Load configuration
 		fx.Module(
 			"config",
-			fx.Provide(func() (*config.Config, error) {
+			fx.Provide(func() (*config.ScrapperConfig, error) {
 				root, err := os.Getwd()
 				if err != nil {
 					return nil, err
 				}
 				ConfigPath := path.Join(root, defaultConfigPath)
 				slog.Debug("loading configuration", slog.String("path", ConfigPath))
-				return config.LoadWithDefault(ConfigPath)
+				return config.LoadWithDefault[config.ScrapperConfig](ConfigPath)
 			}),
 		),
 
 		// Set up logger
 		fx.Module(
 			"logger",
-			fx.Provide(func(cfg *config.Config) config.LoggerConfig {
+			fx.Provide(func(cfg *config.ScrapperConfig) config.LoggerConfig {
 				return cfg.Logger
 			}),
 			fx.Provide(logger.GetLogger),
