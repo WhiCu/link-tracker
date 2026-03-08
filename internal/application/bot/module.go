@@ -2,6 +2,7 @@ package bot
 
 import (
 	"log/slog"
+	"net/http"
 
 	grpcclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/client/grpc"
 	client "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/client/http"
@@ -22,7 +23,7 @@ var HTTPModule = fx.Module(
 	fx.Provide(func(cfg config.TelegramServerConfig) config.ServerConfig {
 		return cfg.Server
 	}),
-	fx.Provide(func(cfg *config.Config) config.TelegramServerConfig {
+	fx.Provide(func(cfg *config.BotConfig) config.TelegramServerConfig {
 		return cfg.TelegramServer
 	}),
 
@@ -30,10 +31,13 @@ var HTTPModule = fx.Module(
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
 			return log.WithGroup("client")
 		}),
+		fx.Provide(func(cfg config.TelegramServerConfig) config.ClientConfig {
+			return cfg.Client
+		}),
 		fx.Provide(
 			fx.Annotate(
-				func(cfg config.TelegramServerConfig, log *slog.Logger) (*client.Client, error) {
-					return client.New(log, cfg.ClientTargetURL)
+				func(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
+					return client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
 				},
 				fx.As(new(service.Client)),
 			),
@@ -77,7 +81,7 @@ var GRPCModule = fx.Module(
 	fx.Provide(func(cfg config.TelegramServerConfig) config.ServerConfig {
 		return cfg.Server
 	}),
-	fx.Provide(func(cfg *config.Config) config.TelegramServerConfig {
+	fx.Provide(func(cfg *config.BotConfig) config.TelegramServerConfig {
 		return cfg.TelegramServer
 	}),
 
@@ -85,10 +89,13 @@ var GRPCModule = fx.Module(
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
 			return log.WithGroup("client")
 		}),
+		fx.Provide(func(cfg config.TelegramServerConfig) config.ClientConfig {
+			return cfg.Client
+		}),
 		fx.Provide(
 			fx.Annotate(
-				func(cfg config.TelegramServerConfig, log *slog.Logger) (*grpcclient.Client, error) {
-					return grpcclient.New(log, cfg.ClientTargetURL)
+				func(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
+					return grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
 				},
 				fx.As(new(service.Client)),
 			),

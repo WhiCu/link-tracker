@@ -29,12 +29,6 @@ type Storage interface {
 	UpdateLinkLastChecked(ctx context.Context, chatID int64, linkURL url.URL, at time.Time) error
 }
 
-type CheckResult interface {
-	Updated() bool
-	UpdatedAt() time.Time
-	Description() string
-}
-
 type LinkChecker interface {
 	CheckForUpdates(ctx context.Context, link url.URL, since time.Time) (*client.CheckResult, error)
 }
