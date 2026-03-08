@@ -26,14 +26,14 @@ func TestBotService(t *testing.T) {
 
 		Convey("RegisterChat", func() {
 			Convey("Успешная регистрация чата", func() {
-				client.On("RegisterChat", context.Background(), int64(1)).Return(nil)
+				client.EXPECT().RegisterChat(context.Background(), int64(1)).Return(nil)
 
 				err := svc.RegisterChat(context.Background(), 1)
 				So(err, ShouldBeNil)
 			})
 
 			Convey("Чат уже зарегистрирован", func() {
-				client.On("RegisterChat", context.Background(), int64(1)).Return(boterrors.ErrChatAlreadyRegistered)
+				client.EXPECT().RegisterChat(context.Background(), int64(1)).Return(boterrors.ErrChatAlreadyRegistered)
 
 				err := svc.RegisterChat(context.Background(), 1)
 				So(err, ShouldNotBeNil)
@@ -41,7 +41,7 @@ func TestBotService(t *testing.T) {
 			})
 
 			Convey("Сетевая ошибка при регистрации", func() {
-				client.On("RegisterChat", context.Background(), int64(1)).Return(boterrors.ErrNetwork)
+				client.EXPECT().RegisterChat(context.Background(), int64(1)).Return(boterrors.ErrNetwork)
 
 				err := svc.RegisterChat(context.Background(), 1)
 				So(err, ShouldNotBeNil)
@@ -51,14 +51,14 @@ func TestBotService(t *testing.T) {
 
 		Convey("DeleteChat", func() {
 			Convey("Успешное удаление чата", func() {
-				client.On("DeleteChat", context.Background(), int64(1)).Return(nil)
+				client.EXPECT().DeleteChat(context.Background(), int64(1)).Return(nil)
 
 				err := svc.DeleteChat(context.Background(), 1)
 				So(err, ShouldBeNil)
 			})
 
 			Convey("Чат не найден при удалении", func() {
-				client.On("DeleteChat", context.Background(), int64(1)).Return(boterrors.ErrChatNotFound)
+				client.EXPECT().DeleteChat(context.Background(), int64(1)).Return(boterrors.ErrChatNotFound)
 
 				err := svc.DeleteChat(context.Background(), 1)
 				So(err, ShouldNotBeNil)
@@ -76,7 +76,7 @@ func TestBotService(t *testing.T) {
 			}
 
 			Convey("Получение всех ссылок без фильтрации", func() {
-				client.On("GetLinks", context.Background(), int64(1)).Return(links, nil)
+				client.EXPECT().GetLinks(context.Background(), int64(1)).Return(links, nil)
 
 				result, err := svc.GetLinks(context.Background(), 1, nil)
 				So(err, ShouldBeNil)
@@ -84,7 +84,7 @@ func TestBotService(t *testing.T) {
 			})
 
 			Convey("Фильтрация по тегу 'work'", func() {
-				client.On("GetLinks", context.Background(), int64(1)).Return(links, nil)
+				client.EXPECT().GetLinks(context.Background(), int64(1)).Return(links, nil)
 
 				result, err := svc.GetLinks(context.Background(), 1, []string{"work"})
 				So(err, ShouldBeNil)
@@ -93,7 +93,7 @@ func TestBotService(t *testing.T) {
 			})
 
 			Convey("Фильтрация по тегу 'go' возвращает обе ссылки", func() {
-				client.On("GetLinks", context.Background(), int64(1)).Return(links, nil)
+				client.EXPECT().GetLinks(context.Background(), int64(1)).Return(links, nil)
 
 				result, err := svc.GetLinks(context.Background(), 1, []string{"go"})
 				So(err, ShouldBeNil)
@@ -101,7 +101,7 @@ func TestBotService(t *testing.T) {
 			})
 
 			Convey("Пустой список ссылок", func() {
-				client.On("GetLinks", context.Background(), int64(1)).Return([]domain.Link{}, nil)
+				client.EXPECT().GetLinks(context.Background(), int64(1)).Return([]domain.Link{}, nil)
 
 				result, err := svc.GetLinks(context.Background(), 1, nil)
 				So(err, ShouldBeNil)
@@ -109,7 +109,7 @@ func TestBotService(t *testing.T) {
 			})
 
 			Convey("Ошибка при получении ссылок", func() {
-				client.On("GetLinks", context.Background(), int64(1)).Return(nil, boterrors.ErrChatNotFound)
+				client.EXPECT().GetLinks(context.Background(), int64(1)).Return(nil, boterrors.ErrChatNotFound)
 
 				result, err := svc.GetLinks(context.Background(), 1, nil)
 				So(err, ShouldNotBeNil)
@@ -121,7 +121,7 @@ func TestBotService(t *testing.T) {
 			githubURL, _ := url.Parse("https://github.com/user/repo")
 
 			Convey("Успешное добавление ссылки с тегами", func() {
-				client.On("AddLink", context.Background(), int64(1), *githubURL, []string{"work"}).
+				client.EXPECT().AddLink(context.Background(), int64(1), *githubURL, []string{"work"}).
 					Return(&domain.Link{ID: 1, URL: *githubURL, Tags: []string{"work"}}, nil)
 
 				link, err := svc.AddLink(context.Background(), 1, *githubURL, []string{"work"}, []string{})
@@ -132,7 +132,7 @@ func TestBotService(t *testing.T) {
 			})
 
 			Convey("Ссылка уже отслеживается", func() {
-				client.On("AddLink", context.Background(), int64(1), *githubURL, []string(nil)).
+				client.EXPECT().AddLink(context.Background(), int64(1), *githubURL, []string(nil)).
 					Return(nil, boterrors.ErrLinkAlreadyTracked)
 
 				link, err := svc.AddLink(context.Background(), 1, *githubURL, nil, nil)
@@ -146,7 +146,7 @@ func TestBotService(t *testing.T) {
 			githubURL, _ := url.Parse("https://github.com/user/repo")
 
 			Convey("Успешное удаление ссылки", func() {
-				client.On("DeleteLink", context.Background(), int64(1), *githubURL).
+				client.EXPECT().DeleteLink(context.Background(), int64(1), *githubURL).
 					Return(&domain.Link{ID: 1, URL: *githubURL}, nil)
 
 				link, err := svc.DeleteLink(context.Background(), 1, *githubURL)
@@ -155,7 +155,7 @@ func TestBotService(t *testing.T) {
 			})
 
 			Convey("Ссылка не найдена при удалении", func() {
-				client.On("DeleteLink", context.Background(), int64(1), *githubURL).
+				client.EXPECT().DeleteLink(context.Background(), int64(1), *githubURL).
 					Return(nil, boterrors.ErrLinkNotFound)
 
 				link, err := svc.DeleteLink(context.Background(), 1, *githubURL)
@@ -165,7 +165,7 @@ func TestBotService(t *testing.T) {
 			})
 
 			Convey("Неизвестная ошибка", func() {
-				client.On("DeleteLink", context.Background(), int64(1), *githubURL).
+				client.EXPECT().DeleteLink(context.Background(), int64(1), *githubURL).
 					Return(nil, errors.New("some unknown error"))
 
 				link, err := svc.DeleteLink(context.Background(), 1, *githubURL)
