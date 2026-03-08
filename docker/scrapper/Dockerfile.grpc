@@ -6,6 +6,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 
+COPY api api
 COPY cmd cmd
 COPY pkg pkg
 COPY internal internal
@@ -26,4 +27,4 @@ EXPOSE 8080
 ENV PATH_CONFIG=/src/config/config.yaml
 ENV LOG_LEVEL=info
 
-ENTRYPOINT ["/src/bin/bot"]
+ENTRYPOINT ["/src/bin/scrapper", "-grpc"]

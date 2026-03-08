@@ -96,6 +96,13 @@ tasks:
     cmds:
       - echo "Run the application"
       - go run {{.PATH_MAIN_BOT}}/main.go
+  
+  run:bot:grpc:
+    desc: Run the application (bot) with gRPC client
+    # deps: [test]
+    cmds:
+      - echo "Run the application with gRPC client"
+      - go run {{.PATH_MAIN_BOT}}/main.go -grpc
     
   run:scrapper:
     desc: Run the application (scrapper)
@@ -103,6 +110,13 @@ tasks:
     cmds:
       - echo "Run the application"
       - go run {{.PATH_MAIN_SCRAPPER}}/main.go
+  
+  run:scrapper:grpc:
+    desc: Run the application (scrapper) with gRPC client
+    # deps: [test]
+    cmds:
+      - echo "Run the application with gRPC client"
+      - go run {{.PATH_MAIN_SCRAPPER}}/main.go -grpc
 
   air:
     desc: Run air
@@ -113,15 +127,63 @@ tasks:
 
 # Docker tasks
   docker:build:
-    desc: Build docker image
+    desc: Build all docker images (HTTP mode)
     cmds:
-      - echo "Building docker image"
-      - docker build -t link-tracker .
+      - echo "Building docker images (HTTP mode)"
+      - task: docker:build:bot
+      - task: docker:build:scrapper
+
+  docker:build:bot:
+    desc: Build bot docker image (HTTP mode)
+    cmds:
+      - docker build -t link-tracker-bot:latest -f docker/bot/Dockerfile .
+
+  docker:build:scrapper:
+    desc: Build scrapper docker image (HTTP mode)
+    cmds:
+      - docker build -t link-tracker-scrapper:latest -f docker/scrapper/Dockerfile .
+
+  docker:build:grpc:
+    desc: Build all docker images (gRPC mode)
+    cmds:
+      - echo "Building docker images (gRPC mode)"
+      - task: docker:build:bot:grpc
+      - task: docker:build:scrapper:grpc
+
+  docker:build:bot:grpc:
+    desc: Build bot docker image (gRPC mode)
+    cmds:
+      - docker build -t link-tracker-bot-grpc:latest -f docker/bot/Dockerfile.grpc .
+
+  docker:build:scrapper:grpc:
+    desc: Build scrapper docker image (gRPC mode)
+    cmds:
+      - docker build -t link-tracker-scrapper-grpc:latest -f docker/scrapper/Dockerfile.grpc .
+
+  docker:up:
+    desc: Start all services in HTTP mode (docker compose --profile http up)
+    cmds:
+      - docker compose --profile http up -d
+
+  docker:up:grpc:
+    desc: Start all services in gRPC mode (docker compose --profile grpc up)
+    cmds:
+      - docker compose --profile grpc up -d
+
+  docker:down:
+    desc: Stop and remove all containers
+    cmds:
+      - docker compose --profile http --profile grpc down
+
+  docker:logs:
+    desc: Show logs for all running containers
+    cmds:
+      - docker compose --profile http --profile grpc logs -f
 
   docker:test:
     desc: Run docker tests
     deps: [docker:build]
     cmds:
       - echo "Running docker tests"
-      - docker run --env-file .env link-tracker
+      - docker run --env-file .env link-tracker-bot:latest
 

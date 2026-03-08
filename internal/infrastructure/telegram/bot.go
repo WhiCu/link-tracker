@@ -19,6 +19,8 @@ var (
 	ErrNoTextHandler = errors.New("no text handler for this state")
 
 	ErrChatNotFound = errors.New("chat not found")
+
+	ErrStay = errors.New("stay in current state")
 )
 
 type Message = *tg.Message
@@ -103,6 +105,13 @@ func New(cfg config.TelegramServerConfig, log *slog.Logger) (*Bot, error) {
 		cfg.WorkerPool.Workers,
 		cfg.WorkerPool.WorkerBuf,
 		func(u tg.Update) error {
+			// if u.CallbackQuery != nil {
+			// 	err := bot.HandleCallback(u.CallbackQuery)
+			// 	if errors.Is(err, ErrUnknownCommand) {
+			// 		return nil
+			// 	}
+			// 	return err
+			// }
 			if u.Message == nil {
 				return nil
 			}
@@ -114,6 +123,8 @@ func New(cfg config.TelegramServerConfig, log *slog.Logger) (*Bot, error) {
 				return bot.defaultTextHandler(u.Message, bot.send)
 			case ErrChatNotFound:
 				return bot.unregisterChat(u.Message, bot.send)
+			case ErrStay:
+				return nil
 			}
 			return err
 			// if u.Message == nil {
@@ -139,9 +150,30 @@ func New(cfg config.TelegramServerConfig, log *slog.Logger) (*Bot, error) {
 }
 
 func (b *Bot) send(id int64, text string) error {
-	msg := tg.NewMessage(id, text)
-	_, err := b.BotAPI.Send(msg)
-	return err
+	return b.sendWithCmd(nil)(id, text)
+}
+
+func (b *Bot) sendWithCmd(_ *Command) Send {
+	return func(id int64, text string) error {
+		msg := tg.NewMessage(id, text)
+		// if kb := setKeyboard(next); kb != nil {
+		// 	msg.ReplyMarkup = kb
+		// }
+		_, err := b.BotAPI.Send(msg)
+		return err
+	}
+}
+
+func setKeyboard(current *Command) *tg.InlineKeyboardMarkup {
+	if current == nil || len(current.children) == 0 {
+		return nil
+	}
+	var buttons []tg.InlineKeyboardButton
+	for _, child := range current.children {
+		buttons = append(buttons, tg.NewInlineKeyboardButtonData("/"+child.name, child.name))
+	}
+	kb := tg.NewInlineKeyboardMarkup(tg.NewInlineKeyboardRow(buttons...))
+	return &kb
 }
 
 func (b *Bot) AddStartedCommand(command string, description string, handler Handler) *Command {
@@ -192,6 +224,7 @@ func (b *Bot) Handle(msg *tg.Message) error {
 	if err != nil {
 		return err
 	}
+
 	if msg.IsCommand() {
 		return b.handleCommand(msg, current)
 	}
@@ -213,26 +246,45 @@ func (b *Bot) resolve(chatID int64) (*Command, error) {
 }
 
 func (b *Bot) handleCommand(msg *tg.Message, current *Command) error {
-	cmd := msg.Command()
+	return b.dispatchCommand(msg, msg.Command(), current)
+}
 
+// func (b *Bot) HandleCallback(query *tg.CallbackQuery) error {
+// 	if query.Message == nil {
+// 		return nil
+// 	}
+// 	if _, err := b.Request(tg.NewCallback(query.ID, "")); err != nil {
+// 		b.log.Warn("failed to answer callback query", slog.Any("error", err))
+// 	}
+// 	fmt.Println("++++++++++++++++++++++++++")
+// 	fmt.Println("callback query", query.Data)
+// 	fmt.Println("query", query.Message.Text)
+// 	current, err := b.resolve(query.Message.Chat.ID)
+// 	if err != nil {
+// 		return err
+// 	}
+// 	return b.dispatchCommand(query.Message, query.Data, current)
+// }
+
+func (b *Bot) dispatchCommand(msg *tg.Message, cmd string, current *Command) error {
 	if child, ok := current.children[cmd]; ok {
 		if child.cmdHandler != nil {
-			if err := child.cmdHandler(msg, b.send); err != nil {
+			if err := child.cmdHandler(msg, b.sendWithCmd(child)); err != nil {
 				return err
 			}
 		}
-		return b.storage.Set(context.Background(), msg.Chat.ID, child.name)
+		return b.storage.Set(context.TODO(), msg.Chat.ID, child.name)
 	}
 
 	if current != b.root {
 		b.Data.Clear(msg.Chat.ID)
 		if child, ok := b.root.children[cmd]; ok {
 			if child.cmdHandler != nil {
-				if err := child.cmdHandler(msg, b.send); err != nil {
+				if err := child.cmdHandler(msg, b.sendWithCmd(child)); err != nil {
 					return err
 				}
 			}
-			return b.storage.Set(context.Background(), msg.Chat.ID, child.name)
+			return b.storage.Set(context.TODO(), msg.Chat.ID, child.name)
 		}
 	}
 
@@ -243,13 +295,13 @@ func (b *Bot) handleText(msg *tg.Message, current *Command) error {
 	if current.textHandler == nil {
 		return ErrNoTextHandler
 	}
-	if err := current.textHandler(msg, b.send); err != nil {
+	if err := current.textHandler(msg, b.sendWithCmd(current.textNext)); err != nil {
 		return err
 	}
 	if current.textNext != nil {
-		return b.storage.Set(context.Background(), msg.Chat.ID, current.textNext.name)
+		return b.storage.Set(context.TODO(), msg.Chat.ID, current.textNext.name)
 	}
-	return b.storage.Delete(context.Background(), msg.Chat.ID)
+	return b.storage.Delete(context.TODO(), msg.Chat.ID)
 }
 
 func (b *Bot) SetUnknownCommandHandler(handler Handler) {

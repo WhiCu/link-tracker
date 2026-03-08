@@ -11,6 +11,14 @@ type Command struct {
 	unhelp      bool // не показывать в списке команд
 }
 
+func (c *Command) subcommands() []*Command {
+	var cmds []*Command
+	for _, child := range c.children {
+		cmds = append(cmds, child)
+	}
+	return cmds
+}
+
 func NewCommand(name string, description string, handler Handler) *Command {
 	return &Command{
 		name:        name,
