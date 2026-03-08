@@ -47,15 +47,15 @@ func MustLoad() *Config {
 	return cfg
 }
 
-func MustLoadWithDefault(def string) *Config {
-	cfg, err := LoadWithDefault(def)
+func MustLoadWithDefault[T any](def string) *T {
+	cfg, err := LoadWithDefault[T](def)
 	if err != nil {
 		panic(err)
 	}
 	return cfg
 }
 
-func LoadWithDefault(def string) (*Config, error) {
+func LoadWithDefault[T any](def string) (*T, error) {
 	const op = "config.Load"
 
 	path := os.Getenv(configPath)
@@ -68,7 +68,7 @@ func LoadWithDefault(def string) (*Config, error) {
 		return nil, fmt.Errorf("%s does not exist", path)
 	}
 
-	cfg := &Config{}
+	cfg := new(T)
 
 	if err := cleanenv.ReadConfig(path, cfg); err != nil {
 		return nil, fmt.Errorf("%s: %s", op, err)

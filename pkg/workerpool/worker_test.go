@@ -19,7 +19,7 @@ func TestNew(t *testing.T) {
 
 	Convey("New", t, func() {
 		Convey("Should create a worker pool without errors", func() {
-			wp := workerpool.New(2, func(t int) error { return nil }, 10, nopLog)
+			wp := workerpool.New(2, 10, func(t int) error { return nil }, nopLog)
 			So(wp, ShouldNotBeNil)
 			wp.StopAndWait()
 		})
@@ -28,11 +28,11 @@ func TestNew(t *testing.T) {
 			var started atomic.Int32
 			ready := make(chan struct{})
 
-			wp := workerpool.New(4, func(t int) error {
+			wp := workerpool.New(4, 10, func(t int) error {
 				started.Add(1)
 				<-ready
 				return nil
-			}, 10, nopLog)
+			}, nopLog)
 
 			for i := 0; i < 4; i++ {
 				ok := wp.Serve(i)
@@ -63,10 +63,10 @@ func TestServe(t *testing.T) {
 		Convey("Should process all submitted tasks", func() {
 			var processed atomic.Int32
 
-			wp := workerpool.New(2, func(t int) error {
+			wp := workerpool.New(2, 100, func(t int) error {
 				processed.Add(1)
 				return nil
-			}, 100, nopLog)
+			}, nopLog)
 
 			for i := 0; i < 50; i++ {
 				ok := wp.Serve(i)
@@ -78,7 +78,7 @@ func TestServe(t *testing.T) {
 		})
 
 		Convey("Should return false after pool is stopped", func() {
-			wp := workerpool.New(1, func(t int) error { return nil }, 10, nopLog)
+			wp := workerpool.New(1, 10, func(t int) error { return nil }, nopLog)
 			wp.StopAndWait()
 
 			ok := wp.Serve(1)
@@ -88,10 +88,10 @@ func TestServe(t *testing.T) {
 		Convey("Should be safe for concurrent use", func() {
 			var processed atomic.Int32
 
-			wp := workerpool.New(4, func(t int) error {
+			wp := workerpool.New(4, 100, func(t int) error {
 				processed.Add(1)
 				return nil
-			}, 100, nopLog)
+			}, nopLog)
 
 			var wg sync.WaitGroup
 			for i := 0; i < 100; i++ {
@@ -116,11 +116,11 @@ func TestStopAndWait(t *testing.T) {
 		Convey("Should wait for all tasks to complete", func() {
 			var processed atomic.Int32
 
-			wp := workerpool.New(2, func(t int) error {
+			wp := workerpool.New(2, 100, func(t int) error {
 				time.Sleep(10 * time.Millisecond)
 				processed.Add(1)
 				return nil
-			}, 100, nopLog)
+			}, nopLog)
 
 			for i := 0; i < 10; i++ {
 				wp.Serve(i)
@@ -131,7 +131,7 @@ func TestStopAndWait(t *testing.T) {
 		})
 
 		Convey("Should be safe to call multiple times", func() {
-			wp := workerpool.New(1, func(t int) error { return nil }, 10, nopLog)
+			wp := workerpool.New(1, 10, func(t int) error { return nil }, nopLog)
 			wp.Serve(1)
 
 			wp.StopAndWait()
@@ -145,7 +145,7 @@ func TestStopAndWaitContext(t *testing.T) {
 
 	Convey("StopAndWaitContext", t, func() {
 		Convey("Should return nil when all tasks complete before deadline", func() {
-			wp := workerpool.New(2, func(t int) error { return nil }, 10, nopLog)
+			wp := workerpool.New(2, 10, func(t int) error { return nil }, nopLog)
 			wp.Serve(1)
 
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -158,10 +158,10 @@ func TestStopAndWaitContext(t *testing.T) {
 		Convey("Should return context error when context is cancelled before tasks complete", func() {
 			blocker := make(chan struct{})
 
-			wp := workerpool.New(1, func(t int) error {
+			wp := workerpool.New(1, 10, func(t int) error {
 				<-blocker
 				return nil
-			}, 10, nopLog)
+			}, nopLog)
 			wp.Serve(1)
 
 			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
@@ -183,13 +183,13 @@ func TestErrorHandling(t *testing.T) {
 		Convey("Should continue processing after a task returns an error", func() {
 			var processed atomic.Int32
 
-			wp := workerpool.New(1, func(t int) error {
+			wp := workerpool.New(1, 10, func(t int) error {
 				processed.Add(1)
 				if t == 0 {
 					return errors.New("task error")
 				}
 				return nil
-			}, 10, nopLog)
+			}, nopLog)
 
 			wp.Serve(0)
 			wp.Serve(1)
@@ -202,13 +202,13 @@ func TestErrorHandling(t *testing.T) {
 		Convey("Should recover from panics in worker functions", func() {
 			var processed atomic.Int32
 
-			wp := workerpool.New(1, func(t int) error {
+			wp := workerpool.New(1, 10, func(t int) error {
 				processed.Add(1)
 				if t == 0 {
 					panic("test panic")
 				}
 				return nil
-			}, 10, nopLog)
+			}, nopLog)
 
 			wp.Serve(0)
 			wp.Serve(1)

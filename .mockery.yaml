@@ -1,0 +1,33 @@
+all: false
+template: testify
+dir: "{{.InterfaceDir}}/mocks"
+filename: "{{.InterfaceName}}.go"
+pkgname: "{{.SrcPackageName}}_test"
+structname: "{{.InterfaceName}}"
+
+packages:
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/service:
+    config:
+      all: true
+      pkgname: "mocks"
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service:
+    config:
+      all: true
+      pkgname: "mocks"
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/http:
+    config:
+      all: true
+      pkgname: "mocks"
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/grpc:
+    config:
+      all: true
+      pkgname: "mocks"
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http:
+    config:
+      all: true
+      pkgname: "mocks"
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/grpc:
+    config:
+      all: true
+      pkgname: "mocks"
