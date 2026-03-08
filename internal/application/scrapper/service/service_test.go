@@ -185,7 +185,7 @@ func TestScrapperService(t *testing.T) {
 		Convey("Работа с удалённым чатом", func() {
 			githubURL, _ := url.Parse("https://github.com/user/repo")
 
-			Convey("Добавление ссылки в удалённый чат — ошибка", func() {
+			Convey("Добавление ссылки в удалённый чат - ошибка", func() {
 				svc, store := newServiceWithMock(t)
 				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(false)
 
