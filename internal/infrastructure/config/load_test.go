@@ -17,6 +17,9 @@ telegram_server:
     workers: 8
     worker_buf: 200
   timeout: 30
+  client:
+    target_url: "http://localhost:8080"
+    timeout: 10s
 
 logger:
   level: "warn"
@@ -29,6 +32,11 @@ logger:
 di:
   start_timeout: 10s
   stop_timeout: 15s
+
+scrapper_service:
+  client:
+    target_url: "http://localhost:8081"
+    timeout: 10s
 `
 
 func TestLoad(t *testing.T) {
@@ -41,6 +49,7 @@ func TestLoad(t *testing.T) {
 		Reset(func() {
 			os.Unsetenv("PATH_CONFIG")
 			os.Unsetenv("TELEGRAM_TOKEN")
+			os.Unsetenv("CLIENT_TARGET_URL")
 		})
 
 		Convey("When PATH_CONFIG is not set", func() {
@@ -130,6 +139,7 @@ func TestLoad(t *testing.T) {
 				os.Unsetenv("TELEGRAM_WORKERS")
 				os.Unsetenv("PATH_CONFIG")
 				os.Unsetenv("TELEGRAM_TOKEN")
+				os.Unsetenv("CLIENT_TARGET_URL")
 			})
 
 			cfg, err := config.Load()
@@ -149,6 +159,7 @@ func TestMustLoad(t *testing.T) {
 		Reset(func() {
 			os.Unsetenv("PATH_CONFIG")
 			os.Unsetenv("TELEGRAM_TOKEN")
+			os.Unsetenv("CLIENT_TARGET_URL")
 		})
 
 		Convey("When config is invalid, it should panic", func() {
@@ -182,13 +193,14 @@ func TestLoadWithDefault(t *testing.T) {
 		Reset(func() {
 			os.Unsetenv("PATH_CONFIG")
 			os.Unsetenv("TELEGRAM_TOKEN")
+			os.Unsetenv("CLIENT_TARGET_URL")
 		})
 
 		Convey("When PATH_CONFIG is not set, it should load from the default path", func() {
 			os.Unsetenv("PATH_CONFIG")
 			os.Setenv("TELEGRAM_TOKEN", "test-token")
 
-			cfg, err := config.LoadWithDefault(cfgPath)
+			cfg, err := config.LoadWithDefault[config.Config](cfgPath)
 			So(err, ShouldBeNil)
 			So(cfg, ShouldNotBeNil)
 			So(cfg.TelegramServer.WorkerPool.Workers, ShouldEqual, 8)
@@ -201,6 +213,9 @@ telegram_server:
     workers: 16
     worker_buf: 50
   timeout: 10
+  client:
+    target_url: "http://localhost:9090"
+    timeout: 10s
 
 logger:
   level: "info"
@@ -213,6 +228,11 @@ logger:
 di:
   start_timeout: 5s
   stop_timeout: 10s
+
+scrapper_service:
+  client:
+    target_url: "http://localhost:9091"
+    timeout: 10s
 `
 			altCfgPath := filepath.Join(tmpDir, "alt_config.yaml")
 			err := os.WriteFile(altCfgPath, []byte(altYAML), 0644)
@@ -221,7 +241,7 @@ di:
 			os.Setenv("PATH_CONFIG", altCfgPath)
 			os.Setenv("TELEGRAM_TOKEN", "test-token")
 
-			cfg, err := config.LoadWithDefault(cfgPath)
+			cfg, err := config.LoadWithDefault[config.Config](cfgPath)
 			So(err, ShouldBeNil)
 			So(cfg, ShouldNotBeNil)
 			So(cfg.TelegramServer.WorkerPool.Workers, ShouldEqual, 16)
@@ -234,7 +254,7 @@ di:
 			os.Setenv("PATH_CONFIG", invalidPath)
 			os.Setenv("TELEGRAM_TOKEN", "test-token")
 
-			cfg, loadErr := config.LoadWithDefault(cfgPath)
+			cfg, loadErr := config.LoadWithDefault[config.Config](cfgPath)
 
 			Convey("It should return an error", func() {
 				So(loadErr, ShouldNotBeNil)
@@ -245,7 +265,7 @@ di:
 		Convey("When default path does not exist and PATH_CONFIG is not set", func() {
 			os.Unsetenv("PATH_CONFIG")
 
-			cfg, err := config.LoadWithDefault("/nonexistent/path/config.yaml")
+			cfg, err := config.LoadWithDefault[config.Config]("/nonexistent/path/config.yaml")
 			So(err, ShouldNotBeNil)
 			So(err.Error(), ShouldContainSubstring, "does not exist")
 			So(cfg, ShouldBeNil)
@@ -258,11 +278,12 @@ func TestMustLoadWithDefault(t *testing.T) {
 		Reset(func() {
 			os.Unsetenv("PATH_CONFIG")
 			os.Unsetenv("TELEGRAM_TOKEN")
+			os.Unsetenv("CLIENT_TARGET_URL")
 		})
 
 		Convey("When config is invalid, it should panic", func() {
 			os.Unsetenv("PATH_CONFIG")
-			So(func() { config.MustLoadWithDefault("/nonexistent/config.yaml") }, ShouldPanic)
+			So(func() { config.MustLoadWithDefault[config.Config]("/nonexistent/config.yaml") }, ShouldPanic)
 		})
 
 		Convey("When config is valid, it should not panic", func() {
@@ -275,7 +296,7 @@ func TestMustLoadWithDefault(t *testing.T) {
 			os.Setenv("TELEGRAM_TOKEN", "test-token")
 
 			var cfg *config.Config
-			So(func() { cfg = config.MustLoadWithDefault(cfgPath) }, ShouldNotPanic)
+			So(func() { cfg = config.MustLoadWithDefault[config.Config](cfgPath) }, ShouldNotPanic)
 			So(cfg, ShouldNotBeNil)
 		})
 	})
