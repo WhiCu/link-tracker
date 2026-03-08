@@ -6,5 +6,5 @@ import (
 )
 
 func main() {
-	fx.New(di.ScrapperApp()).Run()
+	fx.New(di.ScrapperApp(true)).Run()
 }

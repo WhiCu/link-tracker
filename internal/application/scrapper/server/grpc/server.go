@@ -1,0 +1,160 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+
+	connect "connectrpc.com/connect"
+	"connectrpc.com/validate"
+	scrapperservice "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/scrapper/v1/service"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/scrapper/v1/service/v1serviceconnect"
+	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/h2c"
+)
+
+type Service interface {
+	RegisterChat(ctx context.Context, chatID int64) error
+	DeleteChat(ctx context.Context, chatID int64) error
+	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
+	AddLink(ctx context.Context, chatID int64, link url.URL, tags, filters []string) (*domain.Link, error)
+	RemoveLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
+}
+
+type Server struct {
+	v1serviceconnect.UnimplementedScrapperServiceHandler
+
+	service Service
+	log     *slog.Logger
+}
+
+func (s *Server) RegisterChat(ctx context.Context, req *connect.Request[scrapperservice.RegisterChatRequest]) (*connect.Response[scrapperservice.RegisterChatResponse], error) {
+	chatID := req.Msg.GetId()
+	s.log.DebugContext(ctx, "registering chat", slog.Int64("chatID", chatID))
+
+	if err := s.service.RegisterChat(ctx, chatID); err != nil {
+		return nil, domainErrorToConnect(err)
+	}
+
+	return connect.NewResponse(&scrapperservice.RegisterChatResponse{}), nil
+}
+
+func (s *Server) DeleteChat(ctx context.Context, req *connect.Request[scrapperservice.DeleteChatRequest]) (*connect.Response[scrapperservice.DeleteChatResponse], error) {
+	chatID := req.Msg.GetId()
+	s.log.DebugContext(ctx, "deleting chat", slog.Int64("chatID", chatID))
+
+	if err := s.service.DeleteChat(ctx, chatID); err != nil {
+		return nil, domainErrorToConnect(err)
+	}
+
+	return connect.NewResponse(&scrapperservice.DeleteChatResponse{}), nil
+}
+
+func (s *Server) GetLinks(ctx context.Context, req *connect.Request[scrapperservice.GetLinksRequest]) (*connect.Response[scrapperservice.GetLinksResponse], error) {
+	chatID := req.Msg.GetTgChatId()
+	s.log.DebugContext(ctx, "getting links", slog.Int64("chatID", chatID))
+
+	links, err := s.service.GetLinks(ctx, chatID)
+	if err != nil {
+		return nil, domainErrorToConnect(err)
+	}
+
+	resp := &scrapperservice.GetLinksResponse{
+		Links: domainLinksToProto(links),
+		Size:  int32(len(links)),
+	}
+
+	return connect.NewResponse(resp), nil
+}
+
+func (s *Server) AddLink(ctx context.Context, req *connect.Request[scrapperservice.AddLinkRequest]) (*connect.Response[scrapperservice.AddLinkResponse], error) {
+	chatID := req.Msg.GetTgChatId()
+	linkReq := req.Msg.GetLink()
+
+	s.log.DebugContext(ctx, "adding link",
+		slog.Int64("chatID", chatID),
+		slog.String("link", linkReq.GetLink()),
+	)
+
+	linkURL, err := url.Parse(linkReq.GetLink())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	link, err := s.service.AddLink(ctx, chatID, *linkURL, linkReq.GetTags(), linkReq.GetFilters())
+	if err != nil {
+		return nil, domainErrorToConnect(err)
+	}
+
+	return connect.NewResponse(&scrapperservice.AddLinkResponse{
+		Link: domainLinkToProto(*link),
+	}), nil
+}
+
+func (s *Server) RemoveLink(ctx context.Context, req *connect.Request[scrapperservice.RemoveLinkRequest]) (*connect.Response[scrapperservice.RemoveLinkResponse], error) {
+	chatID := req.Msg.GetTgChatId()
+	linkReq := req.Msg.GetLink()
+
+	s.log.DebugContext(ctx, "removing link",
+		slog.Int64("chatID", chatID),
+		slog.String("link", linkReq.GetLink()),
+	)
+
+	linkURL, err := url.Parse(linkReq.GetLink())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	link, err := s.service.RemoveLink(ctx, chatID, *linkURL)
+	if err != nil {
+		return nil, domainErrorToConnect(err)
+	}
+
+	return connect.NewResponse(&scrapperservice.RemoveLinkResponse{
+		Link: domainLinkToProto(*link),
+	}), nil
+}
+
+func domainErrorToConnect(err error) *connect.Error {
+	switch {
+	case errors.Is(err, srverror.ErrChatAlreadyExists):
+		return connect.NewError(connect.CodeAlreadyExists, err)
+	case errors.Is(err, srverror.ErrChatNotFound):
+		return connect.NewError(connect.CodeNotFound, err)
+	case errors.Is(err, srverror.ErrLinkNotFound):
+		return connect.NewError(connect.CodeNotFound, err)
+	case errors.Is(err, srverror.ErrLinkAlreadyExists):
+		return connect.NewError(connect.CodeAlreadyExists, err)
+	case errors.Is(err, srverror.ErrHostNotSupported):
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	default:
+		return connect.NewError(connect.CodeInternal, err)
+	}
+}
+
+func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Server, error) {
+	srv := &Server{log: log, service: service}
+
+	validateInterceptor := validate.NewInterceptor(
+		validate.WithoutErrorDetails(),
+	)
+
+	path, handler := v1serviceconnect.NewScrapperServiceHandler(
+		srv,
+		connect.WithInterceptors(validateInterceptor),
+	)
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+
+	log.Debug("grpc server started", slog.String("host", cfg.Host), slog.String("port", cfg.Port))
+
+	return &http.Server{
+		Addr:    cfg.Host + ":" + cfg.Port,
+		Handler: h2c.NewHandler(mux, &http2.Server{}),
+	}, nil
+}

@@ -6,5 +6,5 @@ import (
 )
 
 func main() {
-	fx.New(di.BotApp()).Run()
+	fx.New(di.BotApp(true)).Run()
 }

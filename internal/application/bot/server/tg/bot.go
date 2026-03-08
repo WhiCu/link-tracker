@@ -94,7 +94,8 @@ func handleTrackURL(b *telegram.Bot) telegram.Handler {
 	return func(msg telegram.Message, send telegram.Send) error {
 		text := strings.TrimSpace(msg.Text)
 		if _, err := url.ParseRequestURI(text); err != nil {
-			return send(msg.Chat.ID, "Некорректная ссылка. Попробуйте ещё раз (или /cancel для отмены):")
+			send(msg.Chat.ID, "Некорректная ссылка. Попробуйте ещё раз (или /cancel для отмены):")
+			return telegram.ErrStay
 		}
 		b.Data.Set(msg.Chat.ID, "track_url", text)
 		return send(msg.Chat.ID,
@@ -200,7 +201,6 @@ func showLinks(svc Service, chatID int64, tags []string, send telegram.Send) err
 	return send(chatID, sb.String())
 }
 
-// popTrackURL извлекает сохранённый URL из промежуточного хранилища и очищает данные.
 func popTrackURL(b *telegram.Bot, chatID int64) *url.URL {
 	rawURL := b.Data.Get(chatID, "track_url")
 	b.Data.Clear(chatID)
