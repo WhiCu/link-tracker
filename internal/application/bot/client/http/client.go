@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/url"
+	"strings"
 
 	api "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/scrapper/http"
 	clienterror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/error"
@@ -18,8 +20,8 @@ type Client struct {
 	log      *slog.Logger
 }
 
-func New(log *slog.Logger, target string) (*Client, error) {
-	scrapper, err := api.NewClient(target)
+func New(log *slog.Logger, client *http.Client, target string) (*Client, error) {
+	scrapper, err := api.NewClient(target, api.WithClient(client))
 	if err != nil {
 		return nil, fmt.Errorf("create scrapper client: %w", err)
 	}
@@ -152,6 +154,9 @@ func (c *Client) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*d
 		l := apiLinkToDomain(*res)
 		return &l, nil
 	case *api.LinksDeleteNotFound:
+		if strings.Contains(res.Description.Or(""), "chat") {
+			return nil, clienterror.ErrChatNotFound
+		}
 		return nil, clienterror.ErrLinkNotFound
 	case *api.LinksDeleteBadRequest:
 		return nil, fmt.Errorf("bad request: %s", api.ApiErrorResponse(*res).Description.Or("unknown"))
