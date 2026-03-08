@@ -9,8 +9,8 @@ type TelegramServerConfig struct {
 		Workers   int `yaml:"workers" env:"TELEGRAM_WORKERS" env-default:"16"`
 		WorkerBuf int `yaml:"worker_buf" env:"TELEGRAM_WORKER_BUF" env-default:"100"`
 	} `yaml:"worker_pool"`
-	Timeout         int    `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
-	ClientTargetURL string `yaml:"client_target_url" env:"TELEGRAM_CLIENT_TARGET_URL" env-required:"true"`
+	Timeout int          `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
+	Client  ClientConfig `yaml:"client"`
 }
 
 type LoggerConfig struct {
@@ -49,11 +49,11 @@ type ServerConfig struct {
 }
 
 type ScrapperServiceConfig struct {
-	Server          ServerConfig        `yaml:"server"`
-	Scheduler       SchedulerConfig     `yaml:"scheduler"`
-	GitHub          GitHubConfig        `yaml:"github"`
-	StackOverflow   StackOverflowConfig `yaml:"stackoverflow"`
-	ClientTargetURL string              `yaml:"client_target_url" env:"SCRAPPER_CLIENT_TARGET_URL" env-required:"true"`
+	Server        ServerConfig        `yaml:"server"`
+	Scheduler     SchedulerConfig     `yaml:"scheduler"`
+	GitHub        GitHubConfig        `yaml:"github"`
+	StackOverflow StackOverflowConfig `yaml:"stackoverflow"`
+	Client        ClientConfig        `yaml:"client"`
 }
 
 type SchedulerConfig struct {
@@ -67,4 +67,23 @@ type GitHubConfig struct {
 
 type StackOverflowConfig struct {
 	Token string `env:"STACKOVERFLOW_TOKEN" env-default:""`
+}
+
+type ClientConfig struct {
+	TargetURL string        `yaml:"target_url" env:"CLIENT_TARGET_URL" env-required:"true"`
+	Timeout   time.Duration `yaml:"timeout" env:"CLIENT_TIMEOUT" env-default:"10"`
+}
+
+type BotConfig struct {
+	TelegramServer TelegramServerConfig `yaml:"telegram_server"`
+	Logger         LoggerConfig         `yaml:"logger"`
+	DI             DI                   `yaml:"di"`
+	Storage        StorageConfig        `yaml:"storage"`
+}
+
+type ScrapperConfig struct {
+	ScrapperService ScrapperServiceConfig `yaml:"scrapper_service"`
+	Logger          LoggerConfig          `yaml:"logger"`
+	DI              DI                    `yaml:"di"`
+	Storage         StorageConfig         `yaml:"storage"`
 }
