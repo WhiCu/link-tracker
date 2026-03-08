@@ -1,0 +1,91 @@
+services:
+
+  # ── HTTP mode ────────────────────────────────────────────────────────────
+  bot:
+    build:
+      context: .
+      dockerfile: docker/bot/Dockerfile
+    image: link-tracker-bot:latest
+    container_name: link-tracker-bot
+    profiles: [http]
+    ports:
+      - "8081:8081"
+    environment:
+      PATH_CONFIG: /src/config/config.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN}
+      CLIENT_TARGET_URL: http://scrapper:8080
+      SERVER_PORT: "8081"
+    depends_on:
+      - scrapper
+    networks:
+      - link-tracker
+
+  scrapper:
+    build:
+      context: .
+      dockerfile: docker/scrapper/Dockerfile
+    image: link-tracker-scrapper:latest
+    container_name: link-tracker-scrapper
+    profiles: [http]
+    ports:
+      - "8080:8080"
+    environment:
+      PATH_CONFIG: /src/config/config.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CLIENT_TARGET_URL: http://bot:8081
+      SERVER_PORT: "8080"
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      STACKOVERFLOW_TOKEN: ${STACKOVERFLOW_TOKEN:-}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qT2 -O/dev/null http://localhost:8080/ 2>/dev/null; RC=$$?; test $$RC -ne 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+    networks:
+      - link-tracker
+
+  # ── gRPC mode ────────────────────────────────────────────────────────────
+  bot-grpc:
+    build:
+      context: .
+      dockerfile: docker/bot/Dockerfile.grpc
+    image: link-tracker-bot-grpc:latest
+    container_name: link-tracker-bot-grpc
+    profiles: [grpc]
+    ports:
+      - "8081:8081"
+    environment:
+      PATH_CONFIG: /src/config/config.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN}
+      CLIENT_TARGET_URL: http://scrapper-grpc:8080
+      SERVER_PORT: "8081"
+    depends_on:
+      - scrapper-grpc
+    networks:
+      - link-tracker
+
+  scrapper-grpc:
+    build:
+      context: .
+      dockerfile: docker/scrapper/Dockerfile.grpc
+    image: link-tracker-scrapper-grpc:latest
+    container_name: link-tracker-scrapper-grpc
+    profiles: [grpc]
+    ports:
+      - "8080:8080"
+    environment:
+      PATH_CONFIG: /src/config/config.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CLIENT_TARGET_URL: http://bot-grpc:8081
+      SERVER_PORT: "8080"
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      STACKOVERFLOW_TOKEN: ${STACKOVERFLOW_TOKEN:-}
+    networks:
+      - link-tracker
+
+networks:
+  link-tracker:
+    driver: bridge

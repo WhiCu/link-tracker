@@ -9,7 +9,11 @@ telegram_server:
     workers: 64
     worker_buf: 256
   timeout: 10
-  client_target_url: "http://localhost:8080"
+  client:
+    target_url: "http://localhost:8080"
+    timeout: 10s
+  # client_target_url: "http://localhost:8080"
+
 
 scrapper_service:
   server:
@@ -20,7 +24,9 @@ scrapper_service:
     idle_timeout: "30s"
   scheduler:
     interval: "30s"
-  client_target_url: "http://localhost:8081"
+  client:
+    target_url: "http://localhost:8081"
+    timeout: 10s
 
 logger:
   level: "debug" 
