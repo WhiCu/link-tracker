@@ -83,7 +83,7 @@ func (s *Service) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, er
 		return nil, err
 	}
 
-	s.log.DebugContext(ctx, "links retrieved",
+	s.log.InfoContext(ctx, "links retrieved",
 		slog.Int64("chatID", chatID),
 		slog.Int("count", len(links)),
 	)
