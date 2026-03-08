@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+
+	clterror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client/error"
 )
 
 const defaultBaseURL = "https://api.stackexchange.com/2.3"
@@ -57,7 +59,8 @@ func checkStatus(resp *http.Response) error {
 		return nil
 	}
 
-	return fmt.Errorf("stackoverflow: unexpected status %d", resp.StatusCode)
+	// return fmt.Errorf("stackoverflow: unexpected status %d", resp.StatusCode)
+	return clterror.NewUnexpectedStatusError(resp.StatusCode)
 }
 
 func (c *Client) setHeaders(req *http.Request) {

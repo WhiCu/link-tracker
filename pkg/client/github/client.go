@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	clterror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client/error"
 )
 
 const defaultBaseURL = "https://api.github.com"
@@ -73,8 +75,9 @@ func checkStatus(resp *http.Response) error {
 	if err := json.NewDecoder(resp.Body).Decode(&ghErr); err != nil {
 		return fmt.Errorf("github api error %d: unable to decode error message: %w", resp.StatusCode, err)
 	}
+	return clterror.NewUnexpectedStatusError(resp.StatusCode)
 
-	return fmt.Errorf("github api error %d: %s", resp.StatusCode, ghErr.Message)
+	// return fmt.Errorf("github api error %d: %s", resp.StatusCode, ghErr.Message)
 }
 
 func (c *Client) setHeaders(req *http.Request) {
