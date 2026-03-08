@@ -21,9 +21,9 @@ type Client struct {
 
 var _ service.Client = (*Client)(nil)
 
-func New(log *slog.Logger, target string) (*Client, error) {
+func New(log *slog.Logger, client *http.Client, target string) (*Client, error) {
 	bot := v1serviceconnect.NewBotServiceClient(
-		http.DefaultClient,
+		client,
 		target,
 		connect.WithGRPC(),
 	)
