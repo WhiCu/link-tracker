@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"testing"
 	"time"
@@ -62,7 +63,7 @@ func TestSchedulerTask(t *testing.T) {
 			So(capturedUpdates[0].Description, ShouldEqual, "New commit")
 		})
 
-		Convey("Нет обновлений — клиент не вызывается", func() {
+		Convey("Нет обновлений - клиент не вызывается", func() {
 
 			chatLinks := map[int64][]domain.Link{
 				1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
@@ -80,18 +81,36 @@ func TestSchedulerTask(t *testing.T) {
 
 		Convey("Ошибка при проверке ссылки - не падает", func() {
 
-			chatLinks := map[int64][]domain.Link{
-				1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
-			}
+			Convey("DeadlineExceeded", func() {
 
-			store.EXPECT().GetAllChatLinks(mock.Anything).Return(chatLinks, nil)
-			checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).
-				Return(nil, context.DeadlineExceeded)
+				chatLinks := map[int64][]domain.Link{
+					1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
+				}
 
-			sched.task()
+				store.EXPECT().GetAllChatLinks(mock.Anything).Return(chatLinks, nil)
+				checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).
+					Return(nil, context.DeadlineExceeded)
 
-			store.AssertNotCalled(t, "UpdateLinkLastChecked")
-			mockClient.AssertNotCalled(t, "SendUpdate")
+				sched.task()
+
+				store.AssertNotCalled(t, "UpdateLinkLastChecked")
+				mockClient.AssertNotCalled(t, "SendUpdate")
+			})
+
+			Convey("HTTP ошибка (403)", func() {
+				chatLinks := map[int64][]domain.Link{
+					1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
+				}
+
+				store.EXPECT().GetAllChatLinks(mock.Anything).Return(chatLinks, nil)
+				checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).
+					Return(nil, errors.New("HTTP 403 Forbidden"))
+
+				sched.task()
+
+				store.AssertNotCalled(t, "UpdateLinkLastChecked")
+				mockClient.AssertNotCalled(t, "SendUpdate")
+			})
 		})
 
 		Convey("Обновление отправляется только чатам с lastChecked до обновления", func() {
