@@ -21,9 +21,9 @@ type Client struct {
 	log      *slog.Logger
 }
 
-func New(log *slog.Logger, target string) (*Client, error) {
+func New(log *slog.Logger, client *http.Client, target string) (*Client, error) {
 	scrapper := v1serviceconnect.NewScrapperServiceClient(
-		http.DefaultClient,
+		client,
 		target,
 		connect.WithGRPC(),
 	)
@@ -121,7 +121,6 @@ func connectErrorToDomain(err error, operation string) error {
 	if !errors.As(err, &connectErr) {
 		return fmt.Errorf("%s: %w", operation, err)
 	}
-
 	switch connectErr.Code() {
 	case connect.CodeAlreadyExists:
 		if operation == "register chat" {
@@ -129,10 +128,12 @@ func connectErrorToDomain(err error, operation string) error {
 		}
 		return clienterror.ErrLinkAlreadyTracked
 	case connect.CodeNotFound:
-		if operation == "get links" || operation == "register chat" || operation == "delete chat" {
+		switch operation {
+		case "get links", "register chat", "delete chat", "add link":
 			return clienterror.ErrChatNotFound
+		default:
+			return clienterror.ErrLinkNotFound
 		}
-		return clienterror.ErrLinkNotFound
 	case connect.CodeUnavailable:
 		return clienterror.ErrNetwork
 	default:
