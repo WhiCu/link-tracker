@@ -1,0 +1,150 @@
+package client
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+
+	connect "connectrpc.com/connect"
+	scrappermodels "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/scrapper/v1/models"
+	scrapperservice "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/scrapper/v1/service"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/scrapper/v1/service/v1serviceconnect"
+	clienterror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/error"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+)
+
+type Client struct {
+	scrapper v1serviceconnect.ScrapperServiceClient
+	log      *slog.Logger
+}
+
+func New(log *slog.Logger, target string) (*Client, error) {
+	scrapper := v1serviceconnect.NewScrapperServiceClient(
+		http.DefaultClient,
+		target,
+		connect.WithGRPC(),
+	)
+
+	return &Client{
+		scrapper: scrapper,
+		log:      log,
+	}, nil
+}
+
+func (c *Client) RegisterChat(ctx context.Context, chatID int64) error {
+	_, err := c.scrapper.RegisterChat(ctx, connect.NewRequest(&scrapperservice.RegisterChatRequest{
+		Id: chatID,
+	}))
+	if err != nil {
+		return connectErrorToDomain(err, "register chat")
+	}
+	return nil
+}
+
+func (c *Client) DeleteChat(ctx context.Context, chatID int64) error {
+	_, err := c.scrapper.DeleteChat(ctx, connect.NewRequest(&scrapperservice.DeleteChatRequest{
+		Id: chatID,
+	}))
+	if err != nil {
+		return connectErrorToDomain(err, "delete chat")
+	}
+	return nil
+}
+
+func (c *Client) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error) {
+	resp, err := c.scrapper.GetLinks(ctx, connect.NewRequest(&scrapperservice.GetLinksRequest{
+		TgChatId: chatID,
+	}))
+	if err != nil {
+		return nil, connectErrorToDomain(err, "get links")
+	}
+
+	links := make([]domain.Link, 0, len(resp.Msg.GetLinks()))
+	for _, l := range resp.Msg.GetLinks() {
+		links = append(links, protoLinkToDomain(l))
+	}
+	return links, nil
+}
+
+func (c *Client) AddLink(ctx context.Context, chatID int64, link url.URL, tags []string) (*domain.Link, error) {
+	resp, err := c.scrapper.AddLink(ctx, connect.NewRequest(&scrapperservice.AddLinkRequest{
+		TgChatId: chatID,
+		Link: &scrappermodels.AddLinkRequest{
+			Link: link.String(),
+			Tags: tags,
+		},
+	}))
+	if err != nil {
+		return nil, connectErrorToDomain(err, "add link")
+	}
+
+	l := protoLinkToDomain(resp.Msg.GetLink())
+	return &l, nil
+}
+
+func (c *Client) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error) {
+	resp, err := c.scrapper.RemoveLink(ctx, connect.NewRequest(&scrapperservice.RemoveLinkRequest{
+		TgChatId: chatID,
+		Link: &scrappermodels.RemoveLinkRequest{
+			Link: link.String(),
+		},
+	}))
+	if err != nil {
+		return nil, connectErrorToDomain(err, "remove link")
+	}
+
+	l := protoLinkToDomain(resp.Msg.GetLink())
+	return &l, nil
+}
+
+func protoLinkToDomain(l *scrappermodels.LinkResponse) domain.Link {
+	u, _ := url.Parse(l.GetUrl())
+
+	result := domain.Link{
+		ID:      l.GetId(),
+		Tags:    l.GetTags(),
+		Filters: l.GetFilters(),
+	}
+
+	if u != nil {
+		result.URL = *u
+	}
+
+	return result
+}
+
+func connectErrorToDomain(err error, operation string) error {
+	var connectErr *connect.Error
+	if !errors.As(err, &connectErr) {
+		return fmt.Errorf("%s: %w", operation, err)
+	}
+
+	switch connectErr.Code() {
+	case connect.CodeAlreadyExists:
+		if operation == "register chat" {
+			return clienterror.ErrChatAlreadyRegistered
+		}
+		return clienterror.ErrLinkAlreadyTracked
+	case connect.CodeNotFound:
+		if operation == "get links" || operation == "register chat" || operation == "delete chat" {
+			return clienterror.ErrChatNotFound
+		}
+		return clienterror.ErrLinkNotFound
+	case connect.CodeUnavailable:
+		return clienterror.ErrNetwork
+	default:
+		return fmt.Errorf("%s: %w", operation, err)
+	}
+}
+
+func ok(err error, target *connect.Error) bool {
+	var connectErr *connect.Error
+	if errors.As(err, &connectErr) {
+		*target = *connectErr
+		return true
+	}
+	return false
+}

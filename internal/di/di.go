@@ -17,7 +17,13 @@ import (
 
 const defaultConfigPath = "config/config.yaml"
 
-func BotApp() fx.Option {
+func BotApp(grpc bool) fx.Option {
+	var serverModule fx.Option
+	if grpc {
+		serverModule = bot.GRPCModule
+	} else {
+		serverModule = bot.HTTPModule
+	}
 	return fx.Options(
 		// Set timeouts for start and stop
 		fx.StartTimeout(20*time.Second),
@@ -59,11 +65,19 @@ func BotApp() fx.Option {
 		}),
 
 		// // Set up the bot server
-		bot.HTTPModule,
+		serverModule,
 	)
 }
 
-func ScrapperApp() fx.Option {
+func ScrapperApp(grpc bool) fx.Option {
+
+	var serverModule fx.Option
+	if grpc {
+		serverModule = scrapper.GRPCModule
+	} else {
+		serverModule = scrapper.HTTPModule
+	}
+
 	return fx.Options(
 		// Set timeouts for start and stop
 		fx.StartTimeout(20*time.Second),
@@ -105,6 +119,6 @@ func ScrapperApp() fx.Option {
 		}),
 
 		// Set up the scrapper
-		scrapper.HTTPModule,
+		serverModule,
 	)
 }

@@ -10,7 +10,6 @@ var (
 	ErrLinkNotFound          = errors.New("link not found")
 )
 
-// UserMessage возвращает человекочитаемое сообщение для отображения пользователю.
 func UserMessage(err error) string {
 	switch {
 	case errors.Is(err, ErrNetwork):
@@ -28,7 +27,6 @@ func UserMessage(err error) string {
 	}
 }
 
-// ToUserError оборачивает ошибку в человекочитаемое сообщение.
 func ToUserError(err error) error {
 	return errors.New(UserMessage(err))
 }
