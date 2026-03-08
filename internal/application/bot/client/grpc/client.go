@@ -140,12 +140,3 @@ func connectErrorToDomain(err error, operation string) error {
 		return fmt.Errorf("%s: %w", operation, err)
 	}
 }
-
-func ok(err error, target *connect.Error) bool {
-	var connectErr *connect.Error
-	if errors.As(err, &connectErr) {
-		*target = *connectErr
-		return true
-	}
-	return false
-}
