@@ -14,37 +14,45 @@ import (
 	"go.uber.org/fx"
 )
 
-var HTTPModule = fx.Module(
-	"bot",
-	fx.Decorate(func(log *slog.Logger) *slog.Logger {
-		return log.With(slog.String("module", "bot")).WithGroup("bot")
-	}),
+func provideTelegramServerConfig(cfg *config.BotConfig) config.TelegramServerConfig {
+	return cfg.TelegramServer
+}
 
-	fx.Provide(func(cfg config.TelegramServerConfig) config.ServerConfig {
-		return cfg.Server
-	}),
-	fx.Provide(func(cfg *config.BotConfig) config.TelegramServerConfig {
-		return cfg.TelegramServer
-	}),
+func provideServerConfig(cfg config.TelegramServerConfig) config.ServerConfig {
+	return cfg.Server
+}
 
-	fx.Module("client",
+func provideClientConfig(cfg config.TelegramServerConfig) config.ClientConfig {
+	return cfg.Client
+}
+
+func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
+	return client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+}
+
+func provideGRPCClient(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
+	return grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+}
+
+func clientModule(clientProvider any) fx.Option {
+	return fx.Module(
+		"client",
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
 			return log.WithGroup("client")
 		}),
-		fx.Provide(func(cfg config.TelegramServerConfig) config.ClientConfig {
-			return cfg.Client
-		}),
+		fx.Provide(provideClientConfig),
 		fx.Provide(
 			fx.Annotate(
-				func(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
-					return client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
-				},
+				clientProvider,
 				fx.As(new(service.Client)),
 			),
 		),
-	),
+	)
+}
 
-	fx.Module("service",
+func serviceModule() fx.Option {
+	return fx.Module(
+		"service",
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
 			return log.WithGroup("service")
 		}),
@@ -54,116 +62,40 @@ var HTTPModule = fx.Module(
 				fx.As(new(tg.Service)),
 			),
 		),
-	),
+	)
+}
 
-	fx.Module("tg-bot",
+func tgBotModule(serverServiceAs any) fx.Option {
+	return fx.Module(
+		"tg-bot",
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
 			return log.WithGroup("tg-bot")
 		}),
 		fx.Provide(
 			fx.Annotate(
 				tg.New,
-				fx.As(new(server.Service)),
+				fx.As(serverServiceAs),
 			),
 		),
-	),
+	)
+}
 
-	fx.Provide(server.New),
-	fx.Invoke(New),
-)
-
-var GRPCModule = fx.Module(
-	"bot",
-	fx.Decorate(func(log *slog.Logger) *slog.Logger {
-		return log.With(slog.String("module", "bot")).WithGroup("bot")
-	}),
-
-	fx.Provide(func(cfg config.TelegramServerConfig) config.ServerConfig {
-		return cfg.Server
-	}),
-	fx.Provide(func(cfg *config.BotConfig) config.TelegramServerConfig {
-		return cfg.TelegramServer
-	}),
-
-	fx.Module("client",
+func makeModule(clientProvider any, serverServiceAs any, serverProvider any) fx.Option {
+	return fx.Module(
+		"bot",
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("client")
+			return log.With(slog.String("module", "bot")).WithGroup("bot")
 		}),
-		fx.Provide(func(cfg config.TelegramServerConfig) config.ClientConfig {
-			return cfg.Client
-		}),
-		fx.Provide(
-			fx.Annotate(
-				func(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
-					return grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
-				},
-				fx.As(new(service.Client)),
-			),
-		),
-	),
+		fx.Provide(provideServerConfig),
+		fx.Provide(provideTelegramServerConfig),
+		clientModule(clientProvider),
+		serviceModule(),
+		tgBotModule(serverServiceAs),
+		fx.Provide(serverProvider),
+		fx.Invoke(New),
+	)
+}
 
-	fx.Module("service",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("service")
-		}),
-		fx.Provide(
-			fx.Annotate(
-				service.New,
-				fx.As(new(tg.Service)),
-			),
-		),
-	),
+var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New)
 
-	fx.Module("tg-bot",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("tg-bot")
-		}),
-		fx.Provide(
-			fx.Annotate(
-				tg.New,
-				fx.As(new(grpcserver.Service)),
-			),
-		),
-	),
-
-	fx.Provide(grpcserver.New),
-	fx.Invoke(New),
-)
-
-// var HTTPModule = fx.Module(
-// 	"bot-http",
-// 	fx.Decorate(func(log *slog.Logger) *slog.Logger {
-// 		return log.With(slog.String("module", "bot")).WithGroup("bot")
-// 	}),
-
-// 	fx.Provide(func(cfg *config.Config) config.ServerConfig {
-// 		return cfg.Server
-// 	}),
-
-// 	fx.Module("client",
-// 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-// 			return log.WithGroup("client")
-// 		}),
-// 		fx.Provide(
-// 			fx.Annotate(
-// 				client.New,
-// 				fx.As(new(service.Client)),
-// 			),
-// 		),
-// 	),
-
-// 	fx.Module("service",
-// 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-// 			return log.WithGroup("service")
-// 		}),
-// 		fx.Provide(
-// 			fx.Annotate(
-// 				service.New,
-// 				fx.As(new(server.Service)),
-// 			),
-// 		),
-// 	),
-
-// 	fx.Provide(server.New),
-// 	fx.Invoke(NewHTTP),
-// )
+var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New)
