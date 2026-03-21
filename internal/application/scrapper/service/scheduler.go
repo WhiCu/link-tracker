@@ -1,10 +1,13 @@
 package service
 
 import (
+	"context"
 	"log/slog"
+	"net/url"
 	"slices"
 
 	"github.com/go-co-op/gocron/v2"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 )
 
@@ -17,16 +20,21 @@ func IsHostSupported(host string) bool {
 	return slices.Contains(availableHosts, host)
 }
 
+type SchedulerStorage interface {
+	GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error
+	UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error
+}
+
 type Scheduler struct {
 	scheduler gocron.Scheduler
 	cfg       config.SchedulerConfig
-	storage   Storage
+	storage   SchedulerStorage
 	checker   LinkChecker
 	client    Client
 	log       *slog.Logger
 }
 
-func NewScheduler(cfg config.SchedulerConfig, log *slog.Logger, storage Storage, checker LinkChecker, client Client) (*Scheduler, error) {
+func NewScheduler(cfg config.SchedulerConfig, log *slog.Logger, storage SchedulerStorage, checker LinkChecker, client Client) (*Scheduler, error) {
 	s, err := gocron.NewScheduler()
 	if err != nil {
 		return nil, err

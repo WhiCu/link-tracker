@@ -7,7 +7,6 @@ import (
 	"time"
 
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
-	server "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
@@ -21,12 +20,10 @@ type Client interface {
 type Storage interface {
 	AddChat(ctx context.Context, chatID int64) error
 	RemoveChat(ctx context.Context, chatID int64) error
-	ChatExists(ctx context.Context, chatID int64) bool
+	ChatExists(ctx context.Context, chatID int64) (bool, error)
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link domain.Link) (*domain.Link, error)
 	RemoveLink(ctx context.Context, chatID int64, linkURL url.URL) (*domain.Link, error)
-	GetAllChatLinks(ctx context.Context) (map[int64][]domain.Link, error)
-	UpdateLinkLastChecked(ctx context.Context, chatID int64, linkURL url.URL, at time.Time) error
 }
 
 type LinkChecker interface {
@@ -39,8 +36,6 @@ type Service struct {
 	storage   Storage
 	log       *slog.Logger
 }
-
-var _ server.Service = (*Service)(nil)
 
 // RegisterChat implements [server.Service]
 func (s *Service) RegisterChat(ctx context.Context, chatID int64) error {
@@ -96,7 +91,12 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 		return nil, srverror.ErrHostNotSupported
 	}
 
-	if !s.storage.ChatExists(ctx, chatID) {
+	exists, err := s.storage.ChatExists(ctx, chatID)
+	if err != nil {
+		return nil, err
+	}
+
+	if !exists {
 		return nil, srverror.ErrChatNotFound
 	}
 
@@ -128,7 +128,12 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 		slog.String("url", link.String()),
 	)
 
-	if !s.storage.ChatExists(ctx, chatID) {
+	exists, err := s.storage.ChatExists(ctx, chatID)
+	if err != nil {
+		return nil, err
+	}
+
+	if !exists {
 		return nil, srverror.ErrChatNotFound
 	}
 
@@ -146,8 +151,16 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 	return removed, nil
 }
 
-func New(cfg config.ScrapperServiceConfig, log *slog.Logger, lc fx.Lifecycle, client Client, storage Storage, checker LinkChecker) (*Service, error) {
-	scheduler, err := NewScheduler(cfg.Scheduler, log.WithGroup("scheduler"), storage, checker, client)
+func New(
+	cfg config.ScrapperServiceConfig,
+	log *slog.Logger,
+	lc fx.Lifecycle,
+	client Client,
+	storage Storage,
+	schedulerStorage SchedulerStorage,
+	checker LinkChecker,
+) (*Service, error) {
+	scheduler, err := NewScheduler(cfg.Scheduler, log.WithGroup("scheduler"), schedulerStorage, checker, client)
 	if err != nil {
 		return nil, err
 	}
