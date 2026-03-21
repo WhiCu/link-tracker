@@ -12,21 +12,6 @@ telegram_server:
   client:
     target_url: "http://localhost:8080"
     timeout: 10s
-  # client_target_url: "http://localhost:8080"
-
-
-scrapper_service:
-  server:
-    host: "0.0.0.0"
-    port: "8080"
-    read_timeout: "10s"
-    write_timeout: "30s"
-    idle_timeout: "30s"
-  scheduler:
-    interval: "30s"
-  client:
-    target_url: "http://localhost:8081"
-    timeout: 10s
 
 logger:
   level: "debug" 
@@ -36,11 +21,7 @@ logger:
   backups: 16
   compress: true
 
-storage:
 
 di:
   start_timeout: "20s"
   stop_timeout: "30s"
-
-
-

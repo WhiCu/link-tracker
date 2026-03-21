@@ -1,16 +1,21 @@
 package config
 
-import "time"
+import (
+	"net"
+	"time"
+)
 
 type TelegramServerConfig struct {
 	Server     ServerConfig `yaml:"server"`
 	Token      string       `env:"TELEGRAM_TOKEN" env-required:"true"`
-	WorkerPool struct {
-		Workers   int `yaml:"workers" env:"TELEGRAM_WORKERS" env-default:"16"`
-		WorkerBuf int `yaml:"worker_buf" env:"TELEGRAM_WORKER_BUF" env-default:"100"`
-	} `yaml:"worker_pool"`
-	Timeout int          `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
-	Client  ClientConfig `yaml:"client"`
+	WorkerPool WorkerPool   `yaml:"worker_pool"`
+	Timeout    int          `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
+	Client     ClientConfig `yaml:"client"`
+}
+
+type WorkerPool struct {
+	Workers   int `yaml:"workers" env:"WORKER_POOL_WORKERS" env-default:"64"`
+	WorkerBuf int `yaml:"worker_buf" env:"WORKER_POOL_WORKER_BUF" env-default:"256"`
 }
 
 type LoggerConfig struct {
@@ -23,15 +28,32 @@ type LoggerConfig struct {
 }
 
 type StorageConfig struct {
+	AccessType      string        `yaml:"access_type" env:"DB_ACCESS_TYPE" env-default:"INMEMORY"`
+	MigrationsDir   string        `yaml:"migrations_dir" env:"DB_MIGRATIONS_DIR" env-default:"migrations"`
+	Host            string        `yaml:"host" env:"DB_HOST" env-default:"localhost"`
+	Port            string        `yaml:"port" env:"DB_PORT" env-default:"5432"`
+	User            string        `yaml:"user" env:"DB_USER" env-default:"user"`
+	Pass            string        `yaml:"pass" env:"DB_PASS" env-default:"password"`
+	Name            string        `yaml:"name" env:"DB_NAME" env-default:"link-tracker"`
+	Insecure        bool          `yaml:"insecure" env:"DB_INSECURE" env-default:"true"`
+	ReadTimeout     time.Duration `yaml:"read_timeout" env:"STORAGE_READ_TIMEOUT" env-default:"10s"`
+	WriteTimeout    time.Duration `yaml:"write_timeout" env:"STORAGE_WRITE_TIMEOUT" env-default:"30s"`
+	MaxOpenConns    int           `yaml:"max_open_conns" env:"DB_MAX_OPEN_CONNS" env-default:"16"`
+	MaxIdleConns    int           `yaml:"max_idle_conns" env:"DB_MAX_IDLE_CONNS" env-default:"16"`
+	ConnMaxLifetime time.Duration `yaml:"conn_max_lifetime" env:"DB_CONN_MAX_LIFETIME" env-default:"30s"`
+	ConnMaxIdleTime time.Duration `yaml:"conn_max_idle_time" env:"DB_CONN_MAX_IDLE_TIME" env-default:"30s"`
 }
 
-type Config struct {
-	// Server          ServerConfig          `yaml:"server"`
-	Storage         StorageConfig         `yaml:"storage"`
-	TelegramServer  TelegramServerConfig  `yaml:"telegram_server"`
-	Logger          LoggerConfig          `yaml:"logger"`
-	DI              DI                    `yaml:"di"`
-	ScrapperService ScrapperServiceConfig `yaml:"scrapper_service"`
+func (c StorageConfig) HostPort() string {
+	return net.JoinHostPort(c.Host, c.Port)
+}
+
+func (c StorageConfig) DSN() string {
+	sslmode := "require"
+	if c.Insecure {
+		sslmode = "disable"
+	}
+	return "postgres://" + c.User + ":" + c.Pass + "@" + c.Host + ":" + c.Port + "/" + c.Name + "?sslmode=" + sslmode
 }
 
 // Dependency Injection
@@ -48,6 +70,10 @@ type ServerConfig struct {
 	IdleTimeout  time.Duration `yaml:"idle_timeout" env:"SERVER_IDLE_TIMEOUT" env-default:"30s"`
 }
 
+func (c ServerConfig) HostPort() string {
+	return net.JoinHostPort(c.Host, c.Port)
+}
+
 type ScrapperServiceConfig struct {
 	Server        ServerConfig        `yaml:"server"`
 	Scheduler     SchedulerConfig     `yaml:"scheduler"`
@@ -59,6 +85,8 @@ type ScrapperServiceConfig struct {
 type SchedulerConfig struct {
 	Interval      time.Duration `yaml:"interval" env:"SCHEDULER_INTERVAL" env-default:"60s"`
 	ClientTimeout time.Duration `yaml:"client_timeout" env:"SCHEDULER_CLIENT_TIMEOUT" env-default:"10s"`
+	PageSize      int           `yaml:"page_size" env:"SCHEDULER_PAGE_SIZE" env-default:"500"`
+	WorkerPool    WorkerPool    `yaml:"worker_pool"`
 }
 
 type GitHubConfig struct {
