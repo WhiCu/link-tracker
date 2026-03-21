@@ -38,33 +38,36 @@ func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) (*S
 	connCfg.MaxConnLifetime = cfg.ConnMaxLifetime
 	connCfg.MaxConnIdleTime = cfg.ConnMaxIdleTime
 
-	db, err := pgxpool.NewWithConfig(context.Background(), connCfg)
-	if err != nil {
-		return nil, fmt.Errorf("create database pool: %w", err)
-	}
-
-	queries := pg.New(db)
+	s := &Storage{log: log}
 
 	lc.Append(fx.Hook{
 		OnStart: func(ctx context.Context) error {
+			db, err := pgxpool.NewWithConfig(ctx, connCfg)
+			if err != nil {
+				return fmt.Errorf("create database pool: %w", err)
+			}
+
+			queries := pg.New(db)
 			if err := db.Ping(ctx); err != nil {
+				db.Close()
 				return fmt.Errorf("ping database: %w", err)
 			}
+
+			s.db = db
+			s.queries = queries
 			log.Info("storage connected", slog.String("host", cfg.Host), slog.String("port", cfg.Port))
 			return nil
 		},
 		OnStop: func(ctx context.Context) error {
 			log.Info("storage disconnecting")
-			db.Close()
+			if s.db != nil {
+				s.db.Close()
+			}
 			return nil
 		},
 	})
 
-	return &Storage{
-		db:      db,
-		queries: queries,
-		log:     log,
-	}, nil
+	return s, nil
 }
 
 // AddChat implements [service.Storage].

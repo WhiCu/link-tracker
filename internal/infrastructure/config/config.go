@@ -6,11 +6,12 @@ import (
 )
 
 type TelegramServerConfig struct {
-	Server     ServerConfig `yaml:"server"`
-	Token      string       `env:"TELEGRAM_TOKEN" env-required:"true"`
-	WorkerPool WorkerPool   `yaml:"worker_pool"`
-	Timeout    int          `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
-	Client     ClientConfig `yaml:"client"`
+	Server         ServerConfig  `yaml:"server"`
+	Token          string        `env:"TELEGRAM_TOKEN" env-required:"true"`
+	WorkerPool     WorkerPool    `yaml:"worker_pool"`
+	Timeout        int           `yaml:"timeout" env:"TELEGRAM_TIMEOUT" env-default:"25"`
+	ContextTimeout time.Duration `yaml:"context_timeout" env:"TELEGRAM_CONTEXT_TIMEOUT" env-default:"5s"`
+	Client         ClientConfig  `yaml:"client"`
 }
 
 type WorkerPool struct {
@@ -84,7 +85,7 @@ type ScrapperServiceConfig struct {
 
 type SchedulerConfig struct {
 	Interval      time.Duration `yaml:"interval" env:"SCHEDULER_INTERVAL" env-default:"60s"`
-	ClientTimeout time.Duration `yaml:"client_timeout" env:"SCHEDULER_CLIENT_TIMEOUT" env-default:"10s"`
+	ClientTimeout time.Duration `yaml:"client_timeout" env:"SCHEDULER_CLIENT_TIMEOUT" env-default:"60s"`
 	PageSize      int           `yaml:"page_size" env:"SCHEDULER_PAGE_SIZE" env-default:"500"`
 	WorkerPool    WorkerPool    `yaml:"worker_pool"`
 }

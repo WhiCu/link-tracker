@@ -26,14 +26,3 @@ func NewClient(gitgubToken string, stackOverflowKey string, log *slog.Logger, cl
 		StackOverflowClient: stackoverflow.NewClient(client, stackOverflowKey, log.With(slog.String("client", "stackoverflow"))),
 	}
 }
-
-// func (c *Client) CheckActivity(link url.URL, since time.Time) ([]github.Activity, error) {
-// 	switch {
-// 	case github.IsGithubURL(link):
-// 		return c.GitHubClient.Check(context.Background(), link, since)
-// 	case stackoverflow.IsStackOverflowURL(link):
-// 		return c.StackOverflowClient.Check(context.Background(), link)
-// 	default:
-// 		return nil, errors.New("unsupported link")
-// 	}
-// }
