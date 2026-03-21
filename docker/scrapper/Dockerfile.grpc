@@ -15,16 +15,14 @@ COPY Makefile Makefile
 RUN apk add --no-cache make && CGO_ENABLED=0 make build
 
 # Runtime
-FROM alpine:3.23 AS runtime
+FROM gcr.io/distroless/static-debian12:nonroot AS runtime
 
 WORKDIR /src
 
 COPY --from=builder /src/bin/ /src/bin/
 COPY config/ /src/config/
+COPY migrations/ /src/migrations/
 
 EXPOSE 8080
-
-ENV PATH_CONFIG=/src/config/config.yaml
-ENV LOG_LEVEL=info
 
 ENTRYPOINT ["/src/bin/scrapper", "-grpc"]

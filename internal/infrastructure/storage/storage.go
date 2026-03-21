@@ -2,13 +2,22 @@ package storage
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
-	"time"
+	"os"
+	"path/filepath"
+	"strings"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	inmemory "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/in-memory"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/orm"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/rawsql"
 	"go.uber.org/fx"
 )
 
@@ -21,14 +30,62 @@ const (
 type Backend interface {
 	AddChat(ctx context.Context, chatID int64) error
 	RemoveChat(ctx context.Context, chatID int64) error
-	ChatExists(ctx context.Context, chatID int64) bool
+	ChatExists(ctx context.Context, chatID int64) (bool, error)
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link domain.Link) (*domain.Link, error)
 	RemoveLink(ctx context.Context, chatID int64, linkURL url.URL) (*domain.Link, error)
-	GetAllChatLinks(ctx context.Context) (map[int64][]domain.Link, error)
-	UpdateLinkLastChecked(ctx context.Context, chatID int64, linkURL url.URL, at time.Time) error
+	GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error
+	UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error
 }
 
 func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) (Backend, error) {
-	return inmemory.NewStorage(log), nil
+	accessType := strings.ToUpper(strings.TrimSpace(cfg.AccessType))
+
+	if err := runGooseMigrations(cfg, log); err != nil {
+		return nil, err
+	}
+
+	switch accessType {
+	case "", AccessTypeInMemory:
+		log.Info("using in-memory storage")
+		return inmemory.NewStorage(log), nil
+	case AccessTypeSQL:
+		log.Info("using raw SQL storage")
+		return rawsql.NewStorage(cfg, log, lc)
+	case AccessTypeORM:
+		log.Info("using ORM storage")
+		return orm.NewStorage(cfg, log, lc), nil
+	default:
+		return nil, fmt.Errorf("unknown storage access type: %s", cfg.AccessType)
+	}
+}
+
+func runGooseMigrations(cfg config.StorageConfig, log *slog.Logger) error {
+	goose.SetBaseFS(nil)
+
+	db, err := sql.Open("pgx", cfg.DSN())
+	if err != nil {
+		return fmt.Errorf("open migration connection: %w", err)
+	}
+	defer db.Close()
+
+	migrationsDir := cfg.MigrationsDir
+	if !filepath.IsAbs(migrationsDir) {
+		wd, wdErr := os.Getwd()
+		if wdErr != nil {
+			return fmt.Errorf("get working directory: %w", wdErr)
+		}
+		migrationsDir = filepath.Join(wd, migrationsDir)
+	}
+
+	if err = goose.Up(db, migrationsDir); err != nil {
+		if errors.Is(err, goose.ErrNoNextVersion) {
+			log.Info("no new migrations to apply")
+			return nil
+		}
+		return fmt.Errorf("apply migrations: %w", err)
+	}
+	log.Info("migrations applied successfully")
+
+	return nil
 }
