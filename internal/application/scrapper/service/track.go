@@ -9,7 +9,7 @@ import (
 )
 
 func (s *Scheduler) task() {
-	ctx, cancel := context.WithTimeout(context.Background(), s.cfg.ClientTimeout)
+	ctx, cancel := context.WithTimeout(s.ctx, s.cfg.ClientTimeout)
 	defer cancel()
 	page := s.cfg.PageSize
 	s.log.Debug("scheduler: checking links for updates")

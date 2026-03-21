@@ -21,8 +21,8 @@ type Service interface {
 	DeleteLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
 }
 
-func New(cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycle, svc Service) (*telegram.Bot, error) {
-	b, err := telegram.New(cfg, log)
+func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycle, svc Service) (*telegram.Bot, error) {
+	b, err := telegram.New(appCtx, cfg, log)
 	if err != nil {
 		return nil, err
 	}
@@ -35,11 +35,11 @@ func New(cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycle, svc
 		return send(message.Chat.ID, "Используйте /help для списка доступных команд.")
 	})
 
-	registerStartCommand(b, log, svc)
+	registerStartCommand(appCtx, b, log, svc)
 	registerCancelCommand(b)
-	registerTrackCommand(b, svc)
-	registerUntrackCommand(b, svc)
-	registerListCommand(b, svc)
+	registerTrackCommand(appCtx, b, svc)
+	registerUntrackCommand(appCtx, b, svc)
+	registerListCommand(appCtx, b, svc)
 
 	b.EnableHelpCommand()
 
@@ -58,11 +58,11 @@ func New(cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycle, svc
 	return b, nil
 }
 
-func registerStartCommand(b *telegram.Bot, log *slog.Logger, svc Service) {
+func registerStartCommand(ctx context.Context, b *telegram.Bot, log *slog.Logger, svc Service) {
 	b.AddCommand("start", "Зарегистрироваться и начать работу", func(message telegram.Message, send telegram.Send) error {
 		log.Info("bot started by user", slog.String("username", message.From.UserName))
 
-		if err := svc.RegisterChat(context.Background(), message.Chat.ID); err != nil {
+		if err := svc.RegisterChat(ctx, message.Chat.ID); err != nil {
 			return send(message.Chat.ID, fmt.Sprintf("Ошибка регистрации: %s", err.Error()))
 		}
 
@@ -78,7 +78,7 @@ func registerCancelCommand(b *telegram.Bot) {
 	})
 }
 
-func registerTrackCommand(b *telegram.Bot, svc Service) {
+func registerTrackCommand(ctx context.Context, b *telegram.Bot, svc Service) {
 	trackCmd := b.AddCommand("track", "Начать отслеживание ссылки", func(message telegram.Message, send telegram.Send) error {
 		b.Data.Clear(message.Chat.ID)
 		return send(message.Chat.ID, "Отправьте ссылку для отслеживания (или /cancel для отмены):")
@@ -86,8 +86,8 @@ func registerTrackCommand(b *telegram.Bot, svc Service) {
 
 	trackLinkStep := trackCmd.ThenText(handleTrackURL(b))
 
-	trackLinkStep.ThenCommand("skip", "Пропустить теги", handleTrackAddNoTags(b, svc))
-	trackLinkStep.ThenText(handleTrackAddWithTags(b, svc))
+	trackLinkStep.ThenCommand("skip", "Пропустить теги", handleTrackAddNoTags(ctx, b, svc))
+	trackLinkStep.ThenText(handleTrackAddWithTags(ctx, b, svc))
 }
 
 func handleTrackURL(b *telegram.Bot) telegram.Handler {
@@ -103,11 +103,11 @@ func handleTrackURL(b *telegram.Bot) telegram.Handler {
 	}
 }
 
-func handleTrackAddNoTags(b *telegram.Bot, svc Service) telegram.Handler {
+func handleTrackAddNoTags(ctx context.Context, b *telegram.Bot, svc Service) telegram.Handler {
 	return func(msg telegram.Message, send telegram.Send) error {
 		parsedURL := popTrackURL(b, msg.Chat.ID)
 
-		link, err := svc.AddLink(context.Background(), msg.Chat.ID, *parsedURL, nil, nil)
+		link, err := svc.AddLink(ctx, msg.Chat.ID, *parsedURL, nil, nil)
 		if err != nil {
 			return send(msg.Chat.ID, fmt.Sprintf("Ошибка: %s", err.Error()))
 		}
@@ -116,12 +116,12 @@ func handleTrackAddNoTags(b *telegram.Bot, svc Service) telegram.Handler {
 	}
 }
 
-func handleTrackAddWithTags(b *telegram.Bot, svc Service) telegram.Handler {
+func handleTrackAddWithTags(ctx context.Context, b *telegram.Bot, svc Service) telegram.Handler {
 	return func(msg telegram.Message, send telegram.Send) error {
 		parsedURL := popTrackURL(b, msg.Chat.ID)
 		tags := parseTags(msg.Text)
 
-		link, err := svc.AddLink(context.Background(), msg.Chat.ID, *parsedURL, tags, nil)
+		link, err := svc.AddLink(ctx, msg.Chat.ID, *parsedURL, tags, nil)
 		if err != nil {
 			return send(msg.Chat.ID, fmt.Sprintf("Ошибка: %s", err.Error()))
 		}
@@ -134,7 +134,7 @@ func handleTrackAddWithTags(b *telegram.Bot, svc Service) telegram.Handler {
 	}
 }
 
-func registerUntrackCommand(b *telegram.Bot, svc Service) {
+func registerUntrackCommand(ctx context.Context, b *telegram.Bot, svc Service) {
 	untrackCmd := b.AddCommand("untrack", "Прекратить отслеживание ссылки", func(message telegram.Message, send telegram.Send) error {
 		b.Data.Clear(message.Chat.ID)
 		return send(message.Chat.ID, "Отправьте ссылку для удаления из отслеживания (или /cancel для отмены):")
@@ -149,7 +149,7 @@ func registerUntrackCommand(b *telegram.Bot, svc Service) {
 			return send(msg.Chat.ID, "Некорректная ссылка.")
 		}
 
-		link, err := svc.DeleteLink(context.Background(), msg.Chat.ID, *parsedURL)
+		link, err := svc.DeleteLink(ctx, msg.Chat.ID, *parsedURL)
 		if err != nil {
 			return send(msg.Chat.ID, fmt.Sprintf("Ошибка: %s", err.Error()))
 		}
@@ -158,7 +158,7 @@ func registerUntrackCommand(b *telegram.Bot, svc Service) {
 	})
 }
 
-func registerListCommand(b *telegram.Bot, svc Service) {
+func registerListCommand(ctx context.Context, b *telegram.Bot, svc Service) {
 	listCmd := b.AddCommand("list", "Список отслеживаемых ссылок", func(message telegram.Message, send telegram.Send) error {
 		b.Data.Clear(message.Chat.ID)
 		return send(message.Chat.ID, "Введите теги через запятую для фильтрации (или /skip чтобы показать все):")
@@ -166,17 +166,17 @@ func registerListCommand(b *telegram.Bot, svc Service) {
 
 	listCmd.ThenCommand("skip", "Показать все ссылки", func(msg telegram.Message, send telegram.Send) error {
 		b.Data.Clear(msg.Chat.ID)
-		return showLinks(svc, msg.Chat.ID, nil, send)
+		return showLinks(ctx, svc, msg.Chat.ID, nil, send)
 	})
 
 	listCmd.ThenText(func(msg telegram.Message, send telegram.Send) error {
 		b.Data.Clear(msg.Chat.ID)
-		return showLinks(svc, msg.Chat.ID, parseTags(msg.Text), send)
+		return showLinks(ctx, svc, msg.Chat.ID, parseTags(msg.Text), send)
 	})
 }
 
-func showLinks(svc Service, chatID int64, tags []string, send telegram.Send) error {
-	links, err := svc.GetLinks(context.Background(), chatID, tags)
+func showLinks(ctx context.Context, svc Service, chatID int64, tags []string, send telegram.Send) error {
+	links, err := svc.GetLinks(ctx, chatID, tags)
 	if err != nil {
 		return send(chatID, fmt.Sprintf("Ошибка: %s", err.Error()))
 	}

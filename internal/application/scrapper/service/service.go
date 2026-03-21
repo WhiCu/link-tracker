@@ -152,6 +152,7 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 }
 
 func New(
+	appCtx context.Context,
 	cfg config.ScrapperServiceConfig,
 	log *slog.Logger,
 	lc fx.Lifecycle,
@@ -160,7 +161,7 @@ func New(
 	schedulerStorage SchedulerStorage,
 	checker LinkChecker,
 ) (*Service, error) {
-	scheduler, err := NewScheduler(cfg.Scheduler, log.WithGroup("scheduler"), schedulerStorage, checker, client)
+	scheduler, err := NewScheduler(appCtx, cfg.Scheduler, log.WithGroup("scheduler"), schedulerStorage, checker, client)
 	if err != nil {
 		return nil, err
 	}

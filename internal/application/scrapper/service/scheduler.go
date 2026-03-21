@@ -27,6 +27,7 @@ type SchedulerStorage interface {
 
 type Scheduler struct {
 	scheduler gocron.Scheduler
+	ctx       context.Context
 	cfg       config.SchedulerConfig
 	storage   SchedulerStorage
 	checker   LinkChecker
@@ -34,7 +35,7 @@ type Scheduler struct {
 	log       *slog.Logger
 }
 
-func NewScheduler(cfg config.SchedulerConfig, log *slog.Logger, storage SchedulerStorage, checker LinkChecker, client Client) (*Scheduler, error) {
+func NewScheduler(ctx context.Context, cfg config.SchedulerConfig, log *slog.Logger, storage SchedulerStorage, checker LinkChecker, client Client) (*Scheduler, error) {
 	s, err := gocron.NewScheduler()
 	if err != nil {
 		return nil, err
@@ -42,6 +43,7 @@ func NewScheduler(cfg config.SchedulerConfig, log *slog.Logger, storage Schedule
 
 	sched := &Scheduler{
 		scheduler: s,
+		ctx:       ctx,
 		storage:   storage,
 		checker:   checker,
 		client:    client,
