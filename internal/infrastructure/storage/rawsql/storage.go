@@ -8,7 +8,6 @@ import (
 	"net/url"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -253,7 +252,8 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 
 		result := make(map[int64][]domain.Link)
 
-		for _, row := range rows {
+		var row pg.GetChatLinksPageRow
+		for _, row = range rows {
 			parsedURL, err := parseURL(row.Url)
 			if err != nil {
 				return err
@@ -272,7 +272,7 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 			return err
 		}
 
-		last := rows[len(rows)-1]
+		last := row
 		lastChatID = last.ChatID
 		lastLinkID = last.ID
 
@@ -350,20 +350,4 @@ func insertLinkMetaBatch(ctx context.Context, tx pgx.Tx, chatID, linkID int64, t
 	}
 
 	return nil
-}
-
-func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code == "23505"
-	}
-	return false
-}
-
-func parseURL(raw string) (url.URL, error) {
-	parsedURL, err := url.Parse(raw)
-	if err != nil {
-		return url.URL{}, fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	return *parsedURL, nil
 }
