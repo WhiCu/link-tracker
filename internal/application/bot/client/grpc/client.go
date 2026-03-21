@@ -17,8 +17,8 @@ import (
 )
 
 type Client struct {
-	scrapper v1serviceconnect.ScrapperServiceClient
-	log      *slog.Logger
+	client v1serviceconnect.ScrapperServiceClient
+	log    *slog.Logger
 }
 
 func New(log *slog.Logger, client *http.Client, target string) (*Client, error) {
@@ -29,13 +29,13 @@ func New(log *slog.Logger, client *http.Client, target string) (*Client, error) 
 	)
 
 	return &Client{
-		scrapper: scrapper,
-		log:      log,
+		client: scrapper,
+		log:    log,
 	}, nil
 }
 
 func (c *Client) RegisterChat(ctx context.Context, chatID int64) error {
-	_, err := c.scrapper.RegisterChat(ctx, connect.NewRequest(&scrapperservice.RegisterChatRequest{
+	_, err := c.client.RegisterChat(ctx, connect.NewRequest(&scrapperservice.RegisterChatRequest{
 		Id: chatID,
 	}))
 	if err != nil {
@@ -45,7 +45,7 @@ func (c *Client) RegisterChat(ctx context.Context, chatID int64) error {
 }
 
 func (c *Client) DeleteChat(ctx context.Context, chatID int64) error {
-	_, err := c.scrapper.DeleteChat(ctx, connect.NewRequest(&scrapperservice.DeleteChatRequest{
+	_, err := c.client.DeleteChat(ctx, connect.NewRequest(&scrapperservice.DeleteChatRequest{
 		Id: chatID,
 	}))
 	if err != nil {
@@ -55,7 +55,7 @@ func (c *Client) DeleteChat(ctx context.Context, chatID int64) error {
 }
 
 func (c *Client) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error) {
-	resp, err := c.scrapper.GetLinks(ctx, connect.NewRequest(&scrapperservice.GetLinksRequest{
+	resp, err := c.client.GetLinks(ctx, connect.NewRequest(&scrapperservice.GetLinksRequest{
 		TgChatId: chatID,
 	}))
 	if err != nil {
@@ -70,7 +70,7 @@ func (c *Client) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, err
 }
 
 func (c *Client) AddLink(ctx context.Context, chatID int64, link url.URL, tags []string) (*domain.Link, error) {
-	resp, err := c.scrapper.AddLink(ctx, connect.NewRequest(&scrapperservice.AddLinkRequest{
+	resp, err := c.client.AddLink(ctx, connect.NewRequest(&scrapperservice.AddLinkRequest{
 		TgChatId: chatID,
 		Link: &scrappermodels.AddLinkRequest{
 			Link: link.String(),
@@ -86,7 +86,7 @@ func (c *Client) AddLink(ctx context.Context, chatID int64, link url.URL, tags [
 }
 
 func (c *Client) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error) {
-	resp, err := c.scrapper.RemoveLink(ctx, connect.NewRequest(&scrapperservice.RemoveLinkRequest{
+	resp, err := c.client.RemoveLink(ctx, connect.NewRequest(&scrapperservice.RemoveLinkRequest{
 		TgChatId: chatID,
 		Link: &scrappermodels.RemoveLinkRequest{
 			Link: link.String(),
