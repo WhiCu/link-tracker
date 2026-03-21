@@ -25,7 +25,7 @@ logger:
   compress: true
 
 storage:
-  access_type: "ORM"
+  access_type: "SQL"
   migrations_dir: "migrations"
   page_size: 500
   host: "localhost"

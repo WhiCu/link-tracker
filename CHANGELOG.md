@@ -1,3 +1,24 @@
+## v0.3.0 (2026-03-21)
+
+### Feat
+
+- **storage**: add orm storage
+- **scrapper-service**: update service
+- **storage**: add package srgerror
+- **config**: add storage to config
+- **di**: add global context
+- **storage**: add rawsql storage
+
+### Fix
+
+- **di**: storage provider has changed
+
+### Refactor
+
+- **scrapper-client**: removed unnecessary dependencies
+- **bot-client**: rename field
+- **di**: удалил закомментированный код
+
 ## v0.2.0 (2026-03-08)
 
 ### Feat
