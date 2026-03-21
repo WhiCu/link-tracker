@@ -1,6 +1,7 @@
 package di
 
 import (
+	"context"
 	"log/slog"
 	"os"
 	"path"
@@ -31,11 +32,23 @@ func loadConfigWithDefault[T any](defaultPath string) (*T, error) {
 	return config.LoadWithDefault[T](configPath)
 }
 
+func globalContext(lc fx.Lifecycle) context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	lc.Append(fx.Hook{
+		OnStop: func(context.Context) error {
+			cancel()
+			return nil
+		},
+	})
+	return ctx
+}
+
 func buildApp(module fx.Option, configProvider any, loggerConfigProvider any) fx.Option {
 	return fx.Options(
 		fx.StartTimeout(20*time.Second),
 		fx.StopTimeout(10*time.Second),
 		fx.Module("config", fx.Provide(configProvider)),
+		fx.Module("context", fx.Provide(globalContext)),
 		fx.Module(
 			"logger",
 			fx.Provide(loggerConfigProvider),
