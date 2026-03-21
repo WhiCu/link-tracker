@@ -6,7 +6,7 @@ import (
 
 	grpcclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/grpc"
 	client "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/http"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage"
+	storclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage"
 	grpcserver "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/grpc"
 	server "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
@@ -67,11 +67,14 @@ func storageModule() fx.Option {
 		fx.Decorate(func(log *slog.Logger) *slog.Logger {
 			return log.WithGroup("storage")
 		}),
+		fx.Provide(infstorage.NewStorage),
+		fx.Provide(storclient.NewStorage),
 		fx.Provide(
-			infstorage.NewStorage,
 			fx.Annotate(
-				storage.NewStorage,
-				fx.As(new(service.Storage)),
+				func(s *storclient.Storage) service.Storage { return s },
+			),
+			fx.Annotate(
+				func(s *storclient.Storage) service.SchedulerStorage { return s },
 			),
 		),
 	)
