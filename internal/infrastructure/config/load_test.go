@@ -11,69 +11,66 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 )
 
-const validYAML = `
-telegram_server:
-  worker_pool:
-    workers: 8
-    worker_buf: 200
-  timeout: 30
-  client:
-    target_url: "http://localhost:8080"
-    timeout: 10s
-
+const testStructYAML = `
+service:
+  timeout: 15s
+  retries: 3
 logger:
   level: "warn"
-  path: "logs/test.log"
-  size: 64
-  age: 3
-  backups: 5
   compress: false
-
-di:
-  start_timeout: 10s
-  stop_timeout: 15s
-
-scrapper_service:
-  client:
-    target_url: "http://localhost:8081"
-    timeout: 10s
 `
 
+type testServiceConfig struct {
+	Timeout time.Duration `yaml:"timeout" env:"TEST_TIMEOUT" env-default:"5s"`
+	Retries int           `yaml:"retries" env:"TEST_RETRIES" env-default:"1"`
+}
+
+type testLoggerConfig struct {
+	Level    string `yaml:"level" env:"TEST_LOG_LEVEL" env-default:"info"`
+	Compress bool   `yaml:"compress" env:"TEST_LOG_COMPRESS" env-default:"true"`
+}
+
+type testConfig struct {
+	Token   string            `env:"TEST_TOKEN" env-required:"true"`
+	Service testServiceConfig `yaml:"service"`
+	Logger  testLoggerConfig  `yaml:"logger"`
+}
+
+func unsetEnv(keys ...string) {
+	for _, key := range keys {
+		os.Unsetenv(key)
+	}
+}
+
 func TestLoad(t *testing.T) {
-	Convey("Given a valid config file", t, func() {
+	Convey("Load", t, func() {
 		tmpDir := t.TempDir()
 		cfgPath := filepath.Join(tmpDir, "config.yaml")
-		err := os.WriteFile(cfgPath, []byte(validYAML), 0644)
+		err := os.WriteFile(cfgPath, []byte(testStructYAML), 0644)
 		So(err, ShouldBeNil)
 
 		Reset(func() {
-			os.Unsetenv("PATH_CONFIG")
-			os.Unsetenv("TELEGRAM_TOKEN")
-			os.Unsetenv("CLIENT_TARGET_URL")
+			unsetEnv("PATH_CONFIG", "TEST_TOKEN")
 		})
 
 		Convey("When PATH_CONFIG is not set", func() {
 			os.Unsetenv("PATH_CONFIG")
 
-			cfg, err := config.Load()
+			cfg, err := config.Load[testConfig]()
 
-			Convey("It should return an error", func() {
-				So(err, ShouldNotBeNil)
-				So(err.Error(), ShouldContainSubstring, "PATH_CONFIG is not set")
-				So(cfg, ShouldBeNil)
-			})
+			So(err, ShouldNotBeNil)
+			So(err.Error(), ShouldContainSubstring, "PATH_CONFIG is not set")
+			So(cfg, ShouldBeNil)
 		})
 
 		Convey("When PATH_CONFIG points to a non-existent file", func() {
 			os.Setenv("PATH_CONFIG", filepath.Join(tmpDir, "nonexistent.yaml"))
 
-			cfg, err := config.Load()
+			cfg, err := config.Load[testConfig]()
 
-			Convey("It should return an error", func() {
-				So(err, ShouldNotBeNil)
-				So(err.Error(), ShouldContainSubstring, "does not exist")
-				So(cfg, ShouldBeNil)
-			})
+			So(err, ShouldNotBeNil)
+			So(err.Error(), ShouldContainSubstring, "does not exist")
+			So(cfg, ShouldBeNil)
 		})
 
 		Convey("When PATH_CONFIG points to an invalid YAML file", func() {
@@ -82,74 +79,19 @@ func TestLoad(t *testing.T) {
 			So(err, ShouldBeNil)
 			os.Setenv("PATH_CONFIG", invalidPath)
 
-			cfg, loadErr := config.Load()
+			cfg, loadErr := config.Load[testConfig]()
 
-			Convey("It should return an error", func() {
-				So(loadErr, ShouldNotBeNil)
-				So(cfg, ShouldBeNil)
-			})
+			So(loadErr, ShouldNotBeNil)
+			So(cfg, ShouldBeNil)
 		})
 
 		Convey("When PATH_CONFIG points to a valid config file", func() {
 			os.Setenv("PATH_CONFIG", cfgPath)
-			os.Setenv("TELEGRAM_TOKEN", "test-token-123")
+			os.Setenv("TEST_TOKEN", "test-token")
 
-			Convey("It should load the config successfully", func() {
-				cfg, err := config.Load()
-				So(err, ShouldBeNil)
-				So(cfg, ShouldNotBeNil)
-			})
-
-			Convey("It should parse telegram server settings", func() {
-				cfg, err := config.Load()
-				So(err, ShouldBeNil)
-				So(cfg.TelegramServer.Token, ShouldEqual, "test-token-123")
-				So(cfg.TelegramServer.WorkerPool.Workers, ShouldEqual, 8)
-				So(cfg.TelegramServer.WorkerPool.WorkerBuf, ShouldEqual, 200)
-				So(cfg.TelegramServer.Timeout, ShouldEqual, 30)
-			})
-
-			Convey("It should parse logger settings", func() {
-				cfg, err := config.Load()
-				So(err, ShouldBeNil)
-				So(cfg.Logger.Level, ShouldEqual, "warn")
-				So(cfg.Logger.Path, ShouldEqual, "logs/test.log")
-				So(cfg.Logger.Size, ShouldEqual, 64)
-				So(cfg.Logger.Age, ShouldEqual, 3)
-				So(cfg.Logger.Backups, ShouldEqual, 5)
-				So(cfg.Logger.Compress, ShouldBeTrue)
-			})
-
-			Convey("It should parse DI settings", func() {
-				cfg, err := config.Load()
-				So(err, ShouldBeNil)
-				So(cfg.DI.StartTimeout, ShouldEqual, 10*time.Second)
-				So(cfg.DI.StopTimeout, ShouldEqual, 15*time.Second)
-			})
-		})
-
-		Convey("When env vars override YAML values", func() {
-			os.Setenv("PATH_CONFIG", cfgPath)
-			os.Setenv("TELEGRAM_TOKEN", "env-token")
-			os.Setenv("LOG_LEVEL", "error")
-			os.Setenv("TELEGRAM_WORKERS", "32")
-
-			Reset(func() {
-				os.Unsetenv("LOG_LEVEL")
-				os.Unsetenv("TELEGRAM_WORKERS")
-				os.Unsetenv("PATH_CONFIG")
-				os.Unsetenv("TELEGRAM_TOKEN")
-				os.Unsetenv("CLIENT_TARGET_URL")
-			})
-
-			cfg, err := config.Load()
-
-			Convey("It should use env var values over YAML values", func() {
-				So(err, ShouldBeNil)
-				So(cfg.TelegramServer.Token, ShouldEqual, "env-token")
-				So(cfg.Logger.Level, ShouldEqual, "error")
-				So(cfg.TelegramServer.WorkerPool.Workers, ShouldEqual, 32)
-			})
+			cfg, err := config.Load[testConfig]()
+			So(err, ShouldBeNil)
+			So(cfg, ShouldNotBeNil)
 		})
 	})
 }
@@ -157,94 +99,88 @@ func TestLoad(t *testing.T) {
 func TestMustLoad(t *testing.T) {
 	Convey("MustLoad", t, func() {
 		Reset(func() {
-			os.Unsetenv("PATH_CONFIG")
-			os.Unsetenv("TELEGRAM_TOKEN")
-			os.Unsetenv("CLIENT_TARGET_URL")
+			unsetEnv("PATH_CONFIG", "TEST_TOKEN")
 		})
 
 		Convey("When config is invalid, it should panic", func() {
 			os.Unsetenv("PATH_CONFIG")
-			So(func() { config.MustLoad() }, ShouldPanic)
+			So(func() { config.MustLoad[testConfig]() }, ShouldPanic)
 		})
 
 		Convey("When config is valid, it should not panic", func() {
 			tmpDir := t.TempDir()
 			cfgPath := filepath.Join(tmpDir, "config.yaml")
-			err := os.WriteFile(cfgPath, []byte(validYAML), 0644)
+			err := os.WriteFile(cfgPath, []byte(testStructYAML), 0644)
 			So(err, ShouldBeNil)
 
 			os.Setenv("PATH_CONFIG", cfgPath)
-			os.Setenv("TELEGRAM_TOKEN", "test-token")
+			os.Setenv("TEST_TOKEN", "test-token")
 
-			var cfg *config.Config
-			So(func() { cfg = config.MustLoad() }, ShouldNotPanic)
-			So(cfg, ShouldNotBeNil)
+			So(func() { _ = config.MustLoad[testConfig]() }, ShouldNotPanic)
 		})
 	})
 }
 
 func TestLoadWithDefault(t *testing.T) {
-	Convey("LoadWithDefault", t, func() {
+	Convey("LoadWithDefault with test-only struct", t, func() {
 		tmpDir := t.TempDir()
 		cfgPath := filepath.Join(tmpDir, "config.yaml")
-		err := os.WriteFile(cfgPath, []byte(validYAML), 0644)
+		err := os.WriteFile(cfgPath, []byte(testStructYAML), 0644)
 		So(err, ShouldBeNil)
 
 		Reset(func() {
-			os.Unsetenv("PATH_CONFIG")
-			os.Unsetenv("TELEGRAM_TOKEN")
-			os.Unsetenv("CLIENT_TARGET_URL")
+			unsetEnv("PATH_CONFIG", "TEST_TOKEN", "TEST_LOG_LEVEL", "TEST_RETRIES", "TEST_TIMEOUT", "TEST_LOG_COMPRESS")
 		})
 
 		Convey("When PATH_CONFIG is not set, it should load from the default path", func() {
 			os.Unsetenv("PATH_CONFIG")
-			os.Setenv("TELEGRAM_TOKEN", "test-token")
+			os.Setenv("TEST_TOKEN", "test-token")
 
-			cfg, err := config.LoadWithDefault[config.Config](cfgPath)
+			cfg, err := config.LoadWithDefault[testConfig](cfgPath)
 			So(err, ShouldBeNil)
 			So(cfg, ShouldNotBeNil)
-			So(cfg.TelegramServer.WorkerPool.Workers, ShouldEqual, 8)
+			So(cfg.Service.Timeout, ShouldEqual, 15*time.Second)
+			So(cfg.Service.Retries, ShouldEqual, 3)
+			So(cfg.Logger.Level, ShouldEqual, "warn")
 		})
 
 		Convey("When PATH_CONFIG is set, it should prefer PATH_CONFIG over default", func() {
 			altYAML := `
-telegram_server:
-  worker_pool:
-    workers: 16
-    worker_buf: 50
-  timeout: 10
-  client:
-    target_url: "http://localhost:9090"
-    timeout: 10s
-
+service:
+  timeout: 3s
+  retries: 7
 logger:
-  level: "info"
-  path: "logs/alt.log"
-  size: 32
-  age: 1
-  backups: 2
+  level: "debug"
   compress: true
-
-di:
-  start_timeout: 5s
-  stop_timeout: 10s
-
-scrapper_service:
-  client:
-    target_url: "http://localhost:9091"
-    timeout: 10s
 `
 			altCfgPath := filepath.Join(tmpDir, "alt_config.yaml")
 			err := os.WriteFile(altCfgPath, []byte(altYAML), 0644)
 			So(err, ShouldBeNil)
 
 			os.Setenv("PATH_CONFIG", altCfgPath)
-			os.Setenv("TELEGRAM_TOKEN", "test-token")
+			os.Setenv("TEST_TOKEN", "test-token")
 
-			cfg, err := config.LoadWithDefault[config.Config](cfgPath)
+			cfg, err := config.LoadWithDefault[testConfig](cfgPath)
 			So(err, ShouldBeNil)
 			So(cfg, ShouldNotBeNil)
-			So(cfg.TelegramServer.WorkerPool.Workers, ShouldEqual, 16)
+			So(cfg.Service.Timeout, ShouldEqual, 3*time.Second)
+			So(cfg.Service.Retries, ShouldEqual, 7)
+			So(cfg.Logger.Level, ShouldEqual, "debug")
+			So(cfg.Logger.Compress, ShouldBeTrue)
+		})
+
+		Convey("When env vars are set, they should override YAML values", func() {
+			os.Setenv("PATH_CONFIG", cfgPath)
+			os.Setenv("TEST_TOKEN", "test-token")
+			os.Setenv("TEST_LOG_LEVEL", "error")
+			os.Setenv("TEST_RETRIES", "11")
+			os.Setenv("TEST_TIMEOUT", "42s")
+
+			cfg, err := config.LoadWithDefault[testConfig](cfgPath)
+			So(err, ShouldBeNil)
+			So(cfg.Logger.Level, ShouldEqual, "error")
+			So(cfg.Service.Retries, ShouldEqual, 11)
+			So(cfg.Service.Timeout, ShouldEqual, 42*time.Second)
 		})
 
 		Convey("When PATH_CONFIG is set to an invalid path", func() {
@@ -252,51 +188,55 @@ scrapper_service:
 			err := os.WriteFile(invalidPath, []byte("{{invalid"), 0644)
 			So(err, ShouldBeNil)
 			os.Setenv("PATH_CONFIG", invalidPath)
-			os.Setenv("TELEGRAM_TOKEN", "test-token")
+			os.Setenv("TEST_TOKEN", "test-token")
 
-			cfg, loadErr := config.LoadWithDefault[config.Config](cfgPath)
-
-			Convey("It should return an error", func() {
-				So(loadErr, ShouldNotBeNil)
-				So(cfg, ShouldBeNil)
-			})
+			cfg, loadErr := config.LoadWithDefault[testConfig](cfgPath)
+			So(loadErr, ShouldNotBeNil)
+			So(cfg, ShouldBeNil)
 		})
 
 		Convey("When default path does not exist and PATH_CONFIG is not set", func() {
 			os.Unsetenv("PATH_CONFIG")
 
-			cfg, err := config.LoadWithDefault[config.Config]("/nonexistent/path/config.yaml")
+			cfg, err := config.LoadWithDefault[testConfig]("/nonexistent/path/config.yaml")
 			So(err, ShouldNotBeNil)
 			So(err.Error(), ShouldContainSubstring, "does not exist")
+			So(cfg, ShouldBeNil)
+		})
+
+		Convey("When required env var is missing, it should return an error", func() {
+			os.Setenv("PATH_CONFIG", cfgPath)
+			os.Unsetenv("TEST_TOKEN")
+
+			cfg, err := config.LoadWithDefault[testConfig](cfgPath)
+			So(err, ShouldNotBeNil)
 			So(cfg, ShouldBeNil)
 		})
 	})
 }
 
 func TestMustLoadWithDefault(t *testing.T) {
-	Convey("MustLoadWithDefault", t, func() {
+	Convey("MustLoadWithDefault with test-only struct", t, func() {
 		Reset(func() {
-			os.Unsetenv("PATH_CONFIG")
-			os.Unsetenv("TELEGRAM_TOKEN")
-			os.Unsetenv("CLIENT_TARGET_URL")
+			unsetEnv("PATH_CONFIG", "TEST_TOKEN", "TEST_LOG_LEVEL", "TEST_RETRIES", "TEST_TIMEOUT", "TEST_LOG_COMPRESS")
 		})
 
 		Convey("When config is invalid, it should panic", func() {
 			os.Unsetenv("PATH_CONFIG")
-			So(func() { config.MustLoadWithDefault[config.Config]("/nonexistent/config.yaml") }, ShouldPanic)
+			So(func() { config.MustLoadWithDefault[testConfig]("/nonexistent/config.yaml") }, ShouldPanic)
 		})
 
 		Convey("When config is valid, it should not panic", func() {
 			tmpDir := t.TempDir()
 			cfgPath := filepath.Join(tmpDir, "config.yaml")
-			err := os.WriteFile(cfgPath, []byte(validYAML), 0644)
+			err := os.WriteFile(cfgPath, []byte(testStructYAML), 0644)
 			So(err, ShouldBeNil)
 
 			os.Unsetenv("PATH_CONFIG")
-			os.Setenv("TELEGRAM_TOKEN", "test-token")
+			os.Setenv("TEST_TOKEN", "test-token")
 
-			var cfg *config.Config
-			So(func() { cfg = config.MustLoadWithDefault[config.Config](cfgPath) }, ShouldNotPanic)
+			var cfg *testConfig
+			So(func() { cfg = config.MustLoadWithDefault[testConfig](cfgPath) }, ShouldNotPanic)
 			So(cfg, ShouldNotBeNil)
 		})
 	})

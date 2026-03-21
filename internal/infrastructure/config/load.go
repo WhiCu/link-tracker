@@ -9,7 +9,7 @@ import (
 
 const configPath = "PATH_CONFIG"
 
-func Load() (*Config, error) {
+func Load[T any]() (*T, error) {
 	const op = "config.Load"
 
 	path := os.Getenv(configPath)
@@ -18,7 +18,7 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("%s: %s", op, err)
 	}
 
-	cfg := &Config{}
+	cfg := new(T)
 
 	if err := cleanenv.ReadConfig(path, cfg); err != nil {
 		return nil, fmt.Errorf("%s: %s", op, err)
@@ -39,8 +39,8 @@ func check(path string) error {
 	return nil
 }
 
-func MustLoad() *Config {
-	cfg, err := Load()
+func MustLoad[T any]() *T {
+	cfg, err := Load[T]()
 	if err != nil {
 		panic(err)
 	}
