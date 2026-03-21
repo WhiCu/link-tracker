@@ -6,13 +6,14 @@ import (
 	"net/url"
 	"sync"
 	"sync/atomic"
+	"time"
 
-	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	srgerror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/error"
 )
 
-// Storage is a thread-safe in-memory implementation of [service.Storage].
+// Storage implementation of [service.Storage]
 type Storage struct {
 	mu    sync.RWMutex
 	chats map[int64]map[string]domain.Link // chatID -> (url.String() -> Link)
@@ -21,8 +22,8 @@ type Storage struct {
 }
 
 var _ service.Storage = (*Storage)(nil)
+var _ service.SchedulerStorage = (*Storage)(nil)
 
-// NewStorage creates a new in-memory storage.
 func NewStorage(log *slog.Logger) *Storage {
 	return &Storage{
 		chats: make(map[int64]map[string]domain.Link),
@@ -36,7 +37,7 @@ func (s *Storage) AddChat(_ context.Context, chatID int64) error {
 	defer s.mu.Unlock()
 
 	if _, exists := s.chats[chatID]; exists {
-		return srverror.ErrChatAlreadyExists
+		return srgerror.ErrChatAlreadyExists
 	}
 
 	s.chats[chatID] = make(map[string]domain.Link)
@@ -50,7 +51,7 @@ func (s *Storage) RemoveChat(_ context.Context, chatID int64) error {
 	defer s.mu.Unlock()
 
 	if _, exists := s.chats[chatID]; !exists {
-		return srverror.ErrChatNotFound
+		return srgerror.ErrChatNotFound
 	}
 
 	delete(s.chats, chatID)
@@ -59,13 +60,13 @@ func (s *Storage) RemoveChat(_ context.Context, chatID int64) error {
 }
 
 // ChatExists implements [service.Storage]
-func (s *Storage) ChatExists(_ context.Context, chatID int64) bool {
+func (s *Storage) ChatExists(_ context.Context, chatID int64) (bool, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	_, exists := s.chats[chatID]
 
-	return exists
+	return exists, nil
 }
 
 // GetLinks implements [service.Storage]
@@ -75,7 +76,7 @@ func (s *Storage) GetLinks(_ context.Context, chatID int64) ([]domain.Link, erro
 
 	links, exists := s.chats[chatID]
 	if !exists {
-		return nil, srverror.ErrChatNotFound
+		return nil, srgerror.ErrChatNotFound
 	}
 
 	result := make([]domain.Link, 0, len(links))
@@ -93,13 +94,13 @@ func (s *Storage) AddLink(_ context.Context, chatID int64, link domain.Link) (*d
 
 	links, exists := s.chats[chatID]
 	if !exists {
-		return nil, srverror.ErrChatNotFound
+		return nil, srgerror.ErrChatNotFound
 	}
 
 	key := link.URL.String()
 
 	if _, exists := links[key]; exists {
-		return nil, srverror.ErrLinkAlreadyExists
+		return nil, srgerror.ErrLinkAlreadyExists
 	}
 
 	link.ID = s.seq.Add(1)
@@ -115,17 +116,76 @@ func (s *Storage) RemoveLink(_ context.Context, chatID int64, linkURL url.URL) (
 
 	links, exists := s.chats[chatID]
 	if !exists {
-		return nil, srverror.ErrChatNotFound
+		return nil, srgerror.ErrChatNotFound
 	}
 
 	key := linkURL.String()
 
 	link, exists := links[key]
 	if !exists {
-		return nil, srverror.ErrLinkNotFound
+		return nil, srgerror.ErrLinkNotFound
 	}
 
 	delete(links, key)
 
 	return &link, nil
+}
+
+// GetLinksToCheck implements [service.SchedulerStorage]
+func (s *Storage) GetLinksToCheck(_ context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error {
+	s.mu.RLock()
+	result := make(map[int64][]domain.Link)
+	count := 0
+	for chatID, links := range s.chats {
+		chatLinks := make([]domain.Link, 0, len(links))
+		for _, l := range links {
+			chatLinks = append(chatLinks, l)
+		}
+		if len(chatLinks) > 0 {
+			result[chatID] = chatLinks
+			count += len(chatLinks)
+
+			if pageSize > 0 && count >= pageSize {
+				s.mu.RUnlock()
+				if err := fn(result); err != nil {
+					return err
+				}
+				s.mu.RLock()
+				result = make(map[int64][]domain.Link)
+				count = 0
+			}
+		}
+	}
+	s.mu.RUnlock()
+
+	if len(result) == 0 {
+		return nil
+	}
+
+	return fn(result)
+}
+
+// UpdateLinkLastChecked implements [service.SchedulerStorage]
+func (s *Storage) UpdateLinkLastChecked(_ context.Context, linkURL url.URL) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	key := linkURL.String()
+	updated := false
+	now := time.Now()
+	for chatID, links := range s.chats {
+		link, exists := links[key]
+		if !exists {
+			continue
+		}
+		link.LastCheckedAt = now
+		links[key] = link
+		s.chats[chatID] = links
+		updated = true
+	}
+	if !updated {
+		return srgerror.ErrLinkNotFound
+	}
+
+	return nil
 }

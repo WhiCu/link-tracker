@@ -1,5 +1,25 @@
 services:
 
+  postgres:
+    image: postgres:18
+    container_name: link-tracker-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASS:-postgres}
+      POSTGRES_DB: ${DB_NAME:-link-tracker}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - link-tracker
+
   # ── HTTP mode ────────────────────────────────────────────────────────────
   bot:
     build:
@@ -11,13 +31,20 @@ services:
     ports:
       - "8081:8081"
     environment:
-      PATH_CONFIG: /src/config/config.yaml
+      PATH_CONFIG: /src/config/bot.yaml
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN}
       CLIENT_TARGET_URL: http://scrapper:8080
-      SERVER_PORT: "8081"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASS: ${DB_PASS:-postgres}
+      DB_NAME: ${DB_NAME:-link-tracker}
     depends_on:
-      - scrapper
+      scrapper:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     networks:
       - link-tracker
 
@@ -31,18 +58,21 @@ services:
     ports:
       - "8080:8080"
     environment:
-      PATH_CONFIG: /src/config/config.yaml
+      PATH_CONFIG: /src/config/scrapper.yaml
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CLIENT_TARGET_URL: http://bot:8081
       SERVER_PORT: "8080"
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       STACKOVERFLOW_TOKEN: ${STACKOVERFLOW_TOKEN:-}
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qT2 -O/dev/null http://localhost:8080/ 2>/dev/null; RC=$$?; test $$RC -ne 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 15s
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASS: ${DB_PASS:-postgres}
+      DB_NAME: ${DB_NAME:-link-tracker}
+      DB_MIGRATIONS_DIR: /src/migrations
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - link-tracker
 
@@ -57,13 +87,21 @@ services:
     ports:
       - "8081:8081"
     environment:
-      PATH_CONFIG: /src/config/config.yaml
+      PATH_CONFIG: /src/config/bot.yaml
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN}
       CLIENT_TARGET_URL: http://scrapper-grpc:8080
-      SERVER_PORT: "8081"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASS: ${DB_PASS:-postgres}
+      DB_NAME: ${DB_NAME:-link-tracker}
+
     depends_on:
-      - scrapper-grpc
+      scrapper-grpc:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     networks:
       - link-tracker
 
@@ -77,15 +115,27 @@ services:
     ports:
       - "8080:8080"
     environment:
-      PATH_CONFIG: /src/config/config.yaml
+      PATH_CONFIG: /src/config/scrapper.yaml
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CLIENT_TARGET_URL: http://bot-grpc:8081
       SERVER_PORT: "8080"
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       STACKOVERFLOW_TOKEN: ${STACKOVERFLOW_TOKEN:-}
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASS: ${DB_PASS:-postgres}
+      DB_NAME: ${DB_NAME:-link-tracker}
+      DB_MIGRATIONS_DIR: /src/migrations
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - link-tracker
 
 networks:
   link-tracker:
     driver: bridge
+
+volumes:
+  postgres_data:

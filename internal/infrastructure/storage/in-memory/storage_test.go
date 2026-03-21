@@ -24,7 +24,9 @@ func TestStorage(t *testing.T) {
 			Convey("Успешное добавление чата", func() {
 				err := store.AddChat(ctx, 1)
 				So(err, ShouldBeNil)
-				So(store.ChatExists(ctx, 1), ShouldBeTrue)
+				exists, existsErr := store.ChatExists(ctx, 1)
+				So(existsErr, ShouldBeNil)
+				So(exists, ShouldBeTrue)
 			})
 
 			Convey("Повторное добавление чата - ошибка", func() {
@@ -39,7 +41,9 @@ func TestStorage(t *testing.T) {
 				_ = store.AddChat(ctx, 1)
 				err := store.RemoveChat(ctx, 1)
 				So(err, ShouldBeNil)
-				So(store.ChatExists(ctx, 1), ShouldBeFalse)
+				exists, existsErr := store.ChatExists(ctx, 1)
+				So(existsErr, ShouldBeNil)
+				So(exists, ShouldBeFalse)
 			})
 
 			Convey("Удаление несуществующего чата - ошибка", func() {
@@ -51,11 +55,15 @@ func TestStorage(t *testing.T) {
 		Convey("ChatExists", func() {
 			Convey("Существующий чат", func() {
 				_ = store.AddChat(ctx, 1)
-				So(store.ChatExists(ctx, 1), ShouldBeTrue)
+				exists, err := store.ChatExists(ctx, 1)
+				So(err, ShouldBeNil)
+				So(exists, ShouldBeTrue)
 			})
 
 			Convey("Несуществующий чат", func() {
-				So(store.ChatExists(ctx, 999), ShouldBeFalse)
+				exists, err := store.ChatExists(ctx, 999)
+				So(err, ShouldBeNil)
+				So(exists, ShouldBeFalse)
 			})
 		})
 
@@ -144,7 +152,7 @@ func TestStorage(t *testing.T) {
 			})
 		})
 
-		Convey("GetAllChatLinks", func() {
+		Convey("GetLinksToCheck", func() {
 			Convey("Получение ссылок всех чатов", func() {
 				_ = store.AddChat(ctx, 1)
 				_ = store.AddChat(ctx, 2)
@@ -153,7 +161,13 @@ func TestStorage(t *testing.T) {
 				_, _ = store.AddLink(ctx, 1, domain.Link{URL: *u1})
 				_, _ = store.AddLink(ctx, 2, domain.Link{URL: *u2})
 
-				allLinks, err := store.GetAllChatLinks(ctx)
+				allLinks := map[int64][]domain.Link{}
+				err := store.GetLinksToCheck(ctx, 100, func(chatLinks map[int64][]domain.Link) error {
+					for chatID, links := range chatLinks {
+						allLinks[chatID] = append(allLinks[chatID], links...)
+					}
+					return nil
+				})
 				So(err, ShouldBeNil)
 				So(allLinks, ShouldHaveLength, 2)
 				So(allLinks[1], ShouldHaveLength, 1)
@@ -169,21 +183,21 @@ func TestStorage(t *testing.T) {
 				_, _ = store.AddLink(ctx, 1, domain.Link{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)})
 
 				newTime := time.Now()
-				err := store.UpdateLinkLastChecked(ctx, 1, *githubURL, newTime)
+				err := store.UpdateLinkLastChecked(ctx, *githubURL)
 				So(err, ShouldBeNil)
 
 				links, _ := store.GetLinks(ctx, 1)
-				So(links[0].LastCheckedAt.Unix(), ShouldEqual, newTime.Unix())
+				So(links[0].LastCheckedAt.Unix(), ShouldBeGreaterThanOrEqualTo, newTime.Unix()-1)
 			})
 
 			Convey("Обновление для несуществующего чата", func() {
-				err := store.UpdateLinkLastChecked(ctx, 999, *githubURL, time.Now())
-				So(err, ShouldEqual, srgerror.ErrChatNotFound)
+				err := store.UpdateLinkLastChecked(ctx, *githubURL)
+				So(err, ShouldEqual, srgerror.ErrLinkNotFound)
 			})
 
 			Convey("Обновление для несуществующей ссылки", func() {
 				_ = store.AddChat(ctx, 1)
-				err := store.UpdateLinkLastChecked(ctx, 1, *githubURL, time.Now())
+				err := store.UpdateLinkLastChecked(ctx, *githubURL)
 				So(err, ShouldEqual, srgerror.ErrLinkNotFound)
 			})
 		})
