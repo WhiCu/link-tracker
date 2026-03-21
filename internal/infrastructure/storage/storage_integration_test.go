@@ -176,7 +176,17 @@ func runStorageContract(t *testing.T, accessType string) {
 			callCount := 0
 			err := backend.GetLinksToCheck(ctx, 2, func(batch map[int64][]domain.Link) error {
 				callCount++
+				So(batch, ShouldHaveLength, 1)
+				So(batch, ShouldContainKey, int64(500))
 				So(batch[500], ShouldHaveLength, 2)
+				switch callCount {
+				case 1:
+					urls := []string{batch[500][0].URL.String(), batch[500][1].URL.String()}
+					So(urls, ShouldEqual, []string{"https://github.com/org/p1", "https://github.com/org/p2"})
+				case 2:
+					urls := []string{batch[500][0].URL.String(), batch[500][1].URL.String()}
+					So(urls, ShouldEqual, []string{"https://github.com/org/p3", "https://github.com/org/p4"})
+				}
 				return nil
 			})
 			So(err, ShouldBeNil)
