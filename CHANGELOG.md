@@ -1,3 +1,17 @@
+## v0.4.0 (2026-03-22)
+
+### Feat
+
+- **storage**: implemented a set of CRUD operations to manage tags separately from links
+
+### Fix
+
+- **scrapper-service**: added cleanLink
+
+### Refactor
+
+- **context**: propagated the context
+
 ## v0.3.0 (2026-03-21)
 
 ### Feat
