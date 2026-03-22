@@ -36,6 +36,8 @@ type Backend interface {
 	RemoveLink(ctx context.Context, chatID int64, linkURL url.URL) (*domain.Link, error)
 	GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error
 	UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error
+	AddLinkTag(ctx context.Context, ChatID int64, linkURL url.URL, tag string) error
+	RemoveLinkTag(ctx context.Context, ChatID int64, linkURL url.URL, tag string) error
 }
 
 func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) (Backend, error) {

@@ -72,51 +72,32 @@ func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) (*S
 
 // AddChat implements [service.Storage].
 func (s *Storage) AddChat(ctx context.Context, chatID int64) error {
-	err := s.queries.CreateChat(ctx, chatID)
-	if err != nil {
-		if isUniqueViolation(err) {
-			return srgerror.ErrChatAlreadyExists
-		}
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	return nil
+	return createChat(ctx, s.queries, chatID)
 }
 
 // RemoveChat implements [service.Storage].
 func (s *Storage) RemoveChat(ctx context.Context, chatID int64) error {
-	res, err := s.queries.DeleteChat(ctx, chatID)
-	if err != nil {
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	rows := res.RowsAffected()
-	if rows == 0 {
-		return srgerror.ErrChatNotFound
-	}
-	return nil
+	return deleteChat(ctx, s.queries, chatID)
 }
 
 // ChatExists implements [service.Storage].
 func (s *Storage) ChatExists(ctx context.Context, chatID int64) (bool, error) {
-	exists, err := s.queries.ChatExists(ctx, chatID)
-	if err != nil {
-		return false, fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	return exists, nil
+	return chatExists(ctx, s.queries, chatID)
 }
 
 // GetLinks implements [service.Storage].
 func (s *Storage) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error) {
-	exists, err := s.queries.ChatExists(ctx, chatID)
+	exists, err := chatExists(ctx, s.queries, chatID)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+		return nil, err
 	}
 	if !exists {
 		return nil, srgerror.ErrChatNotFound
 	}
 
-	dbLinks, err := s.queries.GetLinksByChat(ctx, chatID)
+	dbLinks, err := getLinksByChat(ctx, s.queries, chatID)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+		return nil, err
 	}
 
 	result := make([]domain.Link, 0, len(dbLinks))
@@ -142,32 +123,26 @@ func (s *Storage) AddLink(ctx context.Context, chatID int64, link domain.Link) (
 	var result *domain.Link
 
 	err := s.runInTx(ctx, func(ctx context.Context, tx pgx.Tx, q *pg.Queries) error {
-		exists, err := q.ChatExists(ctx, chatID)
+		exists, err := chatExists(ctx, q, chatID)
 		if err != nil {
-			return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+			return err
 		}
 		if !exists {
 			return srgerror.ErrChatNotFound
 		}
 
-		dbLink, err := q.UpsertLink(ctx, link.URL.String())
+		dbLink, err := upsertLink(ctx, q, link.URL.String())
 		if err != nil {
-			return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+			return err
 		}
 
-		err = q.CreateChatLink(ctx, pg.CreateChatLinkParams{
-			ChatID: chatID,
-			LinkID: dbLink.ID,
-		})
+		err = createChatLink(ctx, q, chatID, dbLink.ID)
 		if err != nil {
-			if isUniqueViolation(err) {
-				return srgerror.ErrLinkAlreadyExists
-			}
-			return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+			return err
 		}
 
 		if err = insertLinkMetaBatch(ctx, tx, chatID, dbLink.ID, link.Tags, link.Filters); err != nil {
-			return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+			return wrapStorageInternal(err)
 		}
 
 		parsedURL, err := parseURL(dbLink.Url)
@@ -193,30 +168,21 @@ func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL)
 	var result *domain.Link
 
 	err := s.runInTx(ctx, func(ctx context.Context, _ pgx.Tx, q *pg.Queries) error {
-		dbLink, err := q.GetLinkByURL(ctx, linkURL.String())
+		dbLink, err := getLinkByURL(ctx, q, linkURL.String())
 		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return srgerror.ErrLinkNotFound
-			}
-			return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+			return err
 		}
 
-		exists, err := q.ChatLinkExists(ctx, pg.ChatLinkExistsParams{
-			ChatID: chatID,
-			LinkID: dbLink.ID,
-		})
+		exists, err := chatLinkExists(ctx, q, chatID, dbLink.ID)
 		if err != nil {
-			return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+			return err
 		}
 		if !exists {
 			return srgerror.ErrLinkNotFound
 		}
 
-		if err = q.DeleteChatLink(ctx, pg.DeleteChatLinkParams{
-			ChatID: chatID,
-			LinkID: dbLink.ID,
-		}); err != nil {
-			return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+		if err = deleteChatLink(ctx, q, chatID, dbLink.ID); err != nil {
+			return err
 		}
 
 		parsedURL, err := parseURL(dbLink.Url)
@@ -234,19 +200,51 @@ func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL)
 	return result, err
 }
 
+// AddLinkTag adds a tag to a tracked link for a chat.
+func (s *Storage) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	dbLink, err := getLinkByURL(ctx, s.queries, linkURL.String())
+	if err != nil {
+		return err
+	}
+
+	exists, err := chatLinkExists(ctx, s.queries, chatID, dbLink.ID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return srgerror.ErrLinkNotFound
+	}
+
+	return createLinkTag(ctx, s.queries, chatID, dbLink.ID, tag)
+}
+
+// RemoveLinkTag removes a tag from a tracked link for a chat.
+func (s *Storage) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	dbLink, err := getLinkByURL(ctx, s.queries, linkURL.String())
+	if err != nil {
+		return err
+	}
+
+	exists, err := chatLinkExists(ctx, s.queries, chatID, dbLink.ID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return srgerror.ErrLinkNotFound
+	}
+
+	return deleteLinkTag(ctx, s.queries, chatID, dbLink.ID, tag)
+}
+
 // GetLinksToCheck implements [service.SchedulerStorage].
 func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error {
 	var lastChatID, lastLinkID int64
 	limit := pageSize
 
 	for {
-		rows, err := s.queries.GetChatLinksPage(ctx, pg.GetChatLinksPageParams{
-			Limit:    int32(limit),
-			ChatID:   lastChatID,
-			ChatID_2: lastLinkID,
-		})
+		rows, err := getChatLinksPage(ctx, s.queries, limit, lastChatID, lastLinkID)
 		if err != nil {
-			return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+			return err
 		}
 
 		if len(rows) == 0 {
@@ -255,8 +253,7 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 
 		result := make(map[int64][]domain.Link)
 
-		var row pg.GetChatLinksPageRow
-		for _, row = range rows {
+		for _, row := range rows {
 			parsedURL, err := parseURL(row.Url)
 			if err != nil {
 				return err
@@ -275,7 +272,7 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 			return err
 		}
 
-		last := row
+		last := rows[len(rows)-1]
 		lastChatID = last.ChatID
 		lastLinkID = last.ID
 
@@ -289,15 +286,7 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 
 // UpdateLinkLastChecked implements [service.SchedulerStorage].
 func (s *Storage) UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error {
-	res, err := s.queries.UpdateLinkLastChecked(ctx, linkURL.String())
-	if err != nil {
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	if res.RowsAffected() == 0 {
-		return srgerror.ErrLinkNotFound
-	}
-
-	return nil
+	return updateLinkLastChecked(ctx, s.queries, linkURL.String())
 }
 
 func (s *Storage) runInTx(ctx context.Context, fn func(ctx context.Context, tx pgx.Tx, q *pg.Queries) error) (err error) {

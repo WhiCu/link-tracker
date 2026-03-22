@@ -115,7 +115,7 @@ WHERE chat_id = $1
 INSERT INTO link_tags (chat_id, link_id, tag)
 VALUES ($1, $2, $3);
 
--- name: DeleteLinkTag :exec
+-- name: DeleteLinkTag :execresult
 DELETE FROM link_tags
 WHERE chat_id = $1
     AND link_id = $2

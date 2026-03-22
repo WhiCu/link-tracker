@@ -157,7 +157,7 @@ func (q *Queries) DeleteLinkFilter(ctx context.Context, arg DeleteLinkFilterPara
 	return err
 }
 
-const deleteLinkTag = `-- name: DeleteLinkTag :exec
+const deleteLinkTag = `-- name: DeleteLinkTag :execresult
 DELETE FROM link_tags
 WHERE chat_id = $1
     AND link_id = $2
@@ -170,9 +170,8 @@ type DeleteLinkTagParams struct {
 	Tag    string
 }
 
-func (q *Queries) DeleteLinkTag(ctx context.Context, arg DeleteLinkTagParams) error {
-	_, err := q.db.Exec(ctx, deleteLinkTag, arg.ChatID, arg.LinkID, arg.Tag)
-	return err
+func (q *Queries) DeleteLinkTag(ctx context.Context, arg DeleteLinkTagParams) (pgconn.CommandTag, error) {
+	return q.db.Exec(ctx, deleteLinkTag, arg.ChatID, arg.LinkID, arg.Tag)
 }
 
 const getChatLinksPage = `-- name: GetChatLinksPage :many
