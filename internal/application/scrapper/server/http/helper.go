@@ -19,7 +19,6 @@ func toOK[T any]() *T {
 	return &val
 }
 
-// FIXME: изначально хотел так встроить [api.ApiErrorResponse], но как-то не удалось это сделать, если знаете как, то подскажите
 type apiError interface {
 	~struct {
 		Description      api.OptString `json:"description"`

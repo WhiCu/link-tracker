@@ -76,8 +76,6 @@ func checkStatus(resp *http.Response) error {
 		return fmt.Errorf("github api error %d: unable to decode error message: %w", resp.StatusCode, err)
 	}
 	return clterror.NewUnexpectedStatusError(resp.StatusCode)
-
-	// return fmt.Errorf("github api error %d: %s", resp.StatusCode, ghErr.Message)
 }
 
 func (c *Client) setHeaders(req *http.Request) {

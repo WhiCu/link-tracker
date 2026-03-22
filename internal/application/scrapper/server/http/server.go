@@ -37,8 +37,6 @@ func (s *Server) TgChatIDPost(ctx context.Context, params api.TgChatIDPostParams
 		switch {
 		case errors.Is(err, srverror.ErrChatAlreadyExists):
 			return toConflict[api.TgChatIDPostConflict](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.TgChatIDPostBadRequest](err), nil
 		default:
 			return nil, err
 		}
@@ -55,8 +53,6 @@ func (s *Server) TgChatIDDelete(ctx context.Context, params api.TgChatIDDeletePa
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound):
 			return toNotFound[api.TgChatIDDeleteNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.TgChatIDDeleteBadRequest](err), nil
 		default:
 			return nil, err
 		}
@@ -74,8 +70,6 @@ func (s *Server) LinksGet(ctx context.Context, params api.LinksGetParams) (api.L
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound):
 			return toNotFound[api.LinksGetNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.LinksGetBadRequest](err), nil
 		default:
 			return nil, err
 		}
@@ -113,8 +107,6 @@ func (s *Server) LinksPost(ctx context.Context, req *api.AddLinkRequest, params 
 			return toConflict[api.LinksPostConflict](err), nil
 		case errors.Is(err, srverror.ErrHostNotSupported):
 			return toBadRequest[api.LinksPostBadRequest](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID), errors.Is(err, srverror.ErrInvalidLink):
-		// 	return toBadRequest[api.LinksPostBadRequest](err), nil
 		default:
 			return nil, err
 		}
@@ -141,16 +133,9 @@ func (s *Server) LinksDelete(ctx context.Context, req *api.RemoveLinkRequest, pa
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound):
 			return toNotFound[api.LinksDeleteNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID), errors.Is(err, srverror.ErrInvalidLink):
-		// 	return toBadRequest[api.LinksDeleteBadRequest](err), nil
 		default:
 			return nil, err
 		}
-		// return toBadRequest[api.LinksDeleteBadRequest](err), nil
-		// FIXME: если правильно понял ogen, то в случае ошибки сервера он должен вернуть 500, а не 400
-		// поэтому я не стал использовать toBadRequest, который возвращает 400, а просто вернул ошибку, чтобы ogen сгенерировал 500
-		// Вполне возможно что я сделал это не так как нужно
-		// return nil, err
 	}
 
 	resp := domainLinkToAPI(*link)
