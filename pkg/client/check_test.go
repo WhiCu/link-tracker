@@ -1,7 +1,6 @@
 package client
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -17,6 +16,7 @@ import (
 
 func TestCheckForUpdates(t *testing.T) {
 	log := logger.NewNOPSlog()
+	ctx := t.Context()
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 	}))
 	client := server.Client()
@@ -26,7 +26,7 @@ func TestCheckForUpdates(t *testing.T) {
 		Convey("Неподдерживаемый хост - ошибка", func() {
 			u, _ := url.Parse("https://example.com/page")
 
-			result, err := c.CheckForUpdates(context.Background(), *u, time.Now())
+			result, err := c.CheckForUpdates(ctx, *u, time.Now())
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 			So(err.Error(), ShouldContainSubstring, "unsupported")

@@ -1,7 +1,6 @@
 package inmemory
 
 import (
-	"context"
 	"net/url"
 	"testing"
 	"time"
@@ -15,10 +14,10 @@ import (
 
 func TestStorage(t *testing.T) {
 	log := logger.NewNOPSlog()
+	ctx := t.Context()
 
 	Convey("In-Memory Storage", t, func() {
 		store := NewStorage(log)
-		ctx := context.Background()
 
 		Convey("AddChat", func() {
 			Convey("Успешное добавление чата", func() {

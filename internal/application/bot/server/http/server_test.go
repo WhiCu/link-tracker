@@ -34,6 +34,7 @@ func jsonBody(v any) *bytes.Reader {
 }
 
 func TestBotHTTPServer(t *testing.T) {
+	ctx := t.Context()
 	Convey("Bot HTTP Server", t, func() {
 		svc := mocks.NewService(t)
 		server := newTestServer(t, svc)
@@ -134,7 +135,7 @@ func TestBotHTTPServer(t *testing.T) {
 			Convey("Возвращает 400 с JSON ошибкой", func() {
 				w := httptest.NewRecorder()
 				r := httptest.NewRequest(http.MethodPost, "/updates", nil)
-				HandleError(context.Background(), w, r, errors.New("test error"))
+				HandleError(ctx, w, r, errors.New("test error"))
 
 				So(w.Code, ShouldEqual, http.StatusBadRequest)
 				So(w.Header().Get("Content-Type"), ShouldEqual, "application/json")

@@ -16,6 +16,7 @@ import (
 
 func TestStackOverflowClient(t *testing.T) {
 	log := logger.NewNOPSlog()
+	ctx := t.Context()
 
 	Convey("StackOverflow Client", t, func() {
 		Convey("Check - успешный ответ с ответами", func() {
@@ -42,7 +43,7 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldBeNil)
 			So(result.Items, ShouldHaveLength, 1)
 			So(result.Items[0].Score, ShouldEqual, 10)
@@ -60,7 +61,7 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 			So(err.Error(), ShouldContainSubstring, "500")
@@ -79,7 +80,7 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 		})
@@ -101,7 +102,7 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldBeNil)
 			So(result.Items, ShouldHaveLength, 0)
 		})
@@ -118,7 +119,7 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 		})
@@ -155,9 +156,9 @@ func TestStackOverflowClient(t *testing.T) {
 	})
 }
 
-func (c *Client) getAnswerFromURL(endpoint string) (*Wrapper[Answers, Answer], error) {
+func (c *Client) getAnswerFromURL(ctx context.Context, endpoint string) (*Wrapper[Answers, Answer], error) {
 	var wrapper Wrapper[Answers, Answer]
-	if err := c.get(context.Background(), endpoint, &wrapper); err != nil {
+	if err := c.get(ctx, endpoint, &wrapper); err != nil {
 		return nil, err
 	}
 	return &wrapper, nil

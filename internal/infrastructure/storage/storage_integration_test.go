@@ -32,7 +32,7 @@ func TestDockerAvailable(t *testing.T) {
 			t.Skipf("docker unavailable: %v", r)
 		}
 	}()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	provider, err := testcontainers.NewDockerProvider()
 	if err != nil {
@@ -71,7 +71,7 @@ func runStorageContract(t *testing.T, accessType string) {
 			t.Skipf("docker unavailable: %v", r)
 		}
 	}()
-	ctx := context.Background()
+	ctx := t.Context()
 	env, ok := setupPostgres(t)
 	if !ok {
 		return
@@ -580,17 +580,17 @@ func (l *testLifecycle) start(ctx context.Context) error {
 	return nil
 }
 
-func (l *testLifecycle) stop(_ context.Context) {
+func (l *testLifecycle) stop(ctx context.Context) {
 	for i := len(l.hooks) - 1; i >= 0; i-- {
 		if l.hooks[i].OnStop != nil {
-			_ = l.hooks[i].OnStop(context.Background())
+			_ = l.hooks[i].OnStop(ctx)
 		}
 	}
 }
 
 func setupPostgres(t *testing.T) (postgresEnv, bool) {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	defer func() {
 		if r := recover(); r != nil {
@@ -669,11 +669,11 @@ func newBackend(t *testing.T, cfg config.StorageConfig, accessType string) (stor
 		t.Fatalf("new storage %s: %v", accessType, err)
 	}
 
-	if err = lc.start(context.Background()); err != nil {
+	if err = lc.start(t.Context()); err != nil {
 		t.Fatalf("start lifecycle %s: %v", accessType, err)
 	}
 
-	return backend, func() { lc.stop(context.Background()) }
+	return backend, func() { lc.stop(t.Context()) }
 }
 
 // newBackendWithCleanState создаёт backend (применяя миграции) и сбрасывает таблицы.

@@ -16,6 +16,7 @@ import (
 
 func TestGitHubClient(t *testing.T) {
 	log := logger.NewNOPSlog()
+	ctx := t.Context()
 
 	Convey("GitHub Client", t, func() {
 		Convey("Check - успешный ответ с активностями", func() {
@@ -41,7 +42,7 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldBeNil)
 			So(result, ShouldHaveLength, 1)
 			So(result[0].ActivityType, ShouldEqual, "push")
@@ -61,7 +62,7 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 			So(err.Error(), ShouldContainSubstring, "403")
@@ -80,7 +81,7 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 		})
@@ -98,7 +99,7 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldBeNil)
 			So(result, ShouldHaveLength, 0)
 		})
@@ -116,7 +117,7 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 			So(err.Error(), ShouldContainSubstring, "500")
@@ -163,9 +164,9 @@ func TestGitHubClient(t *testing.T) {
 	})
 }
 
-func (c *Client) getActivity(endpoint string, since time.Time) (Activities, error) {
+func (c *Client) getActivity(ctx context.Context, endpoint string, since time.Time) (Activities, error) {
 	var activities []Activity
-	if err := c.get(context.Background(), endpoint, &activities); err != nil {
+	if err := c.get(ctx, endpoint, &activities); err != nil {
 		return nil, err
 	}
 	var result Activities

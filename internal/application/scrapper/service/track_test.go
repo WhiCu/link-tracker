@@ -24,7 +24,7 @@ func newSchedulerWithMocks(t *testing.T) (*Scheduler, *mocks.SchedulerStorage, *
 	mockClient := mocks.NewClient(t)
 	checker := mocks.NewLinkChecker(t)
 	sched := &Scheduler{
-		ctx:     context.Background(),
+		ctx:     t.Context(),
 		storage: store,
 		checker: checker,
 		client:  mockClient,

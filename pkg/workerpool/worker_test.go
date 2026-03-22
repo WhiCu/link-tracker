@@ -148,8 +148,8 @@ func TestStopAndWaitContext(t *testing.T) {
 			wp := workerpool.New(2, 10, func(_ int) error { return nil }, nopLog)
 			wp.Serve(1)
 
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			t.Cleanup(cancel)
 
 			err := wp.StopAndWaitContext(ctx)
 			So(err, ShouldBeNil)
@@ -164,8 +164,8 @@ func TestStopAndWaitContext(t *testing.T) {
 			}, nopLog)
 			wp.Serve(1)
 
-			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-			defer cancel()
+			ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+			t.Cleanup(cancel)
 
 			err := wp.StopAndWaitContext(ctx)
 			So(errors.Is(err, context.DeadlineExceeded), ShouldBeTrue)

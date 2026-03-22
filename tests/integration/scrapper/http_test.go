@@ -92,7 +92,7 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 
 	lc := &testLifecycle{}
 	svc, err := scrapperservice.New(
-		context.Background(),
+		t.Context(),
 		config.ScrapperServiceConfig{
 			Scheduler: config.SchedulerConfig{Interval: time.Hour, ClientTimeout: 10 * time.Second},
 		},
@@ -109,11 +109,11 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 		t.Fatal(err)
 	}
 
-	if startErr := lc.start(context.Background()); startErr != nil {
+	if startErr := lc.start(t.Context()); startErr != nil {
 		t.Fatal(startErr)
 	}
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
 		_ = lc.stop(ctx)
 	})

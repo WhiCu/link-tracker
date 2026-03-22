@@ -2,7 +2,6 @@ package server
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -85,11 +84,12 @@ func doDeleteLink(t *testing.T, baseURL string, chatID string, body []byte) *htt
 
 func TestScrapperHTTPServer(t *testing.T) {
 	githubURL, _ := url.Parse("https://github.com/user/repo")
+	ctx := t.Context()
 
 	Convey("Scrapper HTTP Server", t, func() {
 		svc := mocks.NewService(t)
 		server := newTestServer(t, svc)
-		defer server.Close()
+		t.Cleanup(server.Close)
 
 		Convey("TgChatIDPost - регистрация чата", func() {
 			Convey("Успешная регистрация", func() {
@@ -315,7 +315,7 @@ func TestScrapperHTTPServer(t *testing.T) {
 			Convey("Возвращает 400 с JSON ошибкой", func() {
 				w := httptest.NewRecorder()
 				r := httptest.NewRequest(http.MethodPost, "/links", nil)
-				HandleError(context.Background(), w, r, errors.New("validation error"))
+				HandleError(ctx, w, r, errors.New("validation error"))
 
 				So(w.Code, ShouldEqual, http.StatusBadRequest)
 				So(w.Header().Get("Content-Type"), ShouldEqual, "application/json")

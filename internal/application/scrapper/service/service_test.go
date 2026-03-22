@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"errors"
 	"net/url"
 	"testing"
@@ -25,7 +24,7 @@ func newServiceWithMock(t *testing.T) (*Service, *mocks.Storage) {
 
 func TestScrapperService(t *testing.T) {
 	Convey("Scrapper Service", t, func() {
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store := newServiceWithMock(t)
 		Convey("RegisterChat", func() {
 			Convey("Успешная регистрация чата", func() {

@@ -35,16 +35,17 @@ func newGRPCTestServer(t *testing.T, svc Service) (*httptest.Server, v1serviceco
 }
 
 func TestBotGRPCServer(t *testing.T) {
+	ctx := t.Context()
 	Convey("Bot gRPC Server", t, func() {
 		svc := mocks.NewService(t)
 		server, client := newGRPCTestServer(t, svc)
-		defer server.Close()
+		t.Cleanup(server.Close)
 
 		Convey("SendUpdate", func() {
 			Convey("Успешная отправка обновления", func() {
 				svc.EXPECT().SendUpdate(mock.Anything, mock.Anything).Return(nil)
 
-				resp, err := client.SendUpdate(context.Background(), connect.NewRequest(&botservice.SendUpdateRequest{
+				resp, err := client.SendUpdate(ctx, connect.NewRequest(&botservice.SendUpdateRequest{
 					Update: &botmodels.LinkUpdate{
 						Id:          1,
 						Url:         "https://github.com/user/repo",
@@ -59,7 +60,7 @@ func TestBotGRPCServer(t *testing.T) {
 			Convey("Ошибка сервиса - connect.CodeInternal", func() {
 				svc.EXPECT().SendUpdate(mock.Anything, mock.Anything).Return(errors.New("service failure"))
 
-				_, err := client.SendUpdate(context.Background(), connect.NewRequest(&botservice.SendUpdateRequest{
+				_, err := client.SendUpdate(ctx, connect.NewRequest(&botservice.SendUpdateRequest{
 					Update: &botmodels.LinkUpdate{
 						Id:          1,
 						Url:         "https://github.com/user/repo",
@@ -79,7 +80,7 @@ func TestBotGRPCServer(t *testing.T) {
 						return nil
 					})
 
-				_, err := client.SendUpdate(context.Background(), connect.NewRequest(&botservice.SendUpdateRequest{
+				_, err := client.SendUpdate(ctx, connect.NewRequest(&botservice.SendUpdateRequest{
 					Update: &botmodels.LinkUpdate{
 						Id:          42,
 						Url:         "https://github.com/user/repo",
@@ -95,7 +96,7 @@ func TestBotGRPCServer(t *testing.T) {
 			})
 
 			Convey("Пустой URL - валидация protobufs (url обязателен)", func() {
-				_, err := client.SendUpdate(context.Background(), connect.NewRequest(&botservice.SendUpdateRequest{
+				_, err := client.SendUpdate(ctx, connect.NewRequest(&botservice.SendUpdateRequest{
 					Update: &botmodels.LinkUpdate{
 						Id: 1,
 					},

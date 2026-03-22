@@ -48,9 +48,6 @@ type Bot struct {
 }
 
 func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logger) (*Bot, error) {
-	if appCtx == nil {
-		appCtx = context.Background()
-	}
 
 	bot := &Bot{
 
