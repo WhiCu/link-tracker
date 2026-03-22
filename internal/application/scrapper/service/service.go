@@ -91,6 +91,8 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 		return nil, srverror.ErrHostNotSupported
 	}
 
+	link = cleanLink(link)
+
 	exists, err := s.storage.ChatExists(ctx, chatID)
 	if err != nil {
 		return nil, err
@@ -119,6 +121,14 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 	)
 
 	return added, nil
+}
+
+func cleanLink(link url.URL) url.URL {
+	return url.URL{
+		Scheme: link.Scheme,
+		Host:   link.Host,
+		Path:   link.Path,
+	}
 }
 
 // RemoveLink implements [server.Service]
