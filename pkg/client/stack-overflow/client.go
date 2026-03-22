@@ -59,7 +59,6 @@ func checkStatus(resp *http.Response) error {
 		return nil
 	}
 
-	// return fmt.Errorf("stackoverflow: unexpected status %d", resp.StatusCode)
 	return clterror.NewUnexpectedStatusError(resp.StatusCode)
 }
 

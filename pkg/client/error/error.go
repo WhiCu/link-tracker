@@ -4,10 +4,6 @@ import (
 	"fmt"
 )
 
-// var (
-// 	ErrUnexpectedStatus = errors.New("неожиданный статус ответа от сервера")
-// )
-
 type ErrUnexpectedStatus struct {
 	Code int
 }

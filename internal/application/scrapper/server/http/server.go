@@ -7,13 +7,13 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/go-faster/jx"
 	api "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/scrapper/http"
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 )
 
-// Service defines the business logic used by the server handlers.
 type Service interface {
 	RegisterChat(ctx context.Context, chatID int64) error
 	DeleteChat(ctx context.Context, chatID int64) error
@@ -37,8 +37,6 @@ func (s *Server) TgChatIDPost(ctx context.Context, params api.TgChatIDPostParams
 		switch {
 		case errors.Is(err, srverror.ErrChatAlreadyExists):
 			return toConflict[api.TgChatIDPostConflict](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.TgChatIDPostBadRequest](err), nil
 		default:
 			return nil, err
 		}
@@ -55,8 +53,6 @@ func (s *Server) TgChatIDDelete(ctx context.Context, params api.TgChatIDDeletePa
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound):
 			return toNotFound[api.TgChatIDDeleteNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.TgChatIDDeleteBadRequest](err), nil
 		default:
 			return nil, err
 		}
@@ -74,8 +70,6 @@ func (s *Server) LinksGet(ctx context.Context, params api.LinksGetParams) (api.L
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound):
 			return toNotFound[api.LinksGetNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.LinksGetBadRequest](err), nil
 		default:
 			return nil, err
 		}
@@ -111,6 +105,8 @@ func (s *Server) LinksPost(ctx context.Context, req *api.AddLinkRequest, params 
 			return toNotFound[api.LinksPostNotFound](err), nil
 		case errors.Is(err, srverror.ErrLinkAlreadyExists):
 			return toConflict[api.LinksPostConflict](err), nil
+		case errors.Is(err, srverror.ErrHostNotSupported):
+			return toBadRequest[api.LinksPostBadRequest](err), nil
 		default:
 			return nil, err
 		}
@@ -137,16 +133,9 @@ func (s *Server) LinksDelete(ctx context.Context, req *api.RemoveLinkRequest, pa
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound):
 			return toNotFound[api.LinksDeleteNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID), errors.Is(err, srverror.ErrInvalidLink):
-		// 	return toBadRequest[api.LinksDeleteBadRequest](err), nil
 		default:
 			return nil, err
 		}
-		// return toBadRequest[api.LinksDeleteBadRequest](err), nil
-		// FIXME: если правильно понял ogen, то в случае ошибки сервера он должен вернуть 500, а не 400
-		// поэтому я не стал использовать toBadRequest, который возвращает 400, а просто вернул ошибку, чтобы ogen сгенерировал 500
-		// Вполне возможно что я сделал это не так как нужно
-		// return nil, err
 	}
 
 	resp := domainLinkToAPI(*link)
@@ -157,8 +146,7 @@ func (s *Server) LinksDelete(ctx context.Context, req *api.RemoveLinkRequest, pa
 // New creates an [*http.Server]
 func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Server, error) {
 	srv := &Server{log: log, service: service}
-	// errorHandler := ogenerrors.DefaultErrorHandler
-	handler, err := api.NewServer(srv)
+	handler, err := api.NewServer(srv, api.WithErrorHandler(HandleError))
 	if err != nil {
 		return nil, err
 	}
@@ -167,4 +155,19 @@ func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Serv
 		Addr:    cfg.Host + ":" + cfg.Port,
 		Handler: handler,
 	}, nil
+}
+
+func HandleError(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+
+	resp := api.ApiErrorResponse{}
+	resp.SetDescription(api.NewOptString("Некорректные параметры запроса"))
+	resp.SetCode(api.NewOptString("400"))
+	resp.SetExceptionName(api.NewOptString("ValidationError"))
+	resp.SetExceptionMessage(api.NewOptString(err.Error()))
+
+	enc := jx.GetEncoder()
+	resp.Encode(enc)
+	w.Write(enc.Bytes())
 }

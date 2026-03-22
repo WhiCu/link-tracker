@@ -42,7 +42,6 @@ func (c *Client) SendUpdate(ctx context.Context, update domain.LinkUpdate) error
 
 	res, err := c.bot.UpdatesPost(ctx, &req)
 	if err != nil {
-		// TODO: создать ошибку в пакете scrapper/error
 		return fmt.Errorf("send update to bot: %w", err)
 	}
 
@@ -53,10 +52,8 @@ func (c *Client) SendUpdate(ctx context.Context, update domain.LinkUpdate) error
 		)
 		return nil
 	case *api.ApiErrorResponse:
-		// TODO: создать ошибку в пакете scrapper/error
 		return fmt.Errorf("bot returned error: %s", res.Description.Or("unknown error"))
 	default:
-		// TODO: создать ошибку в пакете scrapper/error
 		return fmt.Errorf("unexpected response type: %T", res)
 	}
 }

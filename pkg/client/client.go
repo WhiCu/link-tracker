@@ -8,10 +8,6 @@ import (
 	stackoverflow "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client/stack-overflow"
 )
 
-// type ClientInterface interface {
-// 	Check(link string) (any, error)
-// }
-
 // FIXME: Пока что всё довольно тесно связано, но в будущем попытаюсь исправить
 type Client struct {
 	httpclient          *http.Client
