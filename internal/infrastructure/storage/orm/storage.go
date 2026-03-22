@@ -218,6 +218,42 @@ func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL)
 	return result, err
 }
 
+// AddLinkTag adds a tag to a tracked link for a chat.
+func (s *Storage) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	dbLink, err := s.query.getLinkByURL(ctx, linkURL.String())
+	if err != nil {
+		return err
+	}
+
+	exists, err := s.query.chatLinkExists(ctx, chatID, dbLink.ID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return srgerror.ErrLinkNotFound
+	}
+
+	return s.query.createLinkTag(ctx, chatID, dbLink.ID, tag)
+}
+
+// RemoveLinkTag removes a tag from a tracked link for a chat.
+func (s *Storage) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	dbLink, err := s.query.getLinkByURL(ctx, linkURL.String())
+	if err != nil {
+		return err
+	}
+
+	exists, err := s.query.chatLinkExists(ctx, chatID, dbLink.ID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return srgerror.ErrLinkNotFound
+	}
+
+	return s.query.deleteLinkTag(ctx, chatID, dbLink.ID, tag)
+}
+
 // GetLinksToCheck implements [service.SchedulerStorage].
 func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error {
 	var lastChatID, lastLinkID int64

@@ -131,6 +131,67 @@ func (s *Storage) RemoveLink(_ context.Context, chatID int64, linkURL url.URL) (
 	return &link, nil
 }
 
+// AddLinkTag implements [storage.Backend]
+func (s *Storage) AddLinkTag(_ context.Context, chatID int64, linkURL url.URL, tag string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	links, exists := s.chats[chatID]
+	if !exists {
+		return srgerror.ErrChatNotFound
+	}
+
+	key := linkURL.String()
+	link, exists := links[key]
+	if !exists {
+		return srgerror.ErrLinkNotFound
+	}
+
+	for _, existingTag := range link.Tags {
+		if existingTag == tag {
+			return srgerror.ErrTagAlreadyExists
+		}
+	}
+
+	link.Tags = append(link.Tags, tag)
+	links[key] = link
+
+	return nil
+}
+
+// RemoveLinkTag implements [storage.Backend]
+func (s *Storage) RemoveLinkTag(_ context.Context, chatID int64, linkURL url.URL, tag string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	links, exists := s.chats[chatID]
+	if !exists {
+		return srgerror.ErrChatNotFound
+	}
+
+	key := linkURL.String()
+	link, exists := links[key]
+	if !exists {
+		return srgerror.ErrLinkNotFound
+	}
+
+	index := -1
+	for i, existingTag := range link.Tags {
+		if existingTag == tag {
+			index = i
+			break
+		}
+	}
+	if index == -1 {
+		return srgerror.ErrTagNotFound
+	}
+
+	link.Tags = append(link.Tags[:index], link.Tags[index+1:]...)
+	links[key] = link
+
+	return nil
+}
+
 // GetLinksToCheck implements [service.SchedulerStorage]
 func (s *Storage) GetLinksToCheck(_ context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error {
 	s.mu.RLock()
