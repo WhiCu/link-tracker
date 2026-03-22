@@ -2,6 +2,7 @@ package workerpool
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 )
@@ -25,26 +26,26 @@ func New[T any](workers int, workerFn func(T) error, buf int, log *slog.Logger) 
 
 	wp.wg.Add(workers)
 	for i := range workers {
-		log := wp.log.With(slog.Int("workerID", i))
+		workerLog := wp.log.With(slog.Int("workerID", i))
 		go func() {
 			defer wp.wg.Done()
-			log.Debug("worker started")
+			workerLog.Debug("worker started")
 			for task := range wp.tasks {
-				log.Debug("task received")
+				workerLog.Debug("task received")
 				err := func() error {
 					defer func() {
 						if r := recover(); r != nil {
-							log.WithGroup("panic").Error("recovered panic in worker", slog.Any("ERR", r))
+							workerLog.WithGroup("panic").Error("recovered panic in worker", slog.Any("ERR", r))
 						}
 					}()
 					return workerFn(task)
 				}()
 				if err != nil {
-					log.Error("task failed", slog.String("ERR", err.Error()))
+					workerLog.Error("task failed", slog.String("ERR", err.Error()))
 				}
-				log.Debug("task processed")
+				workerLog.Debug("task processed")
 			}
-			log.Debug("worker stopped")
+			workerLog.Debug("worker stopped")
 		}()
 	}
 
@@ -86,6 +87,6 @@ func (wp *WorkerPool[T]) StopAndWaitContext(ctx context.Context) error {
 	case <-done:
 		return nil
 	case <-ctx.Done():
-		return ctx.Err()
+		return fmt.Errorf("wait for workerpool stop: %w", ctx.Err())
 	}
 }

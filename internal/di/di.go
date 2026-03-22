@@ -2,6 +2,7 @@ package di
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"path"
@@ -18,12 +19,14 @@ import (
 const (
 	defaultBotConfigPath      = "config/bot.yaml"
 	defaultScrapperConfigPath = "config/scrapper.yaml"
+	defaultStartTimeout       = 20 * time.Second
+	defaultStopTimeout        = 10 * time.Second
 )
 
 func loadConfigWithDefault[T any](defaultPath string) (*T, error) {
 	root, err := os.Getwd()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get working directory: %w", err)
 	}
 
 	configPath := path.Join(root, defaultPath)
@@ -45,8 +48,8 @@ func globalContext(lc fx.Lifecycle) context.Context {
 
 func buildApp(module fx.Option, configProvider any, loggerConfigProvider any) fx.Option {
 	return fx.Options(
-		fx.StartTimeout(20*time.Second),
-		fx.StopTimeout(10*time.Second),
+		fx.StartTimeout(defaultStartTimeout),
+		fx.StopTimeout(defaultStopTimeout),
 		fx.Module("config", fx.Provide(configProvider)),
 		fx.Module("context", fx.Provide(globalContext)),
 		fx.Module(

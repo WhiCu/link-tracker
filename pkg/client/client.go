@@ -8,7 +8,7 @@ import (
 	stackoverflow "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client/stack-overflow"
 )
 
-// FIXME: Пока что всё довольно тесно связано, но в будущем попытаюсь исправить
+// Client wraps source-specific clients used by the update checker.
 type Client struct {
 	httpclient          *http.Client
 	GitHubClient        *github.Client

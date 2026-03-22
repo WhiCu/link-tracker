@@ -14,12 +14,7 @@ import (
 func TestGetLogger(t *testing.T) {
 	Convey("GetLogger", t, func() {
 		Convey("With file logging", func() {
-			tmpDir, err := os.MkdirTemp("", "logger-test-*")
-			So(err, ShouldBeNil)
-
-			Reset(func() {
-				_ = os.RemoveAll(tmpDir)
-			})
+			tmpDir := t.TempDir()
 
 			Convey("Should create a logger with file and console handlers", func() {
 				cfg := config.LoggerConfig{

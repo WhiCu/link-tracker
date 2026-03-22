@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/url"
 	"time"
@@ -42,7 +43,7 @@ func (s *Service) RegisterChat(ctx context.Context, chatID int64) error {
 	s.log.DebugContext(ctx, "registering chat", slog.Int64("chatID", chatID))
 
 	if err := s.storage.AddChat(ctx, chatID); err != nil {
-		return err
+		return fmt.Errorf("add chat: %w", err)
 	}
 
 	s.log.InfoContext(ctx, "chat registered", slog.Int64("chatID", chatID))
@@ -55,7 +56,7 @@ func (s *Service) DeleteChat(ctx context.Context, chatID int64) error {
 	s.log.DebugContext(ctx, "deleting chat", slog.Int64("chatID", chatID))
 
 	if err := s.storage.RemoveChat(ctx, chatID); err != nil {
-		return err
+		return fmt.Errorf("remove chat: %w", err)
 	}
 
 	s.log.InfoContext(ctx, "chat deleted", slog.Int64("chatID", chatID))
@@ -69,7 +70,7 @@ func (s *Service) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, er
 
 	links, err := s.storage.GetLinks(ctx, chatID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get links: %w", err)
 	}
 
 	s.log.InfoContext(ctx, "links retrieved",
@@ -95,7 +96,7 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 
 	exists, err := s.storage.ChatExists(ctx, chatID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("chat exists: %w", err)
 	}
 
 	if !exists {
@@ -111,7 +112,7 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 
 	added, err := s.storage.AddLink(ctx, chatID, domainLink)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("add link: %w", err)
 	}
 
 	s.log.InfoContext(ctx, "link added",
@@ -140,7 +141,7 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 
 	exists, err := s.storage.ChatExists(ctx, chatID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("chat exists: %w", err)
 	}
 
 	if !exists {
@@ -149,7 +150,7 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 
 	removed, err := s.storage.RemoveLink(ctx, chatID, link)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("remove link: %w", err)
 	}
 
 	s.log.InfoContext(ctx, "link removed",
@@ -173,7 +174,7 @@ func New(
 ) (*Service, error) {
 	scheduler, err := NewScheduler(appCtx, cfg.Scheduler, log.WithGroup("scheduler"), schedulerStorage, checker, client)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create scheduler: %w", err)
 	}
 
 	svc := &Service{
@@ -184,12 +185,12 @@ func New(
 	}
 
 	lc.Append(fx.Hook{
-		OnStart: func(ctx context.Context) error {
+		OnStart: func(_ context.Context) error {
 			svc.Scheduler.Start()
 			log.Info("scheduler started")
 			return nil
 		},
-		OnStop: func(ctx context.Context) error {
+		OnStop: func(_ context.Context) error {
 			log.Info("scheduler stopping")
 			return svc.Scheduler.Stop()
 		},

@@ -8,8 +8,10 @@ import (
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
+const loggerHandlersCapacity = 2
+
 func GetLogger(cfg config.LoggerConfig) (*slog.Logger, error) {
-	loggers := make([]slog.Handler, 0, 2)
+	loggers := make([]slog.Handler, 0, loggerHandlersCapacity)
 
 	if cfg.Path != "" {
 		logFile := &lumberjack.Logger{

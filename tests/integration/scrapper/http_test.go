@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -27,6 +28,8 @@ import (
 	inmemory "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/in-memory"
 	pkgclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
 )
+
+const defaultLinkURL = "https://github.com/test/repo"
 
 type testLifecycle struct {
 	hooks []fx.Hook
@@ -106,8 +109,8 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 		t.Fatal(err)
 	}
 
-	if err := lc.start(context.Background()); err != nil {
-		t.Fatal(err)
+	if startErr := lc.start(context.Background()); startErr != nil {
+		t.Fatal(startErr)
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -124,8 +127,10 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 	}
 }
 
-func registerChat(env *scrapperTestEnv, chatID int64) (*http.Response, error) {
-	req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/tg-chat/%d", env.server.URL, chatID), nil)
+const defaultChatID int64 = 1
+
+func registerChat(env *scrapperTestEnv) (*http.Response, error) {
+	req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/tg-chat/%d", env.server.URL, defaultChatID), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -140,14 +145,14 @@ func deleteChat(env *scrapperTestEnv, chatID int64) (*http.Response, error) {
 	return env.client.Do(req)
 }
 
-func addLink(env *scrapperTestEnv, chatID int64, link string) (*http.Response, error) {
-	body := fmt.Sprintf(`{"link":"%s"}`, link)
+func addLink(env *scrapperTestEnv, chatID int64) (*http.Response, error) {
+	body := fmt.Sprintf(`{"link":"%s"}`, defaultLinkURL)
 	req, err := http.NewRequest(http.MethodPost, env.server.URL+"/links", bytes.NewBufferString(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Tg-Chat-Id", fmt.Sprintf("%d", chatID))
+	req.Header.Set("Tg-Chat-Id", strconv.FormatInt(chatID, 10))
 	return env.client.Do(req)
 }
 
@@ -156,7 +161,7 @@ func getLinks(env *scrapperTestEnv, chatID int64) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Tg-Chat-Id", fmt.Sprintf("%d", chatID))
+	req.Header.Set("Tg-Chat-Id", strconv.FormatInt(chatID, 10))
 	return env.client.Do(req)
 }
 
@@ -167,7 +172,7 @@ func deleteLink(env *scrapperTestEnv, chatID int64, link string) (*http.Response
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Tg-Chat-Id", fmt.Sprintf("%d", chatID))
+	req.Header.Set("Tg-Chat-Id", strconv.FormatInt(chatID, 10))
 	return env.client.Do(req)
 }
 
@@ -211,32 +216,31 @@ func containsLink(links []linkResponse, url string) bool {
 func TestScrapperAddAndGetLink(t *testing.T) {
 	env := setupScrapperHTTP(t)
 	const chatID int64 = 1
-	const linkURL = "https://github.com/test/repo"
 
 	Convey("Тест 3.1: Добавление и получение ссылки", t, func() {
 
 		Convey("POST /tg-chat/1 - регистрация чата", func() {
-			resp, err := registerChat(env, chatID)
+			resp, err := registerChat(env)
 			So(err, ShouldBeNil)
 			resp.Body.Close()
 			So(resp.StatusCode, ShouldEqual, http.StatusOK)
 
 			Convey("POST /links - добавление ссылки с chatId: 1", func() {
-				resp, err := addLink(env, chatID, linkURL)
-				So(err, ShouldBeNil)
-				resp.Body.Close()
-				So(resp.StatusCode, ShouldEqual, http.StatusOK)
+				addResp, addErr := addLink(env, chatID)
+				So(addErr, ShouldBeNil)
+				addResp.Body.Close()
+				So(addResp.StatusCode, ShouldEqual, http.StatusOK)
 
 				Convey("GET /links - получение ссылок", func() {
-					resp, err := getLinks(env, chatID)
-					So(err, ShouldBeNil)
-					defer resp.Body.Close()
-					So(resp.StatusCode, ShouldEqual, http.StatusOK)
+					linksResp, getErr := getLinks(env, chatID)
+					So(getErr, ShouldBeNil)
+					defer linksResp.Body.Close()
+					So(linksResp.StatusCode, ShouldEqual, http.StatusOK)
 
 					Convey("Список содержит добавленную ссылку", func() {
-						list, err := parseListLinks(resp.Body)
-						So(err, ShouldBeNil)
-						So(containsLink(list.Links, linkURL), ShouldBeTrue)
+						list, parseErr := parseListLinks(linksResp.Body)
+						So(parseErr, ShouldBeNil)
+						So(containsLink(list.Links, defaultLinkURL), ShouldBeTrue)
 					})
 				})
 			})
@@ -255,38 +259,36 @@ func TestScrapperAddAndGetLink(t *testing.T) {
 // → Ожидается: 200 OK, в ответе — список ссылок без удалённой.
 func TestScrapperAddAndDeleteLink(t *testing.T) {
 	env := setupScrapperHTTP(t)
-	const chatID int64 = 1
-	const linkURL = "https://github.com/test/repo"
 
 	Convey("Тест 3.2: Добавление и удаление ссылки", t, func() {
 
 		Convey("POST /tg-chat/1 - регистрация чата", func() {
-			resp, err := registerChat(env, chatID)
+			resp, err := registerChat(env)
 			So(err, ShouldBeNil)
 			resp.Body.Close()
 			So(resp.StatusCode, ShouldEqual, http.StatusOK)
 
 			Convey("POST /links - добавление ссылки", func() {
-				resp, err := addLink(env, chatID, linkURL)
-				So(err, ShouldBeNil)
-				resp.Body.Close()
-				So(resp.StatusCode, ShouldEqual, http.StatusOK)
+				addResp, addErr := addLink(env, defaultChatID)
+				So(addErr, ShouldBeNil)
+				addResp.Body.Close()
+				So(addResp.StatusCode, ShouldEqual, http.StatusOK)
 
 				Convey("DELETE /links - удаление ссылки", func() {
-					resp, err := deleteLink(env, chatID, linkURL)
-					So(err, ShouldBeNil)
-					resp.Body.Close()
-					So(resp.StatusCode, ShouldEqual, http.StatusOK)
+					deleteResp, deleteErr := deleteLink(env, defaultChatID, defaultLinkURL)
+					So(deleteErr, ShouldBeNil)
+					deleteResp.Body.Close()
+					So(deleteResp.StatusCode, ShouldEqual, http.StatusOK)
 
 					Convey("GET /links - список без удалённой ссылки", func() {
-						resp, err := getLinks(env, chatID)
-						So(err, ShouldBeNil)
-						defer resp.Body.Close()
-						So(resp.StatusCode, ShouldEqual, http.StatusOK)
+						linksResp, getErr := getLinks(env, defaultChatID)
+						So(getErr, ShouldBeNil)
+						defer linksResp.Body.Close()
+						So(linksResp.StatusCode, ShouldEqual, http.StatusOK)
 
-						list, err := parseListLinks(resp.Body)
-						So(err, ShouldBeNil)
-						So(containsLink(list.Links, linkURL), ShouldBeFalse)
+						list, parseErr := parseListLinks(linksResp.Body)
+						So(parseErr, ShouldBeNil)
+						So(containsLink(list.Links, defaultLinkURL), ShouldBeFalse)
 					})
 				})
 			})
@@ -305,38 +307,37 @@ func TestScrapperAddAndDeleteLink(t *testing.T) {
 // → Ожидается: 200 OK, в ответе — список всё ещё содержит ранее добавленную ссылку.
 func TestScrapperDeleteLinkFromNonExistentChat(t *testing.T) {
 	env := setupScrapperHTTP(t)
-	const chatID int64 = 1
 	const otherChatID int64 = 999
 	const linkURL = "https://github.com/test/repo"
 
 	Convey("Тест 3.3: Попытка удаления ссылки из несуществующего чата", t, func() {
 
 		Convey("POST /tg-chat/1 - регистрация чата", func() {
-			resp, err := registerChat(env, chatID)
+			resp, err := registerChat(env)
 			So(err, ShouldBeNil)
 			resp.Body.Close()
 			So(resp.StatusCode, ShouldEqual, http.StatusOK)
 
 			Convey("POST /links - добавление ссылки в чат 1", func() {
-				resp, err := addLink(env, chatID, linkURL)
-				So(err, ShouldBeNil)
-				resp.Body.Close()
-				So(resp.StatusCode, ShouldEqual, http.StatusOK)
+				addResp, addErr := addLink(env, defaultChatID)
+				So(addErr, ShouldBeNil)
+				addResp.Body.Close()
+				So(addResp.StatusCode, ShouldEqual, http.StatusOK)
 
 				Convey("DELETE /links с chatId: 999 - ответ не 200", func() {
-					resp, err := deleteLink(env, otherChatID, linkURL)
-					So(err, ShouldBeNil)
-					resp.Body.Close()
-					So(resp.StatusCode, ShouldNotEqual, http.StatusOK)
+					deleteResp, deleteErr := deleteLink(env, otherChatID, linkURL)
+					So(deleteErr, ShouldBeNil)
+					deleteResp.Body.Close()
+					So(deleteResp.StatusCode, ShouldNotEqual, http.StatusOK)
 
 					Convey("GET /links - ссылка всё ещё присутствует", func() {
-						resp, err := getLinks(env, chatID)
-						So(err, ShouldBeNil)
-						defer resp.Body.Close()
-						So(resp.StatusCode, ShouldEqual, http.StatusOK)
+						linksResp, getErr := getLinks(env, defaultChatID)
+						So(getErr, ShouldBeNil)
+						defer linksResp.Body.Close()
+						So(linksResp.StatusCode, ShouldEqual, http.StatusOK)
 
-						list, err := parseListLinks(resp.Body)
-						So(err, ShouldBeNil)
+						list, parseErr := parseListLinks(linksResp.Body)
+						So(parseErr, ShouldBeNil)
 						So(containsLink(list.Links, linkURL), ShouldBeTrue)
 					})
 				})
@@ -352,23 +353,21 @@ func TestScrapperDeleteLinkFromNonExistentChat(t *testing.T) {
 // → Ожидается: не 200 OK
 func TestScrapperAddLinkToNonExistentChat(t *testing.T) {
 	env := setupScrapperHTTP(t)
-	const chatID int64 = 1
 	const otherChatID int64 = 2
-	const linkURL = "https://github.com/test/repo"
 
 	Convey("Тест 3.4: Добавление ссылки в несуществующий чат", t, func() {
 
 		Convey("POST /tg-chat/1 - регистрация чата 1", func() {
-			resp, err := registerChat(env, chatID)
+			resp, err := registerChat(env)
 			So(err, ShouldBeNil)
 			resp.Body.Close()
 			So(resp.StatusCode, ShouldEqual, http.StatusOK)
 
 			Convey("POST /links с chatId: 2 - ошибка", func() {
-				resp, err := addLink(env, otherChatID, linkURL)
-				So(err, ShouldBeNil)
-				resp.Body.Close()
-				So(resp.StatusCode, ShouldNotEqual, http.StatusOK)
+				addResp, addErr := addLink(env, otherChatID)
+				So(addErr, ShouldBeNil)
+				addResp.Body.Close()
+				So(addResp.StatusCode, ShouldNotEqual, http.StatusOK)
 			})
 		})
 	})
@@ -384,27 +383,26 @@ func TestScrapperAddLinkToNonExistentChat(t *testing.T) {
 func TestScrapperWorkWithDeletedChat(t *testing.T) {
 	env := setupScrapperHTTP(t)
 	const chatID int64 = 1
-	const linkURL = "https://github.com/test/repo"
 
 	Convey("Тест 3.5: Работа с удалённым чатом", t, func() {
 
 		Convey("POST /tg-chat/1 - регистрация чата", func() {
-			resp, err := registerChat(env, chatID)
+			resp, err := registerChat(env)
 			So(err, ShouldBeNil)
 			resp.Body.Close()
 			So(resp.StatusCode, ShouldEqual, http.StatusOK)
 
 			Convey("DELETE /tg-chat/1 - удаление чата", func() {
-				resp, err := deleteChat(env, chatID)
-				So(err, ShouldBeNil)
-				resp.Body.Close()
-				So(resp.StatusCode, ShouldEqual, http.StatusOK)
+				deleteResp, deleteErr := deleteChat(env, chatID)
+				So(deleteErr, ShouldBeNil)
+				deleteResp.Body.Close()
+				So(deleteResp.StatusCode, ShouldEqual, http.StatusOK)
 
 				Convey("POST /links с chatId: 1 - ответ не 200", func() {
-					resp, err := addLink(env, chatID, linkURL)
-					So(err, ShouldBeNil)
-					resp.Body.Close()
-					So(resp.StatusCode, ShouldNotEqual, http.StatusOK)
+					addResp, addErr := addLink(env, chatID)
+					So(addErr, ShouldBeNil)
+					addResp.Body.Close()
+					So(addResp.StatusCode, ShouldNotEqual, http.StatusOK)
 				})
 			})
 		})

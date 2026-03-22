@@ -19,7 +19,7 @@ func TestNew(t *testing.T) {
 
 	Convey("New", t, func() {
 		Convey("Should create a worker pool without errors", func() {
-			wp := workerpool.New(2, 10, func(t int) error { return nil }, nopLog)
+			wp := workerpool.New(2, 10, func(_ int) error { return nil }, nopLog)
 			So(wp, ShouldNotBeNil)
 			wp.StopAndWait()
 		})
@@ -28,13 +28,13 @@ func TestNew(t *testing.T) {
 			var started atomic.Int32
 			ready := make(chan struct{})
 
-			wp := workerpool.New(4, 10, func(t int) error {
+			wp := workerpool.New(4, 10, func(_ int) error {
 				started.Add(1)
 				<-ready
 				return nil
 			}, nopLog)
 
-			for i := 0; i < 4; i++ {
+			for i := range 4 {
 				ok := wp.Serve(i)
 				So(ok, ShouldBeTrue)
 			}
@@ -63,12 +63,12 @@ func TestServe(t *testing.T) {
 		Convey("Should process all submitted tasks", func() {
 			var processed atomic.Int32
 
-			wp := workerpool.New(2, 100, func(t int) error {
+			wp := workerpool.New(2, 100, func(_ int) error {
 				processed.Add(1)
 				return nil
 			}, nopLog)
 
-			for i := 0; i < 50; i++ {
+			for i := range 50 {
 				ok := wp.Serve(i)
 				So(ok, ShouldBeTrue)
 			}
@@ -78,7 +78,7 @@ func TestServe(t *testing.T) {
 		})
 
 		Convey("Should return false after pool is stopped", func() {
-			wp := workerpool.New(1, 10, func(t int) error { return nil }, nopLog)
+			wp := workerpool.New(1, 10, func(_ int) error { return nil }, nopLog)
 			wp.StopAndWait()
 
 			ok := wp.Serve(1)
@@ -88,13 +88,13 @@ func TestServe(t *testing.T) {
 		Convey("Should be safe for concurrent use", func() {
 			var processed atomic.Int32
 
-			wp := workerpool.New(4, 100, func(t int) error {
+			wp := workerpool.New(4, 100, func(_ int) error {
 				processed.Add(1)
 				return nil
 			}, nopLog)
 
 			var wg sync.WaitGroup
-			for i := 0; i < 100; i++ {
+			for i := range 100 {
 				wg.Add(1)
 				go func(v int) {
 					defer wg.Done()
@@ -116,13 +116,13 @@ func TestStopAndWait(t *testing.T) {
 		Convey("Should wait for all tasks to complete", func() {
 			var processed atomic.Int32
 
-			wp := workerpool.New(2, 100, func(t int) error {
+			wp := workerpool.New(2, 100, func(_ int) error {
 				time.Sleep(10 * time.Millisecond)
 				processed.Add(1)
 				return nil
 			}, nopLog)
 
-			for i := 0; i < 10; i++ {
+			for i := range 10 {
 				wp.Serve(i)
 			}
 
@@ -131,7 +131,7 @@ func TestStopAndWait(t *testing.T) {
 		})
 
 		Convey("Should be safe to call multiple times", func() {
-			wp := workerpool.New(1, 10, func(t int) error { return nil }, nopLog)
+			wp := workerpool.New(1, 10, func(_ int) error { return nil }, nopLog)
 			wp.Serve(1)
 
 			wp.StopAndWait()
@@ -145,7 +145,7 @@ func TestStopAndWaitContext(t *testing.T) {
 
 	Convey("StopAndWaitContext", t, func() {
 		Convey("Should return nil when all tasks complete before deadline", func() {
-			wp := workerpool.New(2, 10, func(t int) error { return nil }, nopLog)
+			wp := workerpool.New(2, 10, func(_ int) error { return nil }, nopLog)
 			wp.Serve(1)
 
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -158,7 +158,7 @@ func TestStopAndWaitContext(t *testing.T) {
 		Convey("Should return context error when context is cancelled before tasks complete", func() {
 			blocker := make(chan struct{})
 
-			wp := workerpool.New(1, 10, func(t int) error {
+			wp := workerpool.New(1, 10, func(_ int) error {
 				<-blocker
 				return nil
 			}, nopLog)

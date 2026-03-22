@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/jackc/pgx/v5/stdlib" // register pgx driver for database/sql (goose migrations)
 	"github.com/pressly/goose/v3"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
@@ -53,7 +53,11 @@ func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) (Ba
 		return inmemory.NewStorage(log), nil
 	case AccessTypeSQL:
 		log.Info("using raw SQL storage")
-		return rawsql.NewStorage(cfg, log, lc)
+		storage, err := rawsql.NewStorage(cfg, log, lc)
+		if err != nil {
+			return nil, fmt.Errorf("create raw sql storage: %w", err)
+		}
+		return storage, nil
 	case AccessTypeORM:
 		log.Info("using ORM storage")
 		return orm.NewStorage(cfg, log, lc), nil
@@ -69,7 +73,7 @@ func runGooseMigrations(cfg config.StorageConfig, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("open migration connection: %w", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	migrationsDir := cfg.MigrationsDir
 	if !filepath.IsAbs(migrationsDir) {

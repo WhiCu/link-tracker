@@ -57,7 +57,7 @@ func (c StorageConfig) DSN() string {
 	return "postgres://" + c.User + ":" + c.Pass + "@" + c.Host + ":" + c.Port + "/" + c.Name + "?sslmode=" + sslmode
 }
 
-// Dependency Injection
+// DI stores dependency injection lifecycle configuration.
 type DI struct {
 	StartTimeout time.Duration `yaml:"start_timeout" env:"START_TIMEOUT" env-default:"20s"`
 	StopTimeout  time.Duration `yaml:"stop_timeout" env:"STOP_TIMEOUT" env-default:"30s"`

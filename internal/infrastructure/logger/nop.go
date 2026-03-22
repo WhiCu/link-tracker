@@ -7,6 +7,10 @@ import (
 
 type NOPHandler struct{}
 
+func NewNOPHandler() NOPHandler {
+	return NOPHandler{}
+}
+
 func (m NOPHandler) Enabled(_ context.Context, _ slog.Level) bool {
 	return false
 }
@@ -21,10 +25,6 @@ func (m NOPHandler) WithAttrs(_ []slog.Attr) slog.Handler {
 
 func (m NOPHandler) WithGroup(_ string) slog.Handler {
 	return m
-}
-
-func NewNOPHandler() NOPHandler {
-	return NOPHandler{}
 }
 
 func NewNOPSlog() *slog.Logger {

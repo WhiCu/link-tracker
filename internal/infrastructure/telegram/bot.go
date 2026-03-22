@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,14 +47,6 @@ type Bot struct {
 	Data     *DataStorage // промежуточные данные диалога
 }
 
-func (b *Bot) unregisterChat(message Message, send Send) error {
-	err := send(message.Chat.ID, fmt.Sprintf(`
-	Вы не зарегистрированы. 
-	Пожалуйста, используйте /%s для регистрации.`,
-		b.root.name))
-	return err
-}
-
 func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logger) (*Bot, error) {
 	if appCtx == nil {
 		appCtx = context.Background()
@@ -74,10 +67,14 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 
 	b, err := tg.NewBotAPI(cfg.Token)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create telegram api: %w", err)
 	}
 
-	tg.SetLogger(&SlogLogger{Logger: log})
+	setLoggerErr := tg.SetLogger(&SlogLogger{Logger: log})
+	if setLoggerErr != nil {
+		return nil, fmt.Errorf("set logger: %w", setLoggerErr)
+	}
+
 	b.Debug = true
 	bot.BotAPI = *b
 	wp := workerpool.New(
@@ -87,18 +84,18 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 			if u.Message == nil {
 				return nil
 			}
-			err := bot.Handle(u.Message)
-			switch err {
-			case ErrUnknownCommand:
+			handleErr := bot.Handle(u.Message)
+			switch {
+			case errors.Is(handleErr, ErrUnknownCommand):
 				return bot.unknownCommandHandler(u.Message, bot.send)
-			case ErrNoTextHandler:
+			case errors.Is(handleErr, ErrNoTextHandler):
 				return bot.defaultTextHandler(u.Message, bot.send)
-			case ErrChatNotFound:
+			case errors.Is(handleErr, ErrChatNotFound):
 				return bot.unregisterChat(u.Message, bot.send)
-			case ErrStay:
+			case errors.Is(handleErr, ErrStay):
 				return nil
 			}
-			return err
+			return handleErr
 		},
 		log.WithGroup("workerpool"),
 	)
@@ -107,28 +104,21 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 	return bot, nil
 }
 
-func (b *Bot) send(id int64, text string) error {
-	return b.sendWithCmd(nil)(id, text)
-}
+func (b *Bot) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+	text := fmt.Sprintf("Обновление ссылки: %s\n%s", update.URL.String(), update.Description)
 
-func (b *Bot) sendWithCmd(_ *Command) Send {
-	return func(id int64, text string) error {
-		msg := tg.NewMessage(id, text)
-		_, err := b.BotAPI.Send(msg)
-		return err
+	for _, chatID := range update.TgChatIDs {
+		msg := tg.NewMessage(chatID, text)
+		if _, err := b.Send(msg); err != nil {
+			b.log.ErrorContext(ctx, "failed to send update",
+				slog.Int64("chatID", chatID),
+				slog.Any("error", err),
+			)
+			return fmt.Errorf("send update to chat %d: %w", chatID, err)
+		}
 	}
-}
 
-func setKeyboard(current *Command) *tg.InlineKeyboardMarkup {
-	if current == nil || len(current.children) == 0 {
-		return nil
-	}
-	var buttons []tg.InlineKeyboardButton
-	for _, child := range current.children {
-		buttons = append(buttons, tg.NewInlineKeyboardButtonData("/"+child.name, child.name))
-	}
-	kb := tg.NewInlineKeyboardMarkup(tg.NewInlineKeyboardRow(buttons...))
-	return &kb
+	return nil
 }
 
 func (b *Bot) AddStartedCommand(command string, description string, handler Handler) *Command {
@@ -157,20 +147,11 @@ func (b *Bot) AddCommand(command string, description string, handler Handler) *C
 	return c
 }
 
-func (b *Bot) addCommand(cmd *Command) {
-	botCommand := tg.BotCommand{
-		Command:     cmd.name,
-		Description: cmd.description,
-	}
-	b.botCommand = append(b.botCommand, botCommand)
-	b.commands[cmd.name] = cmd
-}
-
 func (b *Bot) Handle(msg *tg.Message) error {
 	current, err := b.resolve(msg.Chat.ID)
 
 	// fmt.Println("cur", current, "err", err)
-	b.log.Debug("Resolving command", slog.String("chat_id", fmt.Sprintf("%d", msg.Chat.ID)), slog.String("state", current.name))
+	b.log.Debug("Resolving command", slog.String("chat_id", strconv.FormatInt(msg.Chat.ID, 10)), slog.String("state", current.name))
 	if err != nil {
 		return err
 	}
@@ -179,79 +160,6 @@ func (b *Bot) Handle(msg *tg.Message) error {
 		return b.handleCommand(msg, current)
 	}
 	return b.handleText(msg, current)
-}
-
-func (b *Bot) resolve(chatID int64) (*Command, error) {
-	ctx, cancel := b.operationContext()
-	defer cancel()
-
-	name, err := b.storage.Get(ctx, chatID)
-
-	if err != nil {
-		return nil, err
-	}
-	node := b.commands[name]
-	if node == nil {
-		return b.root, nil
-	}
-	b.log.Debug("User change state", slog.String("After", name), slog.String("Before", node.name))
-	return node, nil
-}
-
-func (b *Bot) handleCommand(msg *tg.Message, current *Command) error {
-	return b.dispatchCommand(msg, msg.Command(), current)
-}
-
-func (b *Bot) dispatchCommand(msg *tg.Message, cmd string, current *Command) error {
-	if child, ok := current.children[cmd]; ok {
-		if child.cmdHandler != nil {
-			if err := child.cmdHandler(msg, b.sendWithCmd(child)); err != nil {
-				return err
-			}
-		}
-		ctx, cancel := b.operationContext()
-		defer cancel()
-
-		return b.storage.Set(ctx, msg.Chat.ID, child.name)
-	}
-
-	if current != b.root {
-		b.Data.Clear(msg.Chat.ID)
-		if child, ok := b.root.children[cmd]; ok {
-			if child.cmdHandler != nil {
-				if err := child.cmdHandler(msg, b.sendWithCmd(child)); err != nil {
-					return err
-				}
-			}
-			ctx, cancel := b.operationContext()
-			defer cancel()
-
-			return b.storage.Set(ctx, msg.Chat.ID, child.name)
-		}
-	}
-
-	return ErrUnknownCommand
-}
-
-func (b *Bot) handleText(msg *tg.Message, current *Command) error {
-	if current.textHandler == nil {
-		return ErrNoTextHandler
-	}
-	if err := current.textHandler(msg, b.sendWithCmd(current.textNext)); err != nil {
-		return err
-	}
-
-	ctx, cancel := b.operationContext()
-	defer cancel()
-
-	if current.textNext != nil {
-		return b.storage.Set(ctx, msg.Chat.ID, current.textNext.name)
-	}
-	return b.storage.Delete(ctx, msg.Chat.ID)
-}
-
-func (b *Bot) operationContext() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(b.appCtx, b.contextTimeout)
 }
 
 func (b *Bot) SetUnknownCommandHandler(handler Handler) {
@@ -271,17 +179,6 @@ func (b *Bot) EnableHelpCommand() {
 	})
 }
 
-func (b *Bot) getCommandList() string {
-	sb := &strings.Builder{}
-	for _, cmd := range b.commands {
-		if cmd.unhelp {
-			continue
-		}
-		fmt.Fprintf(sb, "/%s - %s\n", cmd.name, cmd.description)
-	}
-	return sb.String()
-}
-
 func (b *Bot) Run() error {
 	defer close(b.done)
 
@@ -298,7 +195,7 @@ func (b *Bot) Run() error {
 
 	if _, err := b.Request(setCommandsConfig); err != nil {
 		b.log.Error("failed to set bot commands", slog.String("error", err.Error()))
-		return err
+		return fmt.Errorf("set bot commands: %w", err)
 	}
 	b.log.Info("bot commands registered successfully")
 
@@ -325,23 +222,131 @@ func (b *Bot) Stop(ctx context.Context) error {
 	case <-b.done:
 		return nil
 	case <-ctx.Done():
-		return ctx.Err()
+		return fmt.Errorf("stop bot: %w", ctx.Err())
 	}
 }
 
-func (b *Bot) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
-	text := fmt.Sprintf("Обновление ссылки: %s\n%s", update.URL.String(), update.Description)
+func (b *Bot) unregisterChat(message Message, send Send) error {
+	err := send(message.Chat.ID, fmt.Sprintf(`
+	Вы не зарегистрированы. 
+	Пожалуйста, используйте /%s для регистрации.`,
+		b.root.name))
+	return err
+}
 
-	for _, chatID := range update.TgChatIDs {
-		msg := tg.NewMessage(chatID, text)
-		if _, err := b.Send(msg); err != nil {
-			b.log.ErrorContext(ctx, "failed to send update",
-				slog.Int64("chatID", chatID),
-				slog.Any("error", err),
-			)
+func (b *Bot) send(id int64, text string) error {
+	return b.sendWithCmd(nil)(id, text)
+}
+
+func (b *Bot) sendWithCmd(_ *Command) Send {
+	return func(id int64, text string) error {
+		msg := tg.NewMessage(id, text)
+		if _, err := b.BotAPI.Send(msg); err != nil {
+			return fmt.Errorf("send message: %w", err)
+		}
+
+		return nil
+	}
+}
+
+func (b *Bot) addCommand(cmd *Command) {
+	botCommand := tg.BotCommand{
+		Command:     cmd.name,
+		Description: cmd.description,
+	}
+	b.botCommand = append(b.botCommand, botCommand)
+	b.commands[cmd.name] = cmd
+}
+
+func (b *Bot) resolve(chatID int64) (*Command, error) {
+	ctx, cancel := b.operationContext()
+	defer cancel()
+
+	name, err := b.storage.Get(ctx, chatID)
+
+	if err != nil {
+		return nil, fmt.Errorf("resolve chat state: %w", err)
+	}
+	node := b.commands[name]
+	if node == nil {
+		return b.root, nil
+	}
+	b.log.Debug("User change state", slog.String("After", name), slog.String("Before", node.name))
+	return node, nil
+}
+
+func (b *Bot) handleCommand(msg *tg.Message, current *Command) error {
+	return b.dispatchCommand(msg, msg.Command(), current)
+}
+
+func (b *Bot) dispatchCommand(msg *tg.Message, cmd string, current *Command) error {
+	if child, ok := current.children[cmd]; ok {
+		return b.executeCommand(msg, child)
+	}
+
+	if current != b.root {
+		b.Data.Clear(msg.Chat.ID)
+		if child, ok := b.root.children[cmd]; ok {
+			return b.executeCommand(msg, child)
+		}
+	}
+
+	return ErrUnknownCommand
+}
+
+func (b *Bot) executeCommand(msg *tg.Message, child *Command) error {
+	if child.cmdHandler != nil {
+		if err := child.cmdHandler(msg, b.sendWithCmd(child)); err != nil {
 			return err
 		}
 	}
 
+	ctx, cancel := b.operationContext()
+	defer cancel()
+
+	if err := b.storage.Set(ctx, msg.Chat.ID, child.name); err != nil {
+		return fmt.Errorf("save command state: %w", err)
+	}
+
 	return nil
+}
+
+func (b *Bot) handleText(msg *tg.Message, current *Command) error {
+	if current.textHandler == nil {
+		return ErrNoTextHandler
+	}
+	if err := current.textHandler(msg, b.sendWithCmd(current.textNext)); err != nil {
+		return err
+	}
+
+	ctx, cancel := b.operationContext()
+	defer cancel()
+
+	if current.textNext != nil {
+		if err := b.storage.Set(ctx, msg.Chat.ID, current.textNext.name); err != nil {
+			return fmt.Errorf("save next text state: %w", err)
+		}
+
+		return nil
+	}
+	if err := b.storage.Delete(ctx, msg.Chat.ID); err != nil {
+		return fmt.Errorf("clear text state: %w", err)
+	}
+
+	return nil
+}
+
+func (b *Bot) operationContext() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(b.appCtx, b.contextTimeout)
+}
+
+func (b *Bot) getCommandList() string {
+	sb := &strings.Builder{}
+	for _, cmd := range b.commands {
+		if cmd.unhelp {
+			continue
+		}
+		fmt.Fprintf(sb, "/%s - %s\n", cmd.name, cmd.description)
+	}
+	return sb.String()
 }

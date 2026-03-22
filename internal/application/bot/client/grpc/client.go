@@ -136,7 +136,14 @@ func connectErrorToDomain(err error, operation string) error {
 		}
 	case connect.CodeUnavailable:
 		return clienterror.ErrNetwork
-	default:
+	case connect.CodeCanceled, connect.CodeUnknown,
+		connect.CodeInvalidArgument, connect.CodeDeadlineExceeded,
+		connect.CodePermissionDenied, connect.CodeResourceExhausted,
+		connect.CodeFailedPrecondition, connect.CodeAborted,
+		connect.CodeOutOfRange, connect.CodeUnimplemented,
+		connect.CodeInternal, connect.CodeDataLoss,
+		connect.CodeUnauthenticated:
 		return fmt.Errorf("%s: %w", operation, err)
 	}
+	return fmt.Errorf("%s: %w", operation, err)
 }

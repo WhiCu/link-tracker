@@ -56,28 +56,28 @@ func TestLoad(t *testing.T) {
 		Convey("When PATH_CONFIG is not set", func() {
 			os.Unsetenv("PATH_CONFIG")
 
-			cfg, err := config.Load[testConfig]()
+			cfg, loadErr := config.Load[testConfig]()
 
-			So(err, ShouldNotBeNil)
-			So(err.Error(), ShouldContainSubstring, "PATH_CONFIG is not set")
+			So(loadErr, ShouldNotBeNil)
+			So(loadErr.Error(), ShouldContainSubstring, "PATH_CONFIG is not set")
 			So(cfg, ShouldBeNil)
 		})
 
 		Convey("When PATH_CONFIG points to a non-existent file", func() {
-			os.Setenv("PATH_CONFIG", filepath.Join(tmpDir, "nonexistent.yaml"))
+			t.Setenv("PATH_CONFIG", filepath.Join(tmpDir, "nonexistent.yaml"))
 
-			cfg, err := config.Load[testConfig]()
+			cfg, loadErr := config.Load[testConfig]()
 
-			So(err, ShouldNotBeNil)
-			So(err.Error(), ShouldContainSubstring, "does not exist")
+			So(loadErr, ShouldNotBeNil)
+			So(loadErr.Error(), ShouldContainSubstring, "does not exist")
 			So(cfg, ShouldBeNil)
 		})
 
 		Convey("When PATH_CONFIG points to an invalid YAML file", func() {
 			invalidPath := filepath.Join(tmpDir, "invalid.yaml")
-			err := os.WriteFile(invalidPath, []byte("{{invalid"), 0644)
-			So(err, ShouldBeNil)
-			os.Setenv("PATH_CONFIG", invalidPath)
+			writeErr := os.WriteFile(invalidPath, []byte("{{invalid"), 0644)
+			So(writeErr, ShouldBeNil)
+			t.Setenv("PATH_CONFIG", invalidPath)
 
 			cfg, loadErr := config.Load[testConfig]()
 
@@ -86,11 +86,11 @@ func TestLoad(t *testing.T) {
 		})
 
 		Convey("When PATH_CONFIG points to a valid config file", func() {
-			os.Setenv("PATH_CONFIG", cfgPath)
-			os.Setenv("TEST_TOKEN", "test-token")
+			t.Setenv("PATH_CONFIG", cfgPath)
+			t.Setenv("TEST_TOKEN", "test-token")
 
-			cfg, err := config.Load[testConfig]()
-			So(err, ShouldBeNil)
+			cfg, loadErr := config.Load[testConfig]()
+			So(loadErr, ShouldBeNil)
 			So(cfg, ShouldNotBeNil)
 		})
 	})
@@ -113,8 +113,8 @@ func TestMustLoad(t *testing.T) {
 			err := os.WriteFile(cfgPath, []byte(testStructYAML), 0644)
 			So(err, ShouldBeNil)
 
-			os.Setenv("PATH_CONFIG", cfgPath)
-			os.Setenv("TEST_TOKEN", "test-token")
+			t.Setenv("PATH_CONFIG", cfgPath)
+			t.Setenv("TEST_TOKEN", "test-token")
 
 			So(func() { _ = config.MustLoad[testConfig]() }, ShouldNotPanic)
 		})
@@ -134,10 +134,10 @@ func TestLoadWithDefault(t *testing.T) {
 
 		Convey("When PATH_CONFIG is not set, it should load from the default path", func() {
 			os.Unsetenv("PATH_CONFIG")
-			os.Setenv("TEST_TOKEN", "test-token")
+			t.Setenv("TEST_TOKEN", "test-token")
 
-			cfg, err := config.LoadWithDefault[testConfig](cfgPath)
-			So(err, ShouldBeNil)
+			cfg, loadErr := config.LoadWithDefault[testConfig](cfgPath)
+			So(loadErr, ShouldBeNil)
 			So(cfg, ShouldNotBeNil)
 			So(cfg.Service.Timeout, ShouldEqual, 15*time.Second)
 			So(cfg.Service.Retries, ShouldEqual, 3)
@@ -154,14 +154,14 @@ logger:
   compress: true
 `
 			altCfgPath := filepath.Join(tmpDir, "alt_config.yaml")
-			err := os.WriteFile(altCfgPath, []byte(altYAML), 0644)
-			So(err, ShouldBeNil)
+			writeErr := os.WriteFile(altCfgPath, []byte(altYAML), 0644)
+			So(writeErr, ShouldBeNil)
 
-			os.Setenv("PATH_CONFIG", altCfgPath)
-			os.Setenv("TEST_TOKEN", "test-token")
+			t.Setenv("PATH_CONFIG", altCfgPath)
+			t.Setenv("TEST_TOKEN", "test-token")
 
-			cfg, err := config.LoadWithDefault[testConfig](cfgPath)
-			So(err, ShouldBeNil)
+			cfg, loadErr := config.LoadWithDefault[testConfig](cfgPath)
+			So(loadErr, ShouldBeNil)
 			So(cfg, ShouldNotBeNil)
 			So(cfg.Service.Timeout, ShouldEqual, 3*time.Second)
 			So(cfg.Service.Retries, ShouldEqual, 7)
@@ -170,14 +170,14 @@ logger:
 		})
 
 		Convey("When env vars are set, they should override YAML values", func() {
-			os.Setenv("PATH_CONFIG", cfgPath)
-			os.Setenv("TEST_TOKEN", "test-token")
-			os.Setenv("TEST_LOG_LEVEL", "error")
-			os.Setenv("TEST_RETRIES", "11")
-			os.Setenv("TEST_TIMEOUT", "42s")
+			t.Setenv("PATH_CONFIG", cfgPath)
+			t.Setenv("TEST_TOKEN", "test-token")
+			t.Setenv("TEST_LOG_LEVEL", "error")
+			t.Setenv("TEST_RETRIES", "11")
+			t.Setenv("TEST_TIMEOUT", "42s")
 
-			cfg, err := config.LoadWithDefault[testConfig](cfgPath)
-			So(err, ShouldBeNil)
+			cfg, loadErr := config.LoadWithDefault[testConfig](cfgPath)
+			So(loadErr, ShouldBeNil)
 			So(cfg.Logger.Level, ShouldEqual, "error")
 			So(cfg.Service.Retries, ShouldEqual, 11)
 			So(cfg.Service.Timeout, ShouldEqual, 42*time.Second)
@@ -185,10 +185,10 @@ logger:
 
 		Convey("When PATH_CONFIG is set to an invalid path", func() {
 			invalidPath := filepath.Join(tmpDir, "invalid.yaml")
-			err := os.WriteFile(invalidPath, []byte("{{invalid"), 0644)
-			So(err, ShouldBeNil)
-			os.Setenv("PATH_CONFIG", invalidPath)
-			os.Setenv("TEST_TOKEN", "test-token")
+			writeErr := os.WriteFile(invalidPath, []byte("{{invalid"), 0644)
+			So(writeErr, ShouldBeNil)
+			t.Setenv("PATH_CONFIG", invalidPath)
+			t.Setenv("TEST_TOKEN", "test-token")
 
 			cfg, loadErr := config.LoadWithDefault[testConfig](cfgPath)
 			So(loadErr, ShouldNotBeNil)
@@ -198,18 +198,18 @@ logger:
 		Convey("When default path does not exist and PATH_CONFIG is not set", func() {
 			os.Unsetenv("PATH_CONFIG")
 
-			cfg, err := config.LoadWithDefault[testConfig]("/nonexistent/path/config.yaml")
-			So(err, ShouldNotBeNil)
-			So(err.Error(), ShouldContainSubstring, "does not exist")
+			cfg, loadErr := config.LoadWithDefault[testConfig]("/nonexistent/path/config.yaml")
+			So(loadErr, ShouldNotBeNil)
+			So(loadErr.Error(), ShouldContainSubstring, "does not exist")
 			So(cfg, ShouldBeNil)
 		})
 
 		Convey("When required env var is missing, it should return an error", func() {
-			os.Setenv("PATH_CONFIG", cfgPath)
+			t.Setenv("PATH_CONFIG", cfgPath)
 			os.Unsetenv("TEST_TOKEN")
 
-			cfg, err := config.LoadWithDefault[testConfig](cfgPath)
-			So(err, ShouldNotBeNil)
+			cfg, loadErr := config.LoadWithDefault[testConfig](cfgPath)
+			So(loadErr, ShouldNotBeNil)
 			So(cfg, ShouldBeNil)
 		})
 	})
@@ -233,7 +233,7 @@ func TestMustLoadWithDefault(t *testing.T) {
 			So(err, ShouldBeNil)
 
 			os.Unsetenv("PATH_CONFIG")
-			os.Setenv("TEST_TOKEN", "test-token")
+			t.Setenv("TEST_TOKEN", "test-token")
 
 			var cfg *testConfig
 			So(func() { cfg = config.MustLoadWithDefault[testConfig](cfgPath) }, ShouldNotPanic)

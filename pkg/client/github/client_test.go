@@ -29,7 +29,7 @@ func TestGitHubClient(t *testing.T) {
 					After:        "abc123",
 				},
 			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(activities)
 			}))
@@ -48,7 +48,7 @@ func TestGitHubClient(t *testing.T) {
 		})
 
 		Convey("Check - HTTP ошибка (403)", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusForbidden)
 				json.NewEncoder(w).Encode(map[string]string{"message": "rate limit exceeded"})
@@ -68,7 +68,7 @@ func TestGitHubClient(t *testing.T) {
 		})
 
 		Convey("Check - некорректное тело ответа", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.Write([]byte("not json"))
 			}))
@@ -86,7 +86,7 @@ func TestGitHubClient(t *testing.T) {
 		})
 
 		Convey("Check - пустой массив активностей", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode([]Activity{})
 			}))
@@ -104,7 +104,7 @@ func TestGitHubClient(t *testing.T) {
 		})
 
 		Convey("Check - HTTP 500 с невалидным JSON ошибки", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusInternalServerError)
 				w.Write([]byte("internal server error"))
 			}))

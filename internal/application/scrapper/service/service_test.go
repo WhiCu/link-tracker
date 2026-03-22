@@ -186,10 +186,10 @@ func TestScrapperService(t *testing.T) {
 			githubURL, _ := url.Parse("https://github.com/user/repo")
 
 			Convey("Добавление ссылки в удалённый чат - ошибка", func() {
-				svc, store := newServiceWithMock(t)
-				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(false, nil)
+				deletedChatSvc, deletedChatStore := newServiceWithMock(t)
+				deletedChatStore.EXPECT().ChatExists(mock.Anything, int64(1)).Return(false, nil)
 
-				link, err := svc.AddLink(ctx, 1, *githubURL, nil, nil)
+				link, err := deletedChatSvc.AddLink(ctx, 1, *githubURL, nil, nil)
 				So(err, ShouldNotBeNil)
 				So(err, ShouldEqual, srverror.ErrChatNotFound)
 				So(link, ShouldBeNil)

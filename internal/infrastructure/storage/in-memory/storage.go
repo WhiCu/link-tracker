@@ -99,7 +99,7 @@ func (s *Storage) AddLink(_ context.Context, chatID int64, link domain.Link) (*d
 
 	key := link.URL.String()
 
-	if _, exists := links[key]; exists {
+	if _, linkExists := links[key]; linkExists {
 		return nil, srgerror.ErrLinkAlreadyExists
 	}
 

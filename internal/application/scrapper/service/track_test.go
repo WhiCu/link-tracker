@@ -55,7 +55,7 @@ func TestSchedulerTask(t *testing.T) {
 
 			var capturedUpdates []domain.LinkUpdate
 			mockClient.EXPECT().SendUpdate(mock.Anything, mock.Anything).
-				RunAndReturn(func(ctx context.Context, update domain.LinkUpdate) error {
+				RunAndReturn(func(_ context.Context, update domain.LinkUpdate) error {
 					capturedUpdates = append(capturedUpdates, update)
 					return nil
 				})
@@ -146,7 +146,7 @@ func TestSchedulerTask(t *testing.T) {
 
 			var capturedUpdates []domain.LinkUpdate
 			mockClient.EXPECT().SendUpdate(mock.Anything, mock.Anything).
-				RunAndReturn(func(ctx context.Context, update domain.LinkUpdate) error {
+				RunAndReturn(func(_ context.Context, update domain.LinkUpdate) error {
 					capturedUpdates = append(capturedUpdates, update)
 					return nil
 				})

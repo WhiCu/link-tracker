@@ -17,7 +17,7 @@ import (
 
 func TestCheckForUpdates(t *testing.T) {
 	log := logger.NewNOPSlog()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 	}))
 	client := server.Client()
 	c := NewClient("", "", log, client)

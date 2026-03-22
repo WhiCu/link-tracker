@@ -24,7 +24,7 @@ type Service interface {
 func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycle, svc Service) (*telegram.Bot, error) {
 	b, err := telegram.New(appCtx, cfg, log)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create telegram bot: %w", err)
 	}
 
 	b.SetUnknownCommandHandler(func(message telegram.Message, send telegram.Send) error {
@@ -44,9 +44,13 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 	b.EnableHelpCommand()
 
 	lc.Append(fx.Hook{
-		OnStart: func(ctx context.Context) error {
+		OnStart: func(_ context.Context) error {
 			log.Info("bot starting")
-			go b.Run()
+			go func() {
+				if runErr := b.Run(); runErr != nil {
+					log.Error("bot run failed", slog.Any("error", runErr))
+				}
+			}()
 			return nil
 		},
 		OnStop: func(ctx context.Context) error {
@@ -94,7 +98,9 @@ func handleTrackURL(b *telegram.Bot) telegram.Handler {
 	return func(msg telegram.Message, send telegram.Send) error {
 		text := strings.TrimSpace(msg.Text)
 		if _, err := url.ParseRequestURI(text); err != nil {
-			send(msg.Chat.ID, "Некорректная ссылка. Попробуйте ещё раз (или /cancel для отмены):")
+			if sendErr := send(msg.Chat.ID, "Некорректная ссылка. Попробуйте ещё раз (или /cancel для отмены):"); sendErr != nil {
+				return sendErr
+			}
 			return telegram.ErrStay
 		}
 		b.Data.Set(msg.Chat.ID, "track_url", text)

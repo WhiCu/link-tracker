@@ -114,8 +114,8 @@ func TestBotUpdatesPost_InvalidRequest(t *testing.T) {
 			})
 
 			Convey("Тело ответа - валидный JSON с описанием ошибки", func() {
-				respBody, err := io.ReadAll(resp.Body)
-				So(err, ShouldBeNil)
+				respBody, readErr := io.ReadAll(resp.Body)
+				So(readErr, ShouldBeNil)
 
 				var errResp map[string]any
 				err = json.Unmarshal(respBody, &errResp)

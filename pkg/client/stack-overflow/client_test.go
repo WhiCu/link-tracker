@@ -30,7 +30,7 @@ func TestStackOverflowClient(t *testing.T) {
 				},
 				HasMore: false,
 			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(wrapper)
 			}))
@@ -49,7 +49,7 @@ func TestStackOverflowClient(t *testing.T) {
 		})
 
 		Convey("Check - HTTP 500", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusInternalServerError)
 			}))
 			defer server.Close()
@@ -67,7 +67,7 @@ func TestStackOverflowClient(t *testing.T) {
 		})
 
 		Convey("Check - некорректное тело ответа", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.Write([]byte("{invalid json"))
 			}))
@@ -89,7 +89,7 @@ func TestStackOverflowClient(t *testing.T) {
 				Items:   Answers{},
 				HasMore: false,
 			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(wrapper)
 			}))
@@ -107,7 +107,7 @@ func TestStackOverflowClient(t *testing.T) {
 		})
 
 		Convey("Check - HTTP 429 (rate limit)", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusTooManyRequests)
 			}))
 			defer server.Close()

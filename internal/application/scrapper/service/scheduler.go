@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/url"
 	"slices"
@@ -38,7 +39,7 @@ type Scheduler struct {
 func NewScheduler(ctx context.Context, cfg config.SchedulerConfig, log *slog.Logger, storage SchedulerStorage, checker LinkChecker, client Client) (*Scheduler, error) {
 	s, err := gocron.NewScheduler()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create scheduler: %w", err)
 	}
 
 	sched := &Scheduler{
@@ -56,7 +57,7 @@ func NewScheduler(ctx context.Context, cfg config.SchedulerConfig, log *slog.Log
 		gocron.NewTask(sched.task),
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create scheduler job: %w", err)
 	}
 
 	return sched, nil
@@ -67,5 +68,9 @@ func (s *Scheduler) Start() {
 }
 
 func (s *Scheduler) Stop() error {
-	return s.scheduler.StopJobs()
+	if err := s.scheduler.StopJobs(); err != nil {
+		return fmt.Errorf("stop scheduler jobs: %w", err)
+	}
+
+	return nil
 }

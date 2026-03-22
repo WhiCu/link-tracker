@@ -13,7 +13,7 @@ type Chat struct {
 	DeletedAt     time.Time `bun:"deleted_at,soft_delete,nullzero"`
 }
 
-var chatModel *Chat = (*Chat)(nil)
+var chatModel = (*Chat)(nil)
 
 type Link struct {
 	bun.BaseModel `bun:"table:links"`
@@ -22,8 +22,6 @@ type Link struct {
 	LastCheckedAt time.Time `bun:"last_checked_at,nullzero,notnull,default:current_timestamp"`
 }
 
-var linkModel *Link = (*Link)(nil)
-
 type ChatLink struct {
 	bun.BaseModel `bun:"table:chat_links"`
 	ChatID        int64     `bun:"chat_id,pk,notnull"`
@@ -31,7 +29,7 @@ type ChatLink struct {
 	CreatedAt     time.Time `bun:"created_at,nullzero,notnull,default:current_timestamp"`
 }
 
-var chatLinkModel *ChatLink = (*ChatLink)(nil)
+var chatLinkModel = (*ChatLink)(nil)
 
 type LinkTag struct {
 	bun.BaseModel `bun:"table:link_tags"`
@@ -40,7 +38,7 @@ type LinkTag struct {
 	Tag           string `bun:"tag,pk,notnull"`
 }
 
-var linkTagModel *LinkTag = (*LinkTag)(nil)
+var linkTagModel = (*LinkTag)(nil)
 
 type LinkFilter struct {
 	bun.BaseModel `bun:"table:link_filters"`
@@ -48,5 +46,3 @@ type LinkFilter struct {
 	LinkID        int64  `bun:"link_id,pk,notnull"`
 	Filter        string `bun:"filter,pk,notnull"`
 }
-
-var linkFilterModel *LinkFilter = (*LinkFilter)(nil)

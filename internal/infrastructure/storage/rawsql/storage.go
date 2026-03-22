@@ -42,15 +42,15 @@ func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) (*S
 
 	lc.Append(fx.Hook{
 		OnStart: func(ctx context.Context) error {
-			db, err := pgxpool.NewWithConfig(ctx, connCfg)
-			if err != nil {
-				return fmt.Errorf("create database pool: %w", err)
+			db, openErr := pgxpool.NewWithConfig(ctx, connCfg)
+			if openErr != nil {
+				return fmt.Errorf("create database pool: %w", openErr)
 			}
 
 			queries := pg.New(db)
-			if err := db.Ping(ctx); err != nil {
+			if pingErr := db.Ping(ctx); pingErr != nil {
 				db.Close()
-				return fmt.Errorf("ping database: %w", err)
+				return fmt.Errorf("ping database: %w", pingErr)
 			}
 
 			s.db = db
@@ -58,7 +58,7 @@ func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) (*S
 			log.Info("storage connected", slog.String("host", cfg.Host), slog.String("port", cfg.Port))
 			return nil
 		},
-		OnStop: func(ctx context.Context) error {
+		OnStop: func(_ context.Context) error {
 			log.Info("storage disconnecting")
 			if s.db != nil {
 				s.db.Close()
@@ -254,9 +254,9 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 		result := make(map[int64][]domain.Link)
 
 		for _, row := range rows {
-			parsedURL, err := parseURL(row.Url)
-			if err != nil {
-				return err
+			parsedURL, parseErr := parseURL(row.Url)
+			if parseErr != nil {
+				return parseErr
 			}
 
 			result[row.ChatID] = append(result[row.ChatID], domain.Link{
@@ -268,8 +268,8 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 			})
 		}
 
-		if err := fn(result); err != nil {
-			return err
+		if fnErr := fn(result); fnErr != nil {
+			return fnErr
 		}
 
 		last := rows[len(rows)-1]
@@ -328,16 +328,16 @@ func insertLinkMetaBatch(ctx context.Context, tx pgx.Tx, chatID, linkID int64, t
 	}
 
 	br := tx.SendBatch(ctx, batch)
-	defer br.Close()
+	defer func() { _ = br.Close() }()
 
 	for range tags {
 		if _, err := br.Exec(); err != nil {
-			return err
+			return fmt.Errorf("insert link tag: %w", err)
 		}
 	}
 	for range filters {
 		if _, err := br.Exec(); err != nil {
-			return err
+			return fmt.Errorf("insert link filter: %w", err)
 		}
 	}
 

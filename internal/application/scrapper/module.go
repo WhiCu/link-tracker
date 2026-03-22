@@ -1,6 +1,7 @@
 package scrapper
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -33,11 +34,21 @@ func provideClientConfig(cfg config.ScrapperServiceConfig) config.ClientConfig {
 }
 
 func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
-	return client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	c, err := client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	if err != nil {
+		return nil, fmt.Errorf("create http client: %w", err)
+	}
+
+	return c, nil
 }
 
 func provideGRPCClient(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
-	return grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	c, err := grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	if err != nil {
+		return nil, fmt.Errorf("create grpc client: %w", err)
+	}
+
+	return c, nil
 }
 
 func provideLinkChecker(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkgclient.Client {

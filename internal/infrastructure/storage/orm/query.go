@@ -223,18 +223,6 @@ func (q *Query) chatLinkExists(ctx context.Context, chatID, linkID int64) (bool,
 // LINK TAGS
 // =======================
 
-func (q *Query) getTagsByChatLink(ctx context.Context, chatID, linkID int64) ([]LinkTag, error) {
-	var tags []LinkTag
-	err := q.db.NewSelect().
-		Model(&tags).
-		Where("chat_id = ? AND link_id = ?", chatID, linkID).
-		Scan(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	return tags, nil
-}
-
 func (q *Query) createLinkTag(ctx context.Context, chatID, linkID int64, tag string) error {
 	lt := &LinkTag{ChatID: chatID, LinkID: linkID, Tag: tag}
 	_, err := q.db.NewInsert().
@@ -260,73 +248,6 @@ func (q *Query) deleteLinkTag(ctx context.Context, chatID, linkID int64, tag str
 	rows, _ := res.RowsAffected()
 	if rows == 0 {
 		return srgerror.ErrTagNotFound
-	}
-	return nil
-}
-
-func (q *Query) deleteAllLinkTags(ctx context.Context, chatID, linkID int64) error {
-	_, err := q.db.NewDelete().
-		Model(linkTagModel).
-		Where("chat_id = ? AND link_id = ?", chatID, linkID).
-		Exec(ctx)
-	if err != nil {
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	return nil
-}
-
-// =======================
-// LINK FILTERS
-// =======================
-
-func (q *Query) getFiltersByChatLink(ctx context.Context, chatID, linkID int64) ([]LinkFilter, error) {
-	var filters []LinkFilter
-	err := q.db.NewSelect().
-		Model(&filters).
-		Where("chat_id = ? AND link_id = ?", chatID, linkID).
-		Scan(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	return filters, nil
-}
-
-func (q *Query) createLinkFilter(ctx context.Context, chatID, linkID int64, filter string) error {
-	lf := &LinkFilter{ChatID: chatID, LinkID: linkID, Filter: filter}
-	_, err := q.db.NewInsert().
-		Model(lf).
-		Exec(ctx)
-	if err != nil {
-		if isUniqueViolation(err) {
-			return srgerror.ErrFilterAlreadyExists
-		}
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	return nil
-}
-
-func (q *Query) deleteLinkFilter(ctx context.Context, chatID, linkID int64, filter string) error {
-	res, err := q.db.NewDelete().
-		Model(linkFilterModel).
-		Where("chat_id = ? AND link_id = ? AND filter = ?", chatID, linkID, filter).
-		Exec(ctx)
-	if err != nil {
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
-	}
-	rows, _ := res.RowsAffected()
-	if rows == 0 {
-		return srgerror.ErrFilterNotFound
-	}
-	return nil
-}
-
-func (q *Query) deleteAllLinkFilters(ctx context.Context, chatID, linkID int64) error {
-	_, err := q.db.NewDelete().
-		Model(linkFilterModel).
-		Where("chat_id = ? AND link_id = ?", chatID, linkID).
-		Exec(ctx)
-	if err != nil {
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
 	}
 	return nil
 }

@@ -55,7 +55,7 @@ func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) *St
 			log.Info("storage connected", slog.String("host", cfg.Host), slog.String("port", cfg.Port))
 			return nil
 		},
-		OnStop: func(ctx context.Context) error {
+		OnStop: func(_ context.Context) error {
 			log.Info("storage disconnecting")
 			return db.Close()
 		},
@@ -100,9 +100,9 @@ func (s *Storage) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, er
 
 	result := make([]domain.Link, 0, len(rows))
 	for _, row := range rows {
-		parsedURL, err := parseURL(row.URL)
-		if err != nil {
-			return nil, err
+		parsedURL, parseErr := parseURL(row.URL)
+		if parseErr != nil {
+			return nil, parseErr
 		}
 		result = append(result, domain.Link{
 			ID:            row.ID,
@@ -175,7 +175,11 @@ func (s *Storage) AddLink(ctx context.Context, chatID int64, link domain.Link) (
 		return nil
 	})
 
-	return result, err
+	if err != nil {
+		return nil, fmt.Errorf("add link transaction: %w", err)
+	}
+
+	return result, nil
 }
 
 // RemoveLink implements [service.Storage].
@@ -215,7 +219,11 @@ func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL)
 		return nil
 	})
 
-	return result, err
+	if err != nil {
+		return nil, fmt.Errorf("remove link transaction: %w", err)
+	}
+
+	return result, nil
 }
 
 // AddLinkTag adds a tag to a tracked link for a chat.
@@ -272,9 +280,9 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 		result := make(map[int64][]domain.Link)
 
 		for _, row := range rows {
-			parsedURL, err := parseURL(row.URL)
-			if err != nil {
-				return err
+			parsedURL, parseErr := parseURL(row.URL)
+			if parseErr != nil {
+				return parseErr
 			}
 			result[row.ChatID] = append(result[row.ChatID], domain.Link{
 				ID:            row.ID,
@@ -285,8 +293,8 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 			})
 		}
 
-		if err := fn(result); err != nil {
-			return err
+		if fnErr := fn(result); fnErr != nil {
+			return fnErr
 		}
 
 		last := rows[len(rows)-1]

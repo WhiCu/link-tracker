@@ -95,10 +95,10 @@ func (s *Scheduler) processTracked(ctx context.Context, t *tracked) {
 		TgChatIDs:   chatIDsToNotify,
 	}
 
-	if err := s.client.SendUpdate(ctx, update); err != nil {
+	if sendErr := s.client.SendUpdate(ctx, update); sendErr != nil {
 		s.log.Error("scheduler: send update failed",
 			slog.String("url", url.String()),
-			slog.Any("error", err),
+			slog.Any("error", sendErr),
 		)
 		return
 	}

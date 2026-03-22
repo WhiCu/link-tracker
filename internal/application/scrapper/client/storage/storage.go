@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
 
@@ -58,7 +59,12 @@ func (s *Storage) AddLink(ctx context.Context, chatID int64, link domain.Link) (
 
 // ChatExists implements [service.Storage].
 func (s *Storage) ChatExists(ctx context.Context, chatID int64) (bool, error) {
-	return s.storage.ChatExists(ctx, chatID)
+	exists, err := s.storage.ChatExists(ctx, chatID)
+	if err != nil {
+		return false, fmt.Errorf("chat exists: %w", err)
+	}
+
+	return exists, nil
 }
 
 // GetLinks implements [service.Storage].
@@ -80,7 +86,12 @@ func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL)
 
 // GetLinksToCheck implements [service.SchedulerStorage].
 func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error {
-	return s.storage.GetLinksToCheck(ctx, pageSize, fn)
+	err := s.storage.GetLinksToCheck(ctx, pageSize, fn)
+	if err != nil {
+		return fmt.Errorf("get links to check: %w", err)
+	}
+
+	return nil
 }
 
 // UpdateLinkLastChecked implements [service.SchedulerStorage].

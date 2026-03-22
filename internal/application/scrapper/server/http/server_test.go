@@ -29,11 +29,6 @@ func newTestServer(t *testing.T, svc *mocks.Service) *httptest.Server {
 	return httptest.NewServer(srv.Handler)
 }
 
-func jsonBody(v any) *bytes.Reader {
-	b, _ := json.Marshal(v)
-	return bytes.NewReader(b)
-}
-
 func doPostChat(t *testing.T, baseURL string, chatID string) *http.Response {
 	t.Helper()
 	resp, err := http.Post(baseURL+"/tg-chat/"+chatID, "application/json", bytes.NewReader([]byte{}))

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -38,7 +39,7 @@ func (s *Server) TgChatIDPost(ctx context.Context, params api.TgChatIDPostParams
 		case errors.Is(err, srverror.ErrChatAlreadyExists):
 			return toConflict[api.TgChatIDPostConflict](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("register chat: %w", err)
 		}
 	}
 
@@ -54,7 +55,7 @@ func (s *Server) TgChatIDDelete(ctx context.Context, params api.TgChatIDDeletePa
 		case errors.Is(err, srverror.ErrChatNotFound):
 			return toNotFound[api.TgChatIDDeleteNotFound](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("delete chat: %w", err)
 		}
 	}
 
@@ -71,7 +72,7 @@ func (s *Server) LinksGet(ctx context.Context, params api.LinksGetParams) (api.L
 		case errors.Is(err, srverror.ErrChatNotFound):
 			return toNotFound[api.LinksGetNotFound](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("get links: %w", err)
 		}
 	}
 
@@ -108,7 +109,7 @@ func (s *Server) LinksPost(ctx context.Context, req *api.AddLinkRequest, params 
 		case errors.Is(err, srverror.ErrHostNotSupported):
 			return toBadRequest[api.LinksPostBadRequest](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("add link: %w", err)
 		}
 	}
 
@@ -134,7 +135,7 @@ func (s *Server) LinksDelete(ctx context.Context, req *api.RemoveLinkRequest, pa
 		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound):
 			return toNotFound[api.LinksDeleteNotFound](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("remove link: %w", err)
 		}
 	}
 
@@ -148,7 +149,7 @@ func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Serv
 	srv := &Server{log: log, service: service}
 	handler, err := api.NewServer(srv, api.WithErrorHandler(HandleError))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create scrapper http server: %w", err)
 	}
 
 	return &http.Server{
@@ -157,7 +158,7 @@ func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Serv
 	}, nil
 }
 
-func HandleError(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+func HandleError(_ context.Context, w http.ResponseWriter, _ *http.Request, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
 
@@ -169,5 +170,5 @@ func HandleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 
 	enc := jx.GetEncoder()
 	resp.Encode(enc)
-	w.Write(enc.Bytes())
+	_, _ = w.Write(enc.Bytes())
 }

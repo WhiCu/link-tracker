@@ -51,14 +51,14 @@ func (c *Client) get(ctx context.Context, endpoint string, out any) error {
 	if err != nil {
 		return fmt.Errorf("do request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
-	if err := checkStatus(resp); err != nil {
-		return err
+	if statusErr := checkStatus(resp); statusErr != nil {
+		return statusErr
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		return fmt.Errorf("decode response: %w", err)
+	if decodeErr := json.NewDecoder(resp.Body).Decode(out); decodeErr != nil {
+		return fmt.Errorf("decode response: %w", decodeErr)
 	}
 
 	return nil
@@ -75,7 +75,7 @@ func checkStatus(resp *http.Response) error {
 	if err := json.NewDecoder(resp.Body).Decode(&ghErr); err != nil {
 		return fmt.Errorf("github api error %d: unable to decode error message: %w", resp.StatusCode, err)
 	}
-	return clterror.NewUnexpectedStatusError(resp.StatusCode)
+	return fmt.Errorf("github api unexpected status: %w", clterror.NewUnexpectedStatusError(resp.StatusCode))
 }
 
 func (c *Client) setHeaders(req *http.Request) {

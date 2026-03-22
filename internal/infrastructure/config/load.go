@@ -15,13 +15,13 @@ func Load[T any]() (*T, error) {
 	path := os.Getenv(configPath)
 
 	if err := check(path); err != nil {
-		return nil, fmt.Errorf("%s: %s", op, err)
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 
 	cfg := new(T)
 
 	if err := cleanenv.ReadConfig(path, cfg); err != nil {
-		return nil, fmt.Errorf("%s: %s", op, err)
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 
 	return cfg, nil
@@ -71,7 +71,7 @@ func LoadWithDefault[T any](def string) (*T, error) {
 	cfg := new(T)
 
 	if err := cleanenv.ReadConfig(path, cfg); err != nil {
-		return nil, fmt.Errorf("%s: %s", op, err)
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 
 	return cfg, nil

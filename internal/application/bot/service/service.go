@@ -2,17 +2,22 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/url"
+	"slices"
 
+	boterrors "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/error"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/tg"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
 type Client interface {
 	RegisterChat(ctx context.Context, chatID int64) error
+	DeleteChat(ctx context.Context, chatID int64) error
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link url.URL, tags []string) (*domain.Link, error)
-	RemoveLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
+	DeleteLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
 }
 
 type Service struct {
@@ -20,56 +25,93 @@ type Service struct {
 	log    *slog.Logger
 }
 
+var _ tg.Service = (*Service)(nil)
+
 func New(log *slog.Logger, client Client) *Service {
 	return &Service{log: log, client: client}
 }
 
-// RegisterChat registers a chat via scrapper API.
 func (s *Service) RegisterChat(ctx context.Context, chatID int64) error {
-	return s.client.RegisterChat(ctx, chatID)
+	s.log.DebugContext(ctx, "registering chat", slog.Int64("chatID", chatID))
+	if err := s.client.RegisterChat(ctx, chatID); err != nil {
+		s.log.ErrorContext(ctx, "register chat", slog.Any("error", err))
+		return fmt.Errorf("%w", boterrors.ToUserError(err))
+	}
+	s.log.InfoContext(ctx, "chat registered", slog.Int64("chatID", chatID))
+	return nil
 }
 
-// GetLinks returns tracked links, optionally filtered by tag.
-func (s *Service) GetLinks(ctx context.Context, chatID int64, tag string) ([]domain.Link, error) {
+func (s *Service) DeleteChat(ctx context.Context, chatID int64) error {
+	s.log.DebugContext(ctx, "deleting chat", slog.Int64("chatID", chatID))
+	if err := s.client.DeleteChat(ctx, chatID); err != nil {
+		s.log.ErrorContext(ctx, "delete chat", slog.Any("error", err))
+		return fmt.Errorf("%w", boterrors.ToUserError(err))
+	}
+	s.log.InfoContext(ctx, "chat deleted", slog.Int64("chatID", chatID))
+	return nil
+}
+
+func (s *Service) GetLinks(ctx context.Context, chatID int64, tags []string) ([]domain.Link, error) {
+	s.log.DebugContext(ctx, "getting links", slog.Int64("chatID", chatID))
 	links, err := s.client.GetLinks(ctx, chatID)
 	if err != nil {
-		return nil, err
+		s.log.ErrorContext(ctx, "get links", slog.Any("error", err))
+		return nil, fmt.Errorf("%w", boterrors.ToUserError(err))
 	}
 
-	if tag == "" {
+	if len(tags) == 0 {
 		return links, nil
 	}
 
 	filtered := make([]domain.Link, 0)
 	for _, l := range links {
 		for _, t := range l.Tags {
-			if t == tag {
+			if slices.Contains(tags, t) {
 				filtered = append(filtered, l)
 				break
 			}
 		}
 	}
 
+	s.log.InfoContext(ctx, "links retrieved",
+		slog.Int64("chatID", chatID),
+		slog.Int("count", len(links)),
+	)
 	return filtered, nil
 }
 
-// AddLink adds a link to tracking.
-func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags []string) (*domain.Link, error) {
-	return s.client.AddLink(ctx, chatID, link, tags)
-}
-
-// RemoveLink removes a link from tracking.
-func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error) {
-	return s.client.RemoveLink(ctx, chatID, link)
-}
-
-// SendUpdate implements [server.Service].
-func (s *Service) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
-	s.log.InfoContext(ctx, "processing link update",
-		slog.Int64("id", update.ID),
-		slog.String("url", update.URL.String()),
-		slog.Int("chats", len(update.TgChatIDs)),
+func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags []string, _ []string) (*domain.Link, error) {
+	s.log.DebugContext(ctx, "adding link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", link.String()),
 	)
+	l, err := s.client.AddLink(ctx, chatID, link, tags)
+	if err != nil {
+		s.log.ErrorContext(ctx, "add link", slog.Any("error", err))
+		return nil, fmt.Errorf("%w", boterrors.ToUserError(err))
+	}
+	s.log.InfoContext(ctx, "link added",
+		slog.Int64("chatID", chatID),
+		slog.Int64("linkID", l.ID),
+		slog.String("url", link.String()),
+	)
+	return l, nil
+}
 
-	return nil
+func (s *Service) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error) {
+	s.log.DebugContext(ctx, "removing link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", link.String()),
+	)
+	l, err := s.client.DeleteLink(ctx, chatID, link)
+	if err != nil {
+		s.log.ErrorContext(ctx, "delete link", slog.Any("error", err))
+		return nil, fmt.Errorf("%w", boterrors.ToUserError(err))
+	}
+	s.log.InfoContext(ctx, "link removed",
+		slog.Int64("chatID", chatID),
+		slog.Int64("linkID", l.ID),
+		slog.String("url", link.String()),
+	)
+	return l, nil
 }
