@@ -15,24 +15,27 @@ func TestGetLogger(t *testing.T) {
 	Convey("GetLogger", t, func() {
 		Convey("With file logging", func() {
 			tmpDir := t.TempDir()
+			logFile := filepath.Join(os.TempDir(), "test-logger-"+filepath.Base(tmpDir)+".log")
+			t.Cleanup(func() {
+				_ = os.Remove(logFile)
+			})
 
 			Convey("Should create a logger with file and console handlers", func() {
 				cfg := config.LoggerConfig{
 					Level:    "info",
-					Path:     filepath.Join(tmpDir, "test.log"),
+					Path:     logFile,
 					Size:     10,
 					Age:      1,
 					Backups:  1,
 					Compress: false,
 				}
 
-				log, err := logger.GetLogger(cfg)
-				So(err, ShouldBeNil)
-				So(log, ShouldNotBeNil)
+				loggerInstance, loggerErr := logger.GetLogger(cfg)
+				So(loggerErr, ShouldBeNil)
+				So(loggerInstance, ShouldNotBeNil)
 			})
 
 			Convey("Should write log entries to the file", func() {
-				logFile := filepath.Join(tmpDir, "test.log")
 				cfg := config.LoggerConfig{
 					Level:    "debug",
 					Path:     logFile,

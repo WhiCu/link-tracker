@@ -113,8 +113,7 @@ linters:
         - -QF1008
 
 
-  exclusions:
-    generated: lax    
+  exclusions:    
     # Predefined exclusion rules.
     # Default: []
     rules:

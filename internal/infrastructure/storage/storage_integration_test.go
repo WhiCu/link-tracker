@@ -3,6 +3,7 @@ package storage_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net"
 	neturl "net/url"
@@ -127,7 +128,7 @@ func runStorageContract(t *testing.T, accessType string) {
 
 			u := mustURL(t, "https://github.com/org/repo")
 			result, err := backend.AddLink(ctx, 999, domain.Link{URL: u})
-			So(err, ShouldEqual, srgerror.ErrChatNotFound)
+			So(errors.Is(err, srgerror.ErrChatNotFound), ShouldBeTrue)
 			So(result, ShouldBeNil)
 		})
 
@@ -271,7 +272,7 @@ func runStorageContract(t *testing.T, accessType string) {
 			So(added.Tags, ShouldResemble, []string{"dev", "go"})
 
 			dup, err := backend.AddLink(ctx, 101, domain.Link{URL: u})
-			So(err, ShouldEqual, srgerror.ErrLinkAlreadyExists)
+			So(errors.Is(err, srgerror.ErrLinkAlreadyExists), ShouldBeTrue)
 			So(dup, ShouldBeNil)
 
 			links, err := backend.GetLinks(ctx, 101)
@@ -296,7 +297,7 @@ func runStorageContract(t *testing.T, accessType string) {
 			So(backend.AddChat(ctx, 105), ShouldBeNil)
 			u := mustURL(t, "https://github.com/org/missing")
 			_, err := backend.RemoveLink(ctx, 105, u)
-			So(err, ShouldEqual, srgerror.ErrLinkNotFound)
+			So(errors.Is(err, srgerror.ErrLinkNotFound), ShouldBeTrue)
 		})
 
 		Convey("removing link from non-existent chat should return ErrLinkNotFound", func() {
@@ -305,7 +306,7 @@ func runStorageContract(t *testing.T, accessType string) {
 
 			u := mustURL(t, "https://github.com/org/repo")
 			_, err := backend.RemoveLink(ctx, 999, u)
-			So(err, ShouldEqual, srgerror.ErrLinkNotFound)
+			So(errors.Is(err, srgerror.ErrLinkNotFound), ShouldBeTrue)
 		})
 
 		Convey("same link can be tracked by multiple chats independently", func() {
@@ -385,7 +386,7 @@ func runStorageContract(t *testing.T, accessType string) {
 			So(err, ShouldBeNil)
 
 			_, err = backend.AddLink(ctx, 200, domain.Link{URL: u, Tags: []string{"b"}})
-			So(err, ShouldEqual, srgerror.ErrLinkAlreadyExists)
+			So(errors.Is(err, srgerror.ErrLinkAlreadyExists), ShouldBeTrue)
 
 			links, err := backend.GetLinks(ctx, 200)
 			So(err, ShouldBeNil)

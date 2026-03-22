@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"testing"
 
@@ -40,7 +41,7 @@ func TestScrapperService(t *testing.T) {
 
 				err := svc.RegisterChat(ctx, 1)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatAlreadyExists)
+				So(errors.Is(err, srverror.ErrChatAlreadyExists), ShouldBeTrue)
 			})
 		})
 
@@ -57,7 +58,7 @@ func TestScrapperService(t *testing.T) {
 
 				err := svc.DeleteChat(ctx, 999)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatNotFound)
+				So(errors.Is(err, srverror.ErrChatNotFound), ShouldBeTrue)
 			})
 		})
 
@@ -90,7 +91,7 @@ func TestScrapperService(t *testing.T) {
 
 				link, err := svc.AddLink(ctx, 999, *githubURL, nil, nil)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatNotFound)
+				So(errors.Is(err, srverror.ErrChatNotFound), ShouldBeTrue)
 				So(link, ShouldBeNil)
 			})
 
@@ -100,7 +101,7 @@ func TestScrapperService(t *testing.T) {
 
 				link, err := svc.AddLink(ctx, 1, *githubURL, nil, nil)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrLinkAlreadyExists)
+				So(errors.Is(err, srverror.ErrLinkAlreadyExists), ShouldBeTrue)
 				So(link, ShouldBeNil)
 			})
 		})
@@ -124,7 +125,7 @@ func TestScrapperService(t *testing.T) {
 
 				result, err := svc.RemoveLink(ctx, 999, *githubURL)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatNotFound)
+				So(errors.Is(err, srverror.ErrChatNotFound), ShouldBeTrue)
 				So(result, ShouldBeNil)
 			})
 
@@ -134,7 +135,7 @@ func TestScrapperService(t *testing.T) {
 
 				result, err := svc.RemoveLink(ctx, 1, *githubURL)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrLinkNotFound)
+				So(errors.Is(err, srverror.ErrLinkNotFound), ShouldBeTrue)
 				So(result, ShouldBeNil)
 			})
 		})
@@ -191,7 +192,7 @@ func TestScrapperService(t *testing.T) {
 
 				link, err := deletedChatSvc.AddLink(ctx, 1, *githubURL, nil, nil)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatNotFound)
+				So(errors.Is(err, srverror.ErrChatNotFound), ShouldBeTrue)
 				So(link, ShouldBeNil)
 			})
 		})

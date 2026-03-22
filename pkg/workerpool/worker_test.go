@@ -168,7 +168,7 @@ func TestStopAndWaitContext(t *testing.T) {
 			defer cancel()
 
 			err := wp.StopAndWaitContext(ctx)
-			So(err, ShouldEqual, context.DeadlineExceeded)
+			So(errors.Is(err, context.DeadlineExceeded), ShouldBeTrue)
 
 			close(blocker)
 			wp.StopAndWait()
