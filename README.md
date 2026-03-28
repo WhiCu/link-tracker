@@ -1,9 +1,3 @@
-#ЗАДАЧИ
-Прокинуть глобальный Context
-B scheduler добавить worker и clinetTimeout
-Изменить defer env.cleanup() на t.Cleaner
-
-
 # LinkTracker
 
 Telegram-бот для отслеживания обновлений по ссылкам на GitHub и Stack Overflow.

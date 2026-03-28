@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	api "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/bot/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
@@ -17,9 +18,8 @@ type Client struct {
 
 var _ service.Client = (*Client)(nil)
 
-func New(log *slog.Logger) (*Client, error) {
-	botURL := "http://localhost:8081" // TODO: взять из конфига
-	bot, err := api.NewClient(botURL)
+func New(log *slog.Logger, client *http.Client, target string) (*Client, error) {
+	bot, err := api.NewClient(target, api.WithClient(client))
 	if err != nil {
 		return nil, fmt.Errorf("create bot client: %w", err)
 	}

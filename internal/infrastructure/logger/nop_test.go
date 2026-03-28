@@ -1,6 +1,7 @@
 package logger_test
 
 import (
+	"context"
 	"log/slog"
 	"testing"
 
@@ -10,7 +11,6 @@ import (
 )
 
 func TestNOPHandler(t *testing.T) {
-	ctx := t.Context()
 	Convey("NOPHandler", t, func() {
 		handler := logger.NewNOPHandler()
 
@@ -21,12 +21,12 @@ func TestNOPHandler(t *testing.T) {
 		Convey("Enabled should return false for any level", func() {
 			levels := []slog.Level{slog.LevelDebug, slog.LevelInfo, slog.LevelWarn, slog.LevelError}
 			for _, lvl := range levels {
-				So(handler.Enabled(ctx, lvl), ShouldBeFalse)
+				So(handler.Enabled(context.Background(), lvl), ShouldBeFalse)
 			}
 		})
 
 		Convey("Handle should return nil", func() {
-			err := handler.Handle(ctx, slog.Record{})
+			err := handler.Handle(context.Background(), slog.Record{})
 			So(err, ShouldBeNil)
 		})
 

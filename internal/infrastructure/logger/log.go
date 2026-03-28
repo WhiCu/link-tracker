@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"io"
 	"log/slog"
 
 	slogmulti "github.com/samber/slog-multi"
@@ -10,8 +11,15 @@ import (
 
 const loggerHandlersCapacity = 2
 
-func GetLogger(cfg config.LoggerConfig) (*slog.Logger, error) {
+type nopCloser struct{}
+
+func (nopCloser) Close() error {
+	return nil
+}
+
+func GetLogger(cfg config.LoggerConfig) (*slog.Logger, io.Closer, error) {
 	loggers := make([]slog.Handler, 0, loggerHandlersCapacity)
+	var closer io.Closer = nopCloser{}
 
 	if cfg.Path != "" {
 		logFile := &lumberjack.Logger{
@@ -26,14 +34,16 @@ func GetLogger(cfg config.LoggerConfig) (*slog.Logger, error) {
 		loggers = append(loggers, slog.NewJSONHandler(logFile, &slog.HandlerOptions{
 			Level: slog.LevelDebug,
 		}))
+		closer = logFile
 	}
 
-	defaultLogger, err := MustInitLogger(cfg.Level)
+	defaultLogger, err := InitLogger(cfg.Level)
 	if err != nil {
-		return nil, err
+		_ = closer.Close()
+		return nil, nil, err
 	}
 
 	loggers = append(loggers, defaultLogger)
 
-	return slog.New(slogmulti.Fanout(loggers...)), nil
+	return slog.New(slogmulti.Fanout(loggers...)), closer, nil
 }

@@ -15,27 +15,27 @@ func TestGetLogger(t *testing.T) {
 	Convey("GetLogger", t, func() {
 		Convey("With file logging", func() {
 			tmpDir := t.TempDir()
-			logFile := filepath.Join(os.TempDir(), "test-logger-"+filepath.Base(tmpDir)+".log")
-			t.Cleanup(func() {
-				_ = os.Remove(logFile)
-			})
 
 			Convey("Should create a logger with file and console handlers", func() {
 				cfg := config.LoggerConfig{
 					Level:    "info",
-					Path:     logFile,
+					Path:     filepath.Join(tmpDir, "test.log"),
 					Size:     10,
 					Age:      1,
 					Backups:  1,
 					Compress: false,
 				}
 
-				loggerInstance, loggerErr := logger.GetLogger(cfg)
+				logInstance, closer, loggerErr := logger.GetLogger(cfg)
 				So(loggerErr, ShouldBeNil)
-				So(loggerInstance, ShouldNotBeNil)
+				t.Cleanup(func() {
+					_ = closer.Close()
+				})
+				So(logInstance, ShouldNotBeNil)
 			})
 
 			Convey("Should write log entries to the file", func() {
+				logFile := filepath.Join(tmpDir, "test.log")
 				cfg := config.LoggerConfig{
 					Level:    "debug",
 					Path:     logFile,
@@ -45,13 +45,16 @@ func TestGetLogger(t *testing.T) {
 					Compress: false,
 				}
 
-				log, err := logger.GetLogger(cfg)
-				So(err, ShouldBeNil)
+				logInstance, closer, loggerErr := logger.GetLogger(cfg)
+				So(loggerErr, ShouldBeNil)
+				t.Cleanup(func() {
+					_ = closer.Close()
+				})
 
-				log.Info("test message from convey")
+				logInstance.Info("test message from convey")
 
-				data, err := os.ReadFile(logFile)
-				So(err, ShouldBeNil)
+				data, readErr := os.ReadFile(logFile)
+				So(readErr, ShouldBeNil)
 				So(string(data), ShouldContainSubstring, "test message from convey")
 			})
 		})
@@ -62,8 +65,11 @@ func TestGetLogger(t *testing.T) {
 				Path:  "",
 			}
 
-			log, err := logger.GetLogger(cfg)
+			log, closer, err := logger.GetLogger(cfg)
 			So(err, ShouldBeNil)
+			t.Cleanup(func() {
+				_ = closer.Close()
+			})
 			So(log, ShouldNotBeNil)
 		})
 
@@ -73,8 +79,9 @@ func TestGetLogger(t *testing.T) {
 				Path:  "",
 			}
 
-			log, err := logger.GetLogger(cfg)
+			log, closer, err := logger.GetLogger(cfg)
 			So(err, ShouldNotBeNil)
+			So(closer, ShouldBeNil)
 			So(log, ShouldBeNil)
 		})
 	})

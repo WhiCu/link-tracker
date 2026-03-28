@@ -1,6 +1,7 @@
 package logger_test
 
 import (
+	"context"
 	"log/slog"
 	"testing"
 
@@ -10,7 +11,6 @@ import (
 )
 
 func TestMustInitLogger(t *testing.T) {
-	ctx := t.Context()
 	Convey("MustInitLogger", t, func() {
 		Convey("With valid log levels", func() {
 			levels := []struct {
@@ -28,7 +28,7 @@ func TestMustInitLogger(t *testing.T) {
 					handler, err := logger.InitLogger(lvl.name)
 					So(err, ShouldBeNil)
 					So(handler, ShouldNotBeNil)
-					So(handler.Enabled(ctx, lvl.expected), ShouldBeTrue)
+					So(handler.Enabled(context.Background(), lvl.expected), ShouldBeTrue)
 				})
 			}
 		})
@@ -53,20 +53,20 @@ func TestMustInitLogger(t *testing.T) {
 			Convey("Debug handler should enable debug level", func() {
 				handler, err := logger.InitLogger("debug")
 				So(err, ShouldBeNil)
-				So(handler.Enabled(ctx, slog.LevelDebug), ShouldBeTrue)
+				So(handler.Enabled(context.Background(), slog.LevelDebug), ShouldBeTrue)
 			})
 
 			Convey("Error handler should not enable debug level", func() {
 				handler, err := logger.InitLogger("error")
 				So(err, ShouldBeNil)
-				So(handler.Enabled(ctx, slog.LevelDebug), ShouldBeFalse)
+				So(handler.Enabled(context.Background(), slog.LevelDebug), ShouldBeFalse)
 			})
 
 			Convey("Info handler should not enable debug but should enable info", func() {
 				handler, err := logger.InitLogger("info")
 				So(err, ShouldBeNil)
-				So(handler.Enabled(ctx, slog.LevelDebug), ShouldBeFalse)
-				So(handler.Enabled(ctx, slog.LevelInfo), ShouldBeTrue)
+				So(handler.Enabled(context.Background(), slog.LevelDebug), ShouldBeFalse)
+				So(handler.Enabled(context.Background(), slog.LevelInfo), ShouldBeTrue)
 			})
 		})
 	})

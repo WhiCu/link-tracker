@@ -17,7 +17,7 @@ type WorkerPool[T any] struct {
 	log *slog.Logger
 }
 
-func New[T any](workers int, workerFn func(T) error, buf int, log *slog.Logger) *WorkerPool[T] {
+func New[T any](workers int, buf int, workerFn func(T) error, log *slog.Logger) *WorkerPool[T] {
 	wp := &WorkerPool[T]{
 		tasks:    make(chan T, buf),
 		workerFn: workerFn,
@@ -87,6 +87,6 @@ func (wp *WorkerPool[T]) StopAndWaitContext(ctx context.Context) error {
 	case <-done:
 		return nil
 	case <-ctx.Done():
-		return fmt.Errorf("wait for workerpool stop: %w", ctx.Err())
+		return fmt.Errorf("stop and wait context done: %w", ctx.Err())
 	}
 }
