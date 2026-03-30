@@ -80,8 +80,8 @@ tasks:
   generate:grpc:
     desc: Generate gRPC code from proto files
     cmds:
-      - easyp --debug lint --path proto --root api
-      - easyp --debug generate
+      - easyp --debug lint --root api/proto
+      - easyp --debug generate 
 
 # Test task to run all tests
   test:
