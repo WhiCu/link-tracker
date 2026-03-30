@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
+	"github.com/whicu-modules/logger"
 
 	. "github.com/smartystreets/goconvey/convey"
 )

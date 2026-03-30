@@ -225,6 +225,10 @@ github.com/vmihailenco/msgpack/v5 v5.4.1 h1:cQriyiUvjTwOHg8QZaPihLWeRAAVoCpE00IU
 github.com/vmihailenco/msgpack/v5 v5.4.1/go.mod h1:GaZTsDaehaPpQVyxrf5mtQlH+pc21PIudVV/E3rRQok=
 github.com/vmihailenco/tagparser/v2 v2.0.0 h1:y09buUbR+b5aycVFQs/g70pqKVZNBmxwAhO7/IwNM9g=
 github.com/vmihailenco/tagparser/v2 v2.0.0/go.mod h1:Wri+At7QHww0WTrCBeu4J6bNtoV6mEfg5OIWRZA9qds=
+github.com/whicu-modules/config v0.1.2 h1:b1TEHk50j6PmKHMd+dRyyzOl6EyNE8B/yyanZ+F+4lc=
+github.com/whicu-modules/config v0.1.2/go.mod h1:88ybjyDbQSRbxRb+I2npNbKV8L9DtwbcE3BcKrz4j7E=
+github.com/whicu-modules/logger v0.2.2 h1:TDYQM3PJOKJiPOzf825ZC1Rns7IBJV9Ifeegw/NNZNE=
+github.com/whicu-modules/logger v0.2.2/go.mod h1:LAL3WQMcDZQC5F7gvqBhrcG7hhG+jm6ahEI9kgjtAdw=
 github.com/yusufpapurcu/wmi v1.2.4 h1:zFUKzehAFReQwLys1b/iSMl+JQGSCSjtVqQn9bBrPo0=
 github.com/yusufpapurcu/wmi v1.2.4/go.mod h1:SBZ9tNy3G9/m5Oi98Zks0QjeHVDvuK0qfxQmPyzfmi0=
 go.opentelemetry.io/auto/sdk v1.2.1 h1:jXsnJ4Lmnqd11kwkBV2LgLoFMZKizbCi5fNZ/ipaZ64=

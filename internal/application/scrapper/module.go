@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	loadconf "github.com/whicu-modules/config"
+	"github.com/whicu-modules/logger"
 	grpcclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/grpc"
 	client "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/http"
 	storclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage"
@@ -16,22 +18,6 @@ import (
 	pkgclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
 	"go.uber.org/fx"
 )
-
-func provideScrapperServiceConfig(cfg *config.ScrapperConfig) config.ScrapperServiceConfig {
-	return cfg.ScrapperService
-}
-
-func provideServerConfig(cfg config.ScrapperServiceConfig) config.ServerConfig {
-	return cfg.Server
-}
-
-func provideStorageConfig(cfg *config.ScrapperConfig) config.StorageConfig {
-	return cfg.Storage
-}
-
-func provideClientConfig(cfg config.ScrapperServiceConfig) config.ClientConfig {
-	return cfg.Client
-}
 
 func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
 	c, err := client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
@@ -59,10 +45,8 @@ func provideLinkChecker(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkg
 func clientModule(clientProvider any) fx.Option {
 	return fx.Module(
 		"client",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("client")
-		}),
-		fx.Provide(provideClientConfig),
+		logger.NewSubLogger("client"),
+		loadconf.NewSubConfig[config.ScrapperServiceConfig, config.ClientConfig](),
 		fx.Provide(
 			fx.Annotate(
 				clientProvider,
@@ -75,9 +59,7 @@ func clientModule(clientProvider any) fx.Option {
 func storageModule() fx.Option {
 	return fx.Module(
 		"storage",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("storage")
-		}),
+		logger.NewSubLogger("storage"),
 		fx.Provide(infstorage.NewStorage),
 		fx.Provide(storclient.NewStorage),
 		fx.Provide(
@@ -94,9 +76,7 @@ func storageModule() fx.Option {
 func checkerModule() fx.Option {
 	return fx.Module(
 		"checker",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("checker")
-		}),
+		logger.NewSubLogger("checker"),
 		fx.Provide(
 			fx.Annotate(
 				provideLinkChecker,
@@ -109,9 +89,7 @@ func checkerModule() fx.Option {
 func serviceModule(serviceAs any) fx.Option {
 	return fx.Module(
 		"service",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("service")
-		}),
+		logger.NewSubLogger("service"),
 		fx.Provide(
 			fx.Annotate(
 				service.New,
@@ -124,12 +102,10 @@ func serviceModule(serviceAs any) fx.Option {
 func makeModule(clientProvider any, serviceAs any, serverProvider any) fx.Option {
 	return fx.Module(
 		"scrapper",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.With(slog.String("module", "scrapper")).WithGroup("scrapper")
-		}),
-		fx.Provide(provideScrapperServiceConfig),
-		fx.Provide(provideServerConfig),
-		fx.Provide(provideStorageConfig),
+		logger.NewSubLogger("scrapper"),
+		loadconf.NewSubConfig[config.ScrapperConfig, config.ScrapperServiceConfig](),
+		loadconf.NewSubConfig[config.ScrapperServiceConfig, config.ServerConfig](),
+		loadconf.NewSubConfig[config.ScrapperConfig, config.StorageConfig](),
 		clientModule(clientProvider),
 		storageModule(),
 		checkerModule(),

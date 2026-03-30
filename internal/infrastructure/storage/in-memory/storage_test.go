@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
 	srgerror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/error"
 
 	. "github.com/smartystreets/goconvey/convey"
+	"github.com/whicu-modules/logger"
 )
 
 func TestStorage(t *testing.T) {
