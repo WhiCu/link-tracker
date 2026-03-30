@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -185,7 +186,9 @@ func (b *Bot) Run() error {
 
 	u := tg.NewUpdate(0)
 	u.Timeout = b.timeout
-
+	slices.SortFunc(b.botCommand, func(a tg.BotCommand, b tg.BotCommand) int {
+		return strings.Compare(a.Command, b.Command)
+	})
 	setCommandsConfig := tg.NewSetMyCommands(b.botCommand...)
 
 	fmt.Println("commands", b.botCommand)
@@ -338,11 +341,20 @@ func (b *Bot) operationContext() (context.Context, context.CancelFunc) {
 }
 
 func (b *Bot) getCommandList() string {
-	sb := &strings.Builder{}
+	cmds := make([]*Command, 0, len(b.commands))
+
 	for _, cmd := range b.commands {
 		if cmd.unhelp {
 			continue
 		}
+		cmds = append(cmds, cmd)
+	}
+	slices.SortFunc(cmds, func(a, b *Command) int {
+		return strings.Compare(a.name, b.name)
+	})
+
+	sb := &strings.Builder{}
+	for _, cmd := range cmds {
 		fmt.Fprintf(sb, "/%s - %s\n", cmd.name, cmd.description)
 	}
 	return sb.String()

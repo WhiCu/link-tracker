@@ -21,6 +21,8 @@ type Service interface {
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link url.URL, tags, filters []string) (*domain.Link, error)
 	RemoveLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
+	AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
+	RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
 }
 
 type Server struct {
@@ -142,6 +144,48 @@ func (s *Server) LinksDelete(ctx context.Context, req *api.RemoveLinkRequest, pa
 	resp := domainLinkToAPI(*link)
 
 	return &resp, nil
+}
+
+// LinksTagsPost implements [api.Handler]
+func (s *Server) LinksTagsPost(ctx context.Context, req *api.AddLinkTagRequest, params api.LinksTagsPostParams) (api.LinksTagsPostRes, error) {
+	s.log.DebugContext(ctx, "adding tag to link",
+		slog.Int64("chatID", params.TgChatID),
+		slog.String("link", req.Link.String()),
+		slog.String("tag", req.Tag),
+	)
+
+	if err := s.service.AddLinkTag(ctx, params.TgChatID, req.Link, req.Tag); err != nil {
+		switch {
+		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound):
+			return toNotFound[api.LinksTagsPostNotFound](err), nil
+		case errors.Is(err, srverror.ErrTagAlreadyExists):
+			return toConflict[api.LinksTagsPostConflict](err), nil
+		default:
+			return nil, fmt.Errorf("add link tag: %w", err)
+		}
+	}
+
+	return toOK[api.LinksTagsPostOK](), nil
+}
+
+// LinksTagsDelete implements [api.Handler]
+func (s *Server) LinksTagsDelete(ctx context.Context, req *api.RemoveLinkTagRequest, params api.LinksTagsDeleteParams) (api.LinksTagsDeleteRes, error) {
+	s.log.DebugContext(ctx, "removing tag from link",
+		slog.Int64("chatID", params.TgChatID),
+		slog.String("link", req.Link.String()),
+		slog.String("tag", req.Tag),
+	)
+
+	if err := s.service.RemoveLinkTag(ctx, params.TgChatID, req.Link, req.Tag); err != nil {
+		switch {
+		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound), errors.Is(err, srverror.ErrTagNotFound):
+			return toNotFound[api.LinksTagsDeleteNotFound](err), nil
+		default:
+			return nil, fmt.Errorf("remove link tag: %w", err)
+		}
+	}
+
+	return toOK[api.LinksTagsDeleteOK](), nil
 }
 
 // New creates an [*http.Server]

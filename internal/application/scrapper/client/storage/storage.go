@@ -41,6 +41,10 @@ func mapStorageError(err error) error {
 		return srverror.ErrLinkNotFound
 	case errors.Is(err, srgerror.ErrLinkAlreadyExists):
 		return srverror.ErrLinkAlreadyExists
+	case errors.Is(err, srgerror.ErrTagNotFound):
+		return srverror.ErrTagNotFound
+	case errors.Is(err, srgerror.ErrTagAlreadyExists):
+		return srverror.ErrTagAlreadyExists
 	default:
 		return err
 	}
@@ -82,6 +86,16 @@ func (s *Storage) RemoveChat(ctx context.Context, chatID int64) error {
 func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL) (*domain.Link, error) {
 	result, err := s.storage.RemoveLink(ctx, chatID, linkURL)
 	return result, mapStorageError(err)
+}
+
+// AddLinkTag implements [service.Storage].
+func (s *Storage) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	return mapStorageError(s.storage.AddLinkTag(ctx, chatID, linkURL, tag))
+}
+
+// RemoveLinkTag implements [service.Storage].
+func (s *Storage) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	return mapStorageError(s.storage.RemoveLinkTag(ctx, chatID, linkURL, tag))
 }
 
 // GetLinksToCheck implements [service.SchedulerStorage].

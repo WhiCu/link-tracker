@@ -25,6 +25,8 @@ type Storage interface {
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link domain.Link) (*domain.Link, error)
 	RemoveLink(ctx context.Context, chatID int64, linkURL url.URL) (*domain.Link, error)
+	AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
+	RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
 }
 
 type LinkChecker interface {
@@ -94,13 +96,8 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 
 	link = cleanLink(link)
 
-	exists, err := s.storage.ChatExists(ctx, chatID)
-	if err != nil {
-		return nil, fmt.Errorf("chat exists: %w", err)
-	}
-
-	if !exists {
-		return nil, srverror.ErrChatNotFound
+	if err := s.requireChat(ctx, chatID); err != nil {
+		return nil, err
 	}
 
 	domainLink := domain.Link{
@@ -124,14 +121,6 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 	return added, nil
 }
 
-func cleanLink(link url.URL) url.URL {
-	return url.URL{
-		Scheme: link.Scheme,
-		Host:   link.Host,
-		Path:   link.Path,
-	}
-}
-
 // RemoveLink implements [server.Service]
 func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error) {
 	s.log.DebugContext(ctx, "removing link",
@@ -139,16 +128,11 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 		slog.String("url", link.String()),
 	)
 
-	exists, err := s.storage.ChatExists(ctx, chatID)
-	if err != nil {
-		return nil, fmt.Errorf("chat exists: %w", err)
+	if err := s.requireChat(ctx, chatID); err != nil {
+		return nil, err
 	}
 
-	if !exists {
-		return nil, srverror.ErrChatNotFound
-	}
-
-	removed, err := s.storage.RemoveLink(ctx, chatID, link)
+	removed, err := s.storage.RemoveLink(ctx, chatID, cleanLink(link))
 	if err != nil {
 		return nil, fmt.Errorf("remove link: %w", err)
 	}
@@ -160,6 +144,77 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 	)
 
 	return removed, nil
+}
+
+// AddLinkTag implements [server.Service]
+func (s *Service) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	s.log.DebugContext(ctx, "adding tag to link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", linkURL.String()),
+		slog.String("tag", tag),
+	)
+
+	if err := s.requireChat(ctx, chatID); err != nil {
+		return err
+	}
+
+	if err := s.storage.AddLinkTag(ctx, chatID, cleanLink(linkURL), tag); err != nil {
+		return fmt.Errorf("add link tag: %w", err)
+	}
+
+	s.log.InfoContext(ctx, "tag added to link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", linkURL.String()),
+		slog.String("tag", tag),
+	)
+
+	return nil
+}
+
+// RemoveLinkTag implements [server.Service]
+func (s *Service) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	s.log.DebugContext(ctx, "removing tag from link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", linkURL.String()),
+		slog.String("tag", tag),
+	)
+
+	if err := s.requireChat(ctx, chatID); err != nil {
+		return err
+	}
+
+	if err := s.storage.RemoveLinkTag(ctx, chatID, cleanLink(linkURL), tag); err != nil {
+		return fmt.Errorf("remove link tag: %w", err)
+	}
+
+	s.log.InfoContext(ctx, "tag removed from link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", linkURL.String()),
+		slog.String("tag", tag),
+	)
+
+	return nil
+}
+
+func (s *Service) requireChat(ctx context.Context, chatID int64) error {
+	exists, err := s.storage.ChatExists(ctx, chatID)
+	if err != nil {
+		return fmt.Errorf("chat exists: %w", err)
+	}
+
+	if !exists {
+		return srverror.ErrChatNotFound
+	}
+
+	return nil
+}
+
+func cleanLink(link url.URL) url.URL {
+	return url.URL{
+		Scheme: link.Scheme,
+		Host:   link.Host,
+		Path:   link.Path,
+	}
 }
 
 func New(

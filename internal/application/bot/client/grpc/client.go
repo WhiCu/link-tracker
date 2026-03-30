@@ -101,11 +101,33 @@ func (c *Client) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*d
 }
 
 func (c *Client) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
-	panic("not implemented")
+	_, err := c.client.AddLinkTag(ctx, connect.NewRequest(&scrapperservice.AddLinkTagRequest{
+		TgChatId: chatID,
+		Request: &scrappermodels.AddLinkTagRequest{
+			Link: linkURL.String(),
+			Tag:  tag,
+		},
+	}))
+	if err != nil {
+		return connectErrorToDomain(err, "add link tag")
+	}
+
+	return nil
 }
 
 func (c *Client) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
-	panic("not implemented")
+	_, err := c.client.RemoveLinkTag(ctx, connect.NewRequest(&scrapperservice.RemoveLinkTagRequest{
+		TgChatId: chatID,
+		Request: &scrappermodels.RemoveLinkTagRequest{
+			Link: linkURL.String(),
+			Tag:  tag,
+		},
+	}))
+	if err != nil {
+		return connectErrorToDomain(err, "remove link tag")
+	}
+
+	return nil
 }
 
 func protoLinkToDomain(l *scrappermodels.LinkResponse) domain.Link {
@@ -131,14 +153,20 @@ func connectErrorToDomain(err error, operation string) error {
 	}
 	switch connectErr.Code() {
 	case connect.CodeAlreadyExists:
-		if operation == "register chat" {
+		switch operation {
+		case "register chat":
 			return clienterror.ErrChatAlreadyRegistered
+		case "add link tag":
+			return clienterror.ErrTagAlreadyExists
+		default:
+			return clienterror.ErrLinkAlreadyTracked
 		}
-		return clienterror.ErrLinkAlreadyTracked
 	case connect.CodeNotFound:
 		switch operation {
 		case "get links", "register chat", "delete chat", "add link":
 			return clienterror.ErrChatNotFound
+		case "remove link tag":
+			return clienterror.ErrTagNotFound
 		default:
 			return clienterror.ErrLinkNotFound
 		}
