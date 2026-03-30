@@ -324,6 +324,75 @@ func runStorageContract(t *testing.T, accessType string) {
 			So(links, ShouldBeEmpty)
 		})
 
+		Convey("AddLinkTag and RemoveLinkTag should update link tags", func() {
+			backend, dispose := newBackendWithCleanState(t, env.cfg, accessType, env.db)
+			defer dispose()
+
+			So(backend.AddChat(ctx, 108), ShouldBeNil)
+			u := mustURL(t, "https://github.com/org/taggable")
+			_, err := backend.AddLink(ctx, 108, domain.Link{URL: u})
+			So(err, ShouldBeNil)
+
+			So(backend.AddLinkTag(ctx, 108, u, "backend"), ShouldBeNil)
+			So(backend.AddLinkTag(ctx, 108, u, "golang"), ShouldBeNil)
+
+			links, err := backend.GetLinks(ctx, 108)
+			So(err, ShouldBeNil)
+			So(links, ShouldHaveLength, 1)
+			So(links[0].Tags, ShouldHaveLength, 2)
+			So(links[0].Tags, ShouldContain, "backend")
+			So(links[0].Tags, ShouldContain, "golang")
+
+			So(backend.RemoveLinkTag(ctx, 108, u, "backend"), ShouldBeNil)
+
+			links, err = backend.GetLinks(ctx, 108)
+			So(err, ShouldBeNil)
+			So(links, ShouldHaveLength, 1)
+			So(links[0].Tags, ShouldHaveLength, 1)
+			So(links[0].Tags, ShouldNotContain, "backend")
+			So(links[0].Tags, ShouldContain, "golang")
+		})
+
+		Convey("AddLinkTag should return ErrTagAlreadyExists for duplicate tag", func() {
+			backend, dispose := newBackendWithCleanState(t, env.cfg, accessType, env.db)
+			defer dispose()
+
+			So(backend.AddChat(ctx, 109), ShouldBeNil)
+			u := mustURL(t, "https://github.com/org/dup-tag")
+			_, err := backend.AddLink(ctx, 109, domain.Link{URL: u, Tags: []string{"go"}})
+			So(err, ShouldBeNil)
+
+			err = backend.AddLinkTag(ctx, 109, u, "go")
+			So(errors.Is(err, srgerror.ErrTagAlreadyExists), ShouldBeTrue)
+		})
+
+		Convey("RemoveLinkTag should return ErrTagNotFound for missing tag", func() {
+			backend, dispose := newBackendWithCleanState(t, env.cfg, accessType, env.db)
+			defer dispose()
+
+			So(backend.AddChat(ctx, 110), ShouldBeNil)
+			u := mustURL(t, "https://github.com/org/missing-tag")
+			_, err := backend.AddLink(ctx, 110, domain.Link{URL: u, Tags: []string{"ops"}})
+			So(err, ShouldBeNil)
+
+			err = backend.RemoveLinkTag(ctx, 110, u, "dev")
+			So(errors.Is(err, srgerror.ErrTagNotFound), ShouldBeTrue)
+		})
+
+		Convey("tag operations on untracked link should return ErrLinkNotFound", func() {
+			backend, dispose := newBackendWithCleanState(t, env.cfg, accessType, env.db)
+			defer dispose()
+
+			So(backend.AddChat(ctx, 111), ShouldBeNil)
+			u := mustURL(t, "https://github.com/org/not-tracked")
+
+			err := backend.AddLinkTag(ctx, 111, u, "tag")
+			So(errors.Is(err, srgerror.ErrLinkNotFound), ShouldBeTrue)
+
+			err = backend.RemoveLinkTag(ctx, 111, u, "tag")
+			So(errors.Is(err, srgerror.ErrLinkNotFound), ShouldBeTrue)
+		})
+
 		Convey("removing non-existent link should return ErrLinkNotFound", func() {
 			backend, dispose := newBackendWithCleanState(t, env.cfg, accessType, env.db)
 			defer dispose()
