@@ -6,9 +6,11 @@ package api
 type OperationName = string
 
 const (
-	LinksDeleteOperation    OperationName = "LinksDelete"
-	LinksGetOperation       OperationName = "LinksGet"
-	LinksPostOperation      OperationName = "LinksPost"
-	TgChatIDDeleteOperation OperationName = "TgChatIDDelete"
-	TgChatIDPostOperation   OperationName = "TgChatIDPost"
+	LinksDeleteOperation     OperationName = "LinksDelete"
+	LinksGetOperation        OperationName = "LinksGet"
+	LinksPostOperation       OperationName = "LinksPost"
+	LinksTagsDeleteOperation OperationName = "LinksTagsDelete"
+	LinksTagsPostOperation   OperationName = "LinksTagsPost"
+	TgChatIDDeleteOperation  OperationName = "TgChatIDDelete"
+	TgChatIDPostOperation    OperationName = "TgChatIDPost"
 )

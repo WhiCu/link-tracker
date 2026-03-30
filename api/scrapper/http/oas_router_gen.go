@@ -16,6 +16,10 @@ var (
 		"GET":    "Tg-Chat-Id",
 		"POST":   "Content-Type,Tg-Chat-Id",
 	}
+	rn2AllowedHeaders = map[string]string{
+		"DELETE": "Content-Type,Tg-Chat-Id",
+		"POST":   "Content-Type,Tg-Chat-Id",
+	}
 )
 
 func (s *Server) cutPrefix(path string) (string, bool) {
@@ -78,7 +82,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
 					switch r.Method {
 					case "DELETE":
 						s.handleLinksDeleteRequest([0]string{}, elemIsEscaped, w, r)
@@ -96,6 +99,35 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 
 					return
+				}
+				switch elem[0] {
+				case '/': // Prefix: "/tags"
+
+					if l := len("/tags"); len(elem) >= l && elem[0:l] == "/tags" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "DELETE":
+							s.handleLinksTagsDeleteRequest([0]string{}, elemIsEscaped, w, r)
+						case "POST":
+							s.handleLinksTagsPostRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, notAllowedParams{
+								allowedMethods: "DELETE,POST",
+								allowedHeaders: rn2AllowedHeaders,
+								acceptPost:     "application/json",
+								acceptPatch:    "",
+							})
+						}
+
+						return
+					}
+
 				}
 
 			case 't': // Prefix: "tg-chat/"
@@ -247,7 +279,6 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
 					switch method {
 					case "DELETE":
 						r.name = LinksDeleteOperation
@@ -279,6 +310,42 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					default:
 						return
 					}
+				}
+				switch elem[0] {
+				case '/': // Prefix: "/tags"
+
+					if l := len("/tags"); len(elem) >= l && elem[0:l] == "/tags" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch method {
+						case "DELETE":
+							r.name = LinksTagsDeleteOperation
+							r.summary = "Удалить тег у отслеживаемой ссылки"
+							r.operationID = ""
+							r.operationGroup = ""
+							r.pathPattern = "/links/tags"
+							r.args = args
+							r.count = 0
+							return r, true
+						case "POST":
+							r.name = LinksTagsPostOperation
+							r.summary = "Добавить тег к отслеживаемой ссылке"
+							r.operationID = ""
+							r.operationGroup = ""
+							r.pathPattern = "/links/tags"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
 				}
 
 			case 't': // Prefix: "tg-chat/"
