@@ -174,5 +174,59 @@ func TestBotService(t *testing.T) {
 				So(err.Error(), ShouldEqual, "Произошла непредвиденная ошибка")
 			})
 		})
+
+		Convey("AddLinkTag", func() {
+			githubURL, _ := url.Parse("https://github.com/user/repo")
+
+			Convey("Успешное добавление тега к ссылке", func() {
+				client.EXPECT().AddLinkTag(ctx, int64(1), *githubURL, "bug").Return(nil)
+
+				err := svc.AddLinkTag(ctx, 1, *githubURL, "bug")
+				So(err, ShouldBeNil)
+			})
+
+			Convey("Тег уже добавлен к ссылке", func() {
+				client.EXPECT().AddLinkTag(ctx, int64(1), *githubURL, "bug").Return(boterrors.ErrTagAlreadyExists)
+
+				err := svc.AddLinkTag(ctx, 1, *githubURL, "bug")
+				So(err, ShouldNotBeNil)
+				So(err.Error(), ShouldEqual, boterrors.UserMessage(boterrors.ErrTagAlreadyExists))
+			})
+
+			Convey("Ссылка не найдена при добавлении тега", func() {
+				client.EXPECT().AddLinkTag(ctx, int64(1), *githubURL, "bug").Return(boterrors.ErrLinkNotFound)
+
+				err := svc.AddLinkTag(ctx, 1, *githubURL, "bug")
+				So(err, ShouldNotBeNil)
+				So(err.Error(), ShouldEqual, boterrors.UserMessage(boterrors.ErrLinkNotFound))
+			})
+		})
+
+		Convey("RemoveLinkTag", func() {
+			githubURL, _ := url.Parse("https://github.com/user/repo")
+
+			Convey("Успешное удаление тега у ссылки", func() {
+				client.EXPECT().RemoveLinkTag(ctx, int64(1), *githubURL, "bug").Return(nil)
+
+				err := svc.RemoveLinkTag(ctx, 1, *githubURL, "bug")
+				So(err, ShouldBeNil)
+			})
+
+			Convey("Тег не найден у ссылки", func() {
+				client.EXPECT().RemoveLinkTag(ctx, int64(1), *githubURL, "bug").Return(boterrors.ErrTagNotFound)
+
+				err := svc.RemoveLinkTag(ctx, 1, *githubURL, "bug")
+				So(err, ShouldNotBeNil)
+				So(err.Error(), ShouldEqual, boterrors.UserMessage(boterrors.ErrTagNotFound))
+			})
+
+			Convey("Ссылка не найдена при удалении тега", func() {
+				client.EXPECT().RemoveLinkTag(ctx, int64(1), *githubURL, "bug").Return(boterrors.ErrLinkNotFound)
+
+				err := svc.RemoveLinkTag(ctx, 1, *githubURL, "bug")
+				So(err, ShouldNotBeNil)
+				So(err.Error(), ShouldEqual, boterrors.UserMessage(boterrors.ErrLinkNotFound))
+			})
+		})
 	})
 }

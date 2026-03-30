@@ -119,6 +119,75 @@ func (_c *Client_AddLink_Call) RunAndReturn(run func(ctx context.Context, chatID
 	return _c
 }
 
+// AddLinkTag provides a mock function for the type Client
+func (_mock *Client) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	ret := _mock.Called(ctx, chatID, linkURL, tag)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddLinkTag")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, url.URL, string) error); ok {
+		r0 = returnFunc(ctx, chatID, linkURL, tag)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// Client_AddLinkTag_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddLinkTag'
+type Client_AddLinkTag_Call struct {
+	*mock.Call
+}
+
+// AddLinkTag is a helper method to define mock.On call
+//   - ctx context.Context
+//   - chatID int64
+//   - linkURL url.URL
+//   - tag string
+func (_e *Client_Expecter) AddLinkTag(ctx interface{}, chatID interface{}, linkURL interface{}, tag interface{}) *Client_AddLinkTag_Call {
+	return &Client_AddLinkTag_Call{Call: _e.mock.On("AddLinkTag", ctx, chatID, linkURL, tag)}
+}
+
+func (_c *Client_AddLinkTag_Call) Run(run func(ctx context.Context, chatID int64, linkURL url.URL, tag string)) *Client_AddLinkTag_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		var arg2 url.URL
+		if args[2] != nil {
+			arg2 = args[2].(url.URL)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *Client_AddLinkTag_Call) Return(err error) *Client_AddLinkTag_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *Client_AddLinkTag_Call) RunAndReturn(run func(ctx context.Context, chatID int64, linkURL url.URL, tag string) error) *Client_AddLinkTag_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteChat provides a mock function for the type Client
 func (_mock *Client) DeleteChat(ctx context.Context, chatID int64) error {
 	ret := _mock.Called(ctx, chatID)
@@ -371,6 +440,75 @@ func (_c *Client_RegisterChat_Call) Return(err error) *Client_RegisterChat_Call 
 }
 
 func (_c *Client_RegisterChat_Call) RunAndReturn(run func(ctx context.Context, chatID int64) error) *Client_RegisterChat_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveLinkTag provides a mock function for the type Client
+func (_mock *Client) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	ret := _mock.Called(ctx, chatID, linkURL, tag)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveLinkTag")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, url.URL, string) error); ok {
+		r0 = returnFunc(ctx, chatID, linkURL, tag)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// Client_RemoveLinkTag_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveLinkTag'
+type Client_RemoveLinkTag_Call struct {
+	*mock.Call
+}
+
+// RemoveLinkTag is a helper method to define mock.On call
+//   - ctx context.Context
+//   - chatID int64
+//   - linkURL url.URL
+//   - tag string
+func (_e *Client_Expecter) RemoveLinkTag(ctx interface{}, chatID interface{}, linkURL interface{}, tag interface{}) *Client_RemoveLinkTag_Call {
+	return &Client_RemoveLinkTag_Call{Call: _e.mock.On("RemoveLinkTag", ctx, chatID, linkURL, tag)}
+}
+
+func (_c *Client_RemoveLinkTag_Call) Run(run func(ctx context.Context, chatID int64, linkURL url.URL, tag string)) *Client_RemoveLinkTag_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		var arg2 url.URL
+		if args[2] != nil {
+			arg2 = args[2].(url.URL)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *Client_RemoveLinkTag_Call) Return(err error) *Client_RemoveLinkTag_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *Client_RemoveLinkTag_Call) RunAndReturn(run func(ctx context.Context, chatID int64, linkURL url.URL, tag string) error) *Client_RemoveLinkTag_Call {
 	_c.Call.Return(run)
 	return _c
 }

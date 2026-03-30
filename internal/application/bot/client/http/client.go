@@ -161,6 +161,14 @@ func (c *Client) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*d
 	}
 }
 
+func (c *Client) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	panic("not implemented")
+}
+
+func (c *Client) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	panic("not implemented")
+}
+
 func apiLinkToDomain(l api.LinkResponse) domain.Link {
 	return domain.Link{
 		ID:   l.ID.Or(0),

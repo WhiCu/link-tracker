@@ -19,6 +19,8 @@ type Service interface {
 	GetLinks(ctx context.Context, chatID int64, tags []string) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link url.URL, tags, filters []string) (*domain.Link, error)
 	DeleteLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
+	AddLinkTag(ctx context.Context, ChatID int64, linkURL url.URL, tag string) error
+	RemoveLinkTag(ctx context.Context, ChatID int64, linkURL url.URL, tag string) error
 }
 
 func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycle, svc Service) (*telegram.Bot, error) {
@@ -39,6 +41,8 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 	registerCancelCommand(b)
 	registerTrackCommand(appCtx, b, svc)
 	registerUntrackCommand(appCtx, b, svc)
+	registerAddTagCommand(appCtx, b, svc)
+	registerRemoveTagCommand(appCtx, b, svc)
 	registerListCommand(appCtx, b, svc)
 
 	b.EnableHelpCommand()
@@ -164,6 +168,88 @@ func registerUntrackCommand(ctx context.Context, b *telegram.Bot, svc Service) {
 	})
 }
 
+func registerAddTagCommand(ctx context.Context, b *telegram.Bot, svc Service) {
+	addTagCmd := b.AddCommand("addtag", "Добавить тег к существующей ссылке", func(message telegram.Message, send telegram.Send) error {
+		b.Data.Clear(message.Chat.ID)
+		return send(message.Chat.ID, "Отправьте ссылку, к которой нужно добавить тег (или /cancel для отмены):")
+	})
+
+	urlStep := addTagCmd.ThenText(func(msg telegram.Message, send telegram.Send) error {
+		text := strings.TrimSpace(msg.Text)
+		if _, err := url.ParseRequestURI(text); err != nil {
+			if sendErr := send(msg.Chat.ID, "Некорректная ссылка. Попробуйте ещё раз (или /cancel для отмены):"); sendErr != nil {
+				return sendErr
+			}
+			return telegram.ErrStay
+		}
+
+		b.Data.Set(msg.Chat.ID, "addtag_url", text)
+		return send(msg.Chat.ID, "Введите тег для добавления:")
+	})
+
+	urlStep.ThenText(func(msg telegram.Message, send telegram.Send) error {
+		tag := strings.TrimSpace(msg.Text)
+		if tag == "" {
+			if sendErr := send(msg.Chat.ID, "Тег не может быть пустым. Введите тег ещё раз:"); sendErr != nil {
+				return sendErr
+			}
+			return telegram.ErrStay
+		}
+
+		parsedURL := popURLByKey(b, msg.Chat.ID, "addtag_url")
+		if parsedURL == nil {
+			return send(msg.Chat.ID, "Не удалось прочитать ссылку. Повторите команду /addtag")
+		}
+
+		if err := svc.AddLinkTag(ctx, msg.Chat.ID, *parsedURL, tag); err != nil {
+			return send(msg.Chat.ID, fmt.Sprintf("Ошибка: %s", err.Error()))
+		}
+
+		return send(msg.Chat.ID, fmt.Sprintf("Тег %q добавлен к ссылке %s.", tag, parsedURL.String()))
+	})
+}
+
+func registerRemoveTagCommand(ctx context.Context, b *telegram.Bot, svc Service) {
+	removeTagCmd := b.AddCommand("removetag", "Удалить тег у существующей ссылки", func(message telegram.Message, send telegram.Send) error {
+		b.Data.Clear(message.Chat.ID)
+		return send(message.Chat.ID, "Отправьте ссылку, у которой нужно удалить тег (или /cancel для отмены):")
+	})
+
+	urlStep := removeTagCmd.ThenText(func(msg telegram.Message, send telegram.Send) error {
+		text := strings.TrimSpace(msg.Text)
+		if _, err := url.ParseRequestURI(text); err != nil {
+			if sendErr := send(msg.Chat.ID, "Некорректная ссылка. Попробуйте ещё раз (или /cancel для отмены):"); sendErr != nil {
+				return sendErr
+			}
+			return telegram.ErrStay
+		}
+
+		b.Data.Set(msg.Chat.ID, "removetag_url", text)
+		return send(msg.Chat.ID, "Введите тег для удаления:")
+	})
+
+	urlStep.ThenText(func(msg telegram.Message, send telegram.Send) error {
+		tag := strings.TrimSpace(msg.Text)
+		if tag == "" {
+			if sendErr := send(msg.Chat.ID, "Тег не может быть пустым. Введите тег ещё раз:"); sendErr != nil {
+				return sendErr
+			}
+			return telegram.ErrStay
+		}
+
+		parsedURL := popURLByKey(b, msg.Chat.ID, "removetag_url")
+		if parsedURL == nil {
+			return send(msg.Chat.ID, "Не удалось прочитать ссылку. Повторите команду /removetag")
+		}
+
+		if err := svc.RemoveLinkTag(ctx, msg.Chat.ID, *parsedURL, tag); err != nil {
+			return send(msg.Chat.ID, fmt.Sprintf("Ошибка: %s", err.Error()))
+		}
+
+		return send(msg.Chat.ID, fmt.Sprintf("Тег %q удалён у ссылки %s.", tag, parsedURL.String()))
+	})
+}
+
 func registerListCommand(ctx context.Context, b *telegram.Bot, svc Service) {
 	listCmd := b.AddCommand("list", "Список отслеживаемых ссылок", func(message telegram.Message, send telegram.Send) error {
 		b.Data.Clear(message.Chat.ID)
@@ -209,6 +295,13 @@ func showLinks(ctx context.Context, svc Service, chatID int64, tags []string, se
 
 func popTrackURL(b *telegram.Bot, chatID int64) *url.URL {
 	rawURL := b.Data.Get(chatID, "track_url")
+	b.Data.Clear(chatID)
+	parsed, _ := url.ParseRequestURI(rawURL)
+	return parsed
+}
+
+func popURLByKey(b *telegram.Bot, chatID int64, key string) *url.URL {
+	rawURL := b.Data.Get(chatID, key)
 	b.Data.Clear(chatID)
 	parsed, _ := url.ParseRequestURI(rawURL)
 	return parsed

@@ -8,6 +8,8 @@ var (
 	ErrChatNotFound          = errors.New("chat not found")
 	ErrLinkAlreadyTracked    = errors.New("link already tracked")
 	ErrLinkNotFound          = errors.New("link not found")
+	ErrTagAlreadyExists      = errors.New("tag already exists")
+	ErrTagNotFound           = errors.New("tag not found")
 )
 
 func UserMessage(err error) string {
@@ -22,6 +24,10 @@ func UserMessage(err error) string {
 		return "Эта ссылка уже отслеживается"
 	case errors.Is(err, ErrLinkNotFound):
 		return "Эта ссылка не найдена в списке отслеживаемых"
+	case errors.Is(err, ErrTagAlreadyExists):
+		return "Этот тег уже добавлен к ссылке"
+	case errors.Is(err, ErrTagNotFound):
+		return "Этот тег не найден у ссылки"
 	default:
 		return "Произошла непредвиденная ошибка"
 	}

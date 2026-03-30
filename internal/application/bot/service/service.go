@@ -18,6 +18,8 @@ type Client interface {
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link url.URL, tags []string) (*domain.Link, error)
 	DeleteLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
+	AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
+	RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
 }
 
 type Service struct {
@@ -114,4 +116,46 @@ func (s *Service) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*
 		slog.String("url", link.String()),
 	)
 	return l, nil
+}
+
+func (s *Service) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	s.log.DebugContext(ctx, "adding tag to link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", linkURL.String()),
+		slog.String("tag", tag),
+	)
+
+	if err := s.client.AddLinkTag(ctx, chatID, linkURL, tag); err != nil {
+		s.log.ErrorContext(ctx, "add link tag", slog.Any("error", err))
+		return fmt.Errorf("%w", boterrors.ToUserError(err))
+	}
+
+	s.log.InfoContext(ctx, "tag added to link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", linkURL.String()),
+		slog.String("tag", tag),
+	)
+
+	return nil
+}
+
+func (s *Service) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	s.log.DebugContext(ctx, "removing tag from link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", linkURL.String()),
+		slog.String("tag", tag),
+	)
+
+	if err := s.client.RemoveLinkTag(ctx, chatID, linkURL, tag); err != nil {
+		s.log.ErrorContext(ctx, "remove link tag", slog.Any("error", err))
+		return fmt.Errorf("%w", boterrors.ToUserError(err))
+	}
+
+	s.log.InfoContext(ctx, "tag removed from link",
+		slog.Int64("chatID", chatID),
+		slog.String("url", linkURL.String()),
+		slog.String("tag", tag),
+	)
+
+	return nil
 }

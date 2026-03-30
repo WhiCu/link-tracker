@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 
 	connect "connectrpc.com/connect"
 	scrappermodels "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/scrapper/v1/models"
@@ -98,6 +99,68 @@ func (c *Client) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*d
 
 	l := protoLinkToDomain(resp.Msg.GetLink())
 	return &l, nil
+}
+
+func (c *Client) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	links, err := c.GetLinks(ctx, chatID)
+	if err != nil {
+		return err
+	}
+
+	target, ok := findLinkByURL(links, linkURL)
+	if !ok {
+		return clienterror.ErrLinkNotFound
+	}
+
+	if slices.Contains(target.Tags, tag) {
+		return clienterror.ErrTagAlreadyExists
+	}
+
+	newTags := append(append([]string(nil), target.Tags...), tag)
+	if _, err = c.DeleteLink(ctx, chatID, linkURL); err != nil {
+		return err
+	}
+
+	_, err = c.AddLink(ctx, chatID, linkURL, newTags)
+	return err
+}
+
+func (c *Client) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	links, err := c.GetLinks(ctx, chatID)
+	if err != nil {
+		return err
+	}
+
+	target, ok := findLinkByURL(links, linkURL)
+	if !ok {
+		return clienterror.ErrLinkNotFound
+	}
+
+	idx := slices.Index(target.Tags, tag)
+	if idx < 0 {
+		return clienterror.ErrTagNotFound
+	}
+
+	newTags := make([]string, 0, len(target.Tags)-1)
+	newTags = append(newTags, target.Tags[:idx]...)
+	newTags = append(newTags, target.Tags[idx+1:]...)
+
+	if _, err = c.DeleteLink(ctx, chatID, linkURL); err != nil {
+		return err
+	}
+
+	_, err = c.AddLink(ctx, chatID, linkURL, newTags)
+	return err
+}
+
+func findLinkByURL(links []domain.Link, linkURL url.URL) (domain.Link, bool) {
+	for _, link := range links {
+		if link.URL.String() == linkURL.String() {
+			return link, true
+		}
+	}
+
+	return domain.Link{}, false
 }
 
 func protoLinkToDomain(l *scrappermodels.LinkResponse) domain.Link {
