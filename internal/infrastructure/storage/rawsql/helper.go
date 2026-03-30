@@ -33,12 +33,13 @@ func wrapStorageInternal(err error) error {
 }
 
 func createChat(ctx context.Context, q *pg.Queries, chatID int64) error {
-	err := q.CreateChat(ctx, chatID)
+	res, err := q.CreateChat(ctx, chatID)
 	if err != nil {
-		if isUniqueViolation(err) {
-			return srgerror.ErrChatAlreadyExists
-		}
 		return wrapStorageInternal(err)
+	}
+	rows := res.RowsAffected()
+	if rows == 0 {
+		return srgerror.ErrChatAlreadyExists
 	}
 
 	return nil

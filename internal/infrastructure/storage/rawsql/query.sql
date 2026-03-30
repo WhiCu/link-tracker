@@ -2,9 +2,12 @@
 -- CHATS
 -- =======================
 
--- name: CreateChat :exec
+-- name: CreateChat :execresult
 INSERT INTO chats (id)
-VALUES ($1);
+VALUES ($1)
+ON CONFLICT (id) DO UPDATE
+    SET deleted_at = NULL
+    WHERE chats.deleted_at IS NOT NULL;
 
 -- name: DeleteChat :execresult
 UPDATE chats

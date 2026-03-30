@@ -268,10 +268,18 @@ func runStorageContract(t *testing.T, accessType string) {
 			So(err, ShouldBeNil)
 			So(added, ShouldNotBeNil)
 
+			added, err = backend.AddLink(ctx, 104, domain.Link{URL: u})
+			So(err, ShouldNotBeNil)
+			So(added, ShouldBeNil)
+
 			links, err := backend.GetLinks(ctx, 104)
 			So(err, ShouldBeNil)
 			So(links, ShouldHaveLength, 1)
 			So(links[0].URL.String(), ShouldEqual, u.String())
+
+			links, err = backend.GetLinks(ctx, 102)
+			So(err, ShouldNotBeNil)
+			So(links, ShouldBeEmpty)
 		})
 
 		// =======================

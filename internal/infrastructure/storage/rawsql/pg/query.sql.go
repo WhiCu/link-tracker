@@ -47,18 +47,20 @@ func (q *Queries) ChatLinkExists(ctx context.Context, arg ChatLinkExistsParams) 
 	return exists, err
 }
 
-const createChat = `-- name: CreateChat :exec
+const createChat = `-- name: CreateChat :execresult
 
 INSERT INTO chats (id)
 VALUES ($1)
+ON CONFLICT (id) DO UPDATE
+    SET deleted_at = NULL
+    WHERE chats.deleted_at IS NOT NULL
 `
 
 // =======================
 // CHATS
 // =======================
-func (q *Queries) CreateChat(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, createChat, id)
-	return err
+func (q *Queries) CreateChat(ctx context.Context, id int64) (pgconn.CommandTag, error) {
+	return q.db.Exec(ctx, createChat, id)
 }
 
 const createChatLink = `-- name: CreateChatLink :exec
