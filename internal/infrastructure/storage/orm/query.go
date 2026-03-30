@@ -46,14 +46,20 @@ type LinkRow struct {
 
 func (q *Query) createChat(ctx context.Context, chatID int64) error {
 	chat := &Chat{ID: chatID}
-	_, err := q.db.NewInsert().
+	res, err := q.db.NewInsert().
 		Model(chat).
+		On("CONFLICT (id) DO UPDATE SET deleted_at = NULL").Where("\"chat\".\"deleted_at\" IS NOT NULL").
 		Exec(ctx)
 	if err != nil {
-		if isUniqueViolation(err) {
-			return srgerror.ErrChatAlreadyExists
-		}
 		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
+
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
+	if rows == 0 {
+		return srgerror.ErrChatAlreadyExists
 	}
 	return nil
 }
@@ -66,7 +72,10 @@ func (q *Query) deleteChat(ctx context.Context, chatID int64) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
 	}
-	rows, _ := res.RowsAffected()
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
 	if rows == 0 {
 		return srgerror.ErrChatNotFound
 	}
@@ -168,7 +177,10 @@ func (q *Query) updateLinkLastChecked(ctx context.Context, linkURL string) error
 	if err != nil {
 		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
 	}
-	rows, _ := res.RowsAffected()
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
 	if rows == 0 {
 		return srgerror.ErrLinkNotFound
 	}
@@ -201,7 +213,10 @@ func (q *Query) deleteChatLink(ctx context.Context, chatID, linkID int64) error 
 	if err != nil {
 		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
 	}
-	rows, _ := res.RowsAffected()
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
 	if rows == 0 {
 		return srgerror.ErrLinkNotFound
 	}
@@ -245,7 +260,10 @@ func (q *Query) deleteLinkTag(ctx context.Context, chatID, linkID int64, tag str
 	if err != nil {
 		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
 	}
-	rows, _ := res.RowsAffected()
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
 	if rows == 0 {
 		return srgerror.ErrTagNotFound
 	}

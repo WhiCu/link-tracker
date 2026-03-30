@@ -239,13 +239,39 @@ func runStorageContract(t *testing.T, accessType string) {
 			So(allLinks[103], ShouldBeEmpty)
 		})
 
-		Convey("re-adding soft deleted chat should return ErrChatAlreadyExists", func() {
+		Convey("re-adding soft deleted chat should reactivate chat and allow link operations", func() {
 			backend, dispose := newBackendWithCleanState(t, env.cfg, accessType, env.db)
 			defer dispose()
 
+			// Для проверки, что все остальные удалённые чаты останутся удалёнными
+			So(backend.AddChat(ctx, 102), ShouldBeNil)
+			So(backend.RemoveChat(ctx, 102), ShouldBeNil)
+
+			exists, err := backend.ChatExists(ctx, 102)
+			So(err, ShouldBeNil)
+			So(exists, ShouldBeFalse)
+
 			So(backend.AddChat(ctx, 104), ShouldBeNil)
 			So(backend.RemoveChat(ctx, 104), ShouldBeNil)
-			So(backend.AddChat(ctx, 104), ShouldEqual, srgerror.ErrChatAlreadyExists)
+			So(backend.AddChat(ctx, 104), ShouldBeNil)
+
+			exists, err = backend.ChatExists(ctx, 104)
+			So(err, ShouldBeNil)
+			So(exists, ShouldBeTrue)
+
+			exists, err = backend.ChatExists(ctx, 102)
+			So(err, ShouldBeNil)
+			So(exists, ShouldBeFalse)
+
+			u := mustURL(t, "https://github.com/org/recreated-chat")
+			added, err := backend.AddLink(ctx, 104, domain.Link{URL: u})
+			So(err, ShouldBeNil)
+			So(added, ShouldNotBeNil)
+
+			links, err := backend.GetLinks(ctx, 104)
+			So(err, ShouldBeNil)
+			So(links, ShouldHaveLength, 1)
+			So(links[0].URL.String(), ShouldEqual, u.String())
 		})
 
 		// =======================
