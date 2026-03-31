@@ -27,11 +27,6 @@ storage:
   access_type: "SQL"
   migrations_dir: "migrations"
   page_size: 500
-  host: "localhost"
-  port: "5432"
-  user: "postgres"
-  pass: "postgres"
-  name: "link-tracker"
   insecure: true
   read_timeout: "10s"
   write_timeout: "30s"

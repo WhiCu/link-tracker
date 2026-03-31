@@ -22,13 +22,13 @@ type WorkerPool struct {
 }
 
 type StorageConfig struct {
-	AccessType      string        `yaml:"access_type" env:"DB_ACCESS_TYPE" env-default:"INMEMORY"`
-	MigrationsDir   string        `yaml:"migrations_dir" env:"DB_MIGRATIONS_DIR" env-default:"migrations"`
-	Host            string        `yaml:"host" env:"DB_HOST" env-default:"localhost"`
-	Port            string        `yaml:"port" env:"DB_PORT" env-default:"5432"`
-	User            string        `yaml:"user" env:"DB_USER" env-default:"user"`
-	Pass            string        `yaml:"pass" env:"DB_PASS" env-default:"password"`
-	Name            string        `yaml:"name" env:"DB_NAME" env-default:"link-tracker"`
+	AccessType      string        `yaml:"access_type" env:"DB_ACCESS_TYPE" env-default:"SQL"`
+	MigrationsDir   string        `yaml:"migrations_dir" env:"DB_MIGRATIONS_DIR" env-required:"true"`
+	Host            string        `yaml:"host" env:"DB_HOST" env-required:"true"`
+	Port            string        `yaml:"port" env:"DB_PORT" env-required:"true"`
+	User            string        `yaml:"user" env:"DB_USER" env-required:"true"`
+	Pass            string        `yaml:"pass" env:"DB_PASS" env-required:"true"`
+	Name            string        `yaml:"name" env:"DB_NAME" env-required:"true"`
 	Insecure        bool          `yaml:"insecure" env:"DB_INSECURE" env-default:"true"`
 	ReadTimeout     time.Duration `yaml:"read_timeout" env:"STORAGE_READ_TIMEOUT" env-default:"10s"`
 	WriteTimeout    time.Duration `yaml:"write_timeout" env:"STORAGE_WRITE_TIMEOUT" env-default:"30s"`
@@ -100,7 +100,6 @@ type BotConfig struct {
 	TelegramServer TelegramServerConfig `yaml:"telegram_server"`
 	Logger         logconf.Config       `yaml:"logger"`
 	DI             DI                   `yaml:"di"`
-	Storage        StorageConfig        `yaml:"storage"`
 }
 
 type ScrapperConfig struct {
