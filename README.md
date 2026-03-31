@@ -19,8 +19,10 @@ Telegram-интерфейс пользователя. Принимает ком�
 | Команда | Описание |
 |---------|----------|
 | `/start` | Регистрация чата |
-| `/track <url>` | Начать отслеживание ссылки (с тегами) |
-| `/untrack <url>` | Прекратить отслеживание |
+| `/track` | Начать отслеживание ссылки (с тегами) |
+| `/untrack` | Прекратить отслеживание |
+| `/addtag` | Добавить тег к отслеживаемой ссылке |
+| `/removetag` | Удалить тег из отслеживаемой ссылки |
 | `/list` | Список отслеживаемых ссылок |
 | `/help` | Справка по командам |
 | `/cancel` | Отмена текущей операции |
@@ -43,7 +45,9 @@ Telegram-интерфейс пользователя. Принимает ком�
 | `DELETE` | `/tg-chat/{id}` | Удаление чата |
 | `GET` | `/links` | Получить ссылки  |
 | `POST` | `/links` | Добавить ссылку |
-| `DELETE` | `/links/{id}` | Удалить ссылку |
+| `DELETE` | `/links` | Удалить ссылку |
+| `POST` | `/links/tags` | Добавить тег к ссылке |
+| `DELETE` | `/links/tags` | Удалить тег у ссылки |
 
 **Планировщик** проверяет ссылки каждые 30 секунд (настраивается в конфиге).
 
@@ -52,52 +56,124 @@ Telegram-интерфейс пользователя. Принимает ком�
 - Go 1.25.1+
 - Telegram Bot токен ([@BotFather](https://t.me/BotFather))
 - [Task](https://taskfile.dev/)
+
 ## Конфигурация
 
-Настройки - `config/config.yaml`. Секреты передаются через переменные окружения или `.env` файл:
+Основные yaml-конфиги:
 
-```bash
-export TELEGRAM_TOKEN=<токен>
-export GITHUB_TOKEN=<токен>          # опционально
-export STACKOVERFLOW_TOKEN=<токен>   # опционально
+- `config/bot.yaml`
+- `config/scrapper.yaml`
+
+Секреты и переменные окружения загружаются через Task из файлов:
+
+- `.env` (в корне проекта)
+- `config/.env`
+
+Рекомендуемый вариант: заполнить `config/.env`.
+
+Пример `config/.env`:
+
+```dotenv
+# Telegram
+TELEGRAM_TOKEN=ваш_токен_бота
+
+# External APIs (опционально)
+GITHUB_TOKEN=
+STACKOVERFLOW_TOKEN=
+
+# PostgreSQL
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASS=postgres
+DB_NAME=link-tracker
+
+# App
+LOG_LEVEL=debug
 ```
 
-## Запуск
+## Быстрый старт
 
-### Локально (Task)
+### Вариант 1. Полностью в Docker (рекомендуется)
 
-```bash
-# Сборка всех модулей
-task build
-
-# Запуск Bot и Scrapper по отдельности
-task run:bot
-task run:scrapper
-
-# Запуск в gRPC-режиме
-task run:bot:grpc
-task run:scrapper:grpc
-```
-
-### Docker (HTTP)
+HTTP-режим:
 
 ```bash
+# 1) Собрать образы
 task docker:build
-task docker:up          # docker compose --profile http up -d
+
+# 2) Поднять Postgres + Bot + Scrapper
+task docker:up
+
+# 3) Смотреть логи
+task docker:logs
 ```
 
-### Docker (gRPC)
+gRPC-режим:
 
 ```bash
+# 1) Собрать образы
 task docker:build:grpc
-task docker:up:grpc     # docker compose --profile grpc up -d
+
+# 2) Поднять Postgres + Bot + Scrapper(gRPC)
+task docker:up:grpc
+
+# 3) Смотреть логи
+task docker:logs
 ```
 
-### Остановка контейнеров
+Остановка:
 
 ```bash
 task docker:down
 ```
+
+Полный сброс контейнеров и томов:
+
+```bash
+task docker:down:v
+```
+
+### Вариант 2. Локальный запуск сервисов + БД в Docker
+
+```bash
+# 1) Поднять только PostgreSQL
+task docker:db:up
+
+# 2) Проверить логи БД (по необходимости)
+task docker:db:logs
+
+# 3) Запустить Scrapper (отдельный терминал)
+task run:scrapper
+
+# 4) Запустить Bot (второй терминал)
+task run:bot
+```
+
+Для локального gRPC-режима:
+
+```bash
+task run:scrapper:grpc
+task run:bot:grpc
+```
+
+Остановка только БД:
+
+```bash
+task docker:db:down
+```
+
+Сброс данных БД (пересоздание volume):
+
+```bash
+task docker:db:reset
+```
+
+## Как пользоваться приложением
+
+1. Откройте Telegram и найдите своего бота.
+2. Выполните `/start`.
+3. Воспользуйтесь командой `/help`.
 
 ## Тесты
 
