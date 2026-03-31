@@ -123,24 +123,19 @@ func (s *Server) RemoveLink(ctx context.Context, req *connect.Request[scrapperse
 }
 
 func (s *Server) AddLinkTag(ctx context.Context, req *connect.Request[scrapperservice.AddLinkTagRequest]) (*connect.Response[scrapperservice.AddLinkTagResponse], error) {
-	chatID := req.Msg.GetTgChatId()
 	tagReq := req.Msg.GetRequest()
 	if tagReq == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request is required"))
 	}
 
-	s.log.DebugContext(ctx, "adding tag to link",
-		slog.Int64("chatID", chatID),
-		slog.String("link", tagReq.GetLink()),
-		slog.String("tag", tagReq.GetTag()),
-	)
-
-	linkURL, connectErr := parseURL(tagReq.GetLink())
-	if connectErr != nil {
-		return nil, connectErr
-	}
-
-	if err := s.service.AddLinkTag(ctx, chatID, *linkURL, tagReq.GetTag()); err != nil {
+	if err := s.handleTagOperation(
+		ctx,
+		req.Msg.GetTgChatId(),
+		tagReq.GetLink(),
+		tagReq.GetTag(),
+		"adding tag to link",
+		s.service.AddLinkTag,
+	); err != nil {
 		return nil, domainErrorToConnect(err)
 	}
 
@@ -148,28 +143,45 @@ func (s *Server) AddLinkTag(ctx context.Context, req *connect.Request[scrapperse
 }
 
 func (s *Server) RemoveLinkTag(ctx context.Context, req *connect.Request[scrapperservice.RemoveLinkTagRequest]) (*connect.Response[scrapperservice.RemoveLinkTagResponse], error) {
-	chatID := req.Msg.GetTgChatId()
 	tagReq := req.Msg.GetRequest()
 	if tagReq == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request is required"))
 	}
 
-	s.log.DebugContext(ctx, "removing tag from link",
-		slog.Int64("chatID", chatID),
-		slog.String("link", tagReq.GetLink()),
-		slog.String("tag", tagReq.GetTag()),
-	)
-
-	linkURL, connectErr := parseURL(tagReq.GetLink())
-	if connectErr != nil {
-		return nil, connectErr
-	}
-
-	if err := s.service.RemoveLinkTag(ctx, chatID, *linkURL, tagReq.GetTag()); err != nil {
+	if err := s.handleTagOperation(
+		ctx,
+		req.Msg.GetTgChatId(),
+		tagReq.GetLink(),
+		tagReq.GetTag(),
+		"removing tag from link",
+		s.service.RemoveLinkTag,
+	); err != nil {
 		return nil, domainErrorToConnect(err)
 	}
 
 	return connect.NewResponse(&scrapperservice.RemoveLinkTagResponse{}), nil
+}
+
+func (s *Server) handleTagOperation(
+	ctx context.Context,
+	chatID int64,
+	rawLink string,
+	tag string,
+	logMessage string,
+	action func(context.Context, int64, url.URL, string) error,
+) error {
+	s.log.DebugContext(ctx, logMessage,
+		slog.Int64("chatID", chatID),
+		slog.String("link", rawLink),
+		slog.String("tag", tag),
+	)
+
+	linkURL, connectErr := parseURL(rawLink)
+	if connectErr != nil {
+		return connectErr
+	}
+
+	return action(ctx, chatID, *linkURL, tag)
 }
 
 func parseURL(raw string) (*url.URL, *connect.Error) {

@@ -218,138 +218,12 @@ func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL)
 
 // AddLinkTag adds a tag to a tracked link for a chat.
 func (s *Storage) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
-	urlStr := linkURL.String()
-	s.log.DebugContext(ctx, "storage add link tag",
-		slog.Int64("chat_id", chatID),
-		slog.String("url", urlStr),
-		slog.String("tag", tag),
-	)
-
-	s.log.DebugContext(ctx, "storage add link tag: lookup link by url", slog.String("url", urlStr))
-	dbLink, err := getLinkByURL(ctx, s.queries, urlStr)
-	if err != nil {
-		s.log.ErrorContext(ctx, "storage add link tag: lookup link failed",
-			slog.String("url", urlStr),
-			slog.Any("error", err),
-		)
-		return err
-	}
-	s.log.DebugContext(ctx, "storage add link tag: link resolved",
-		slog.Int64("link_id", dbLink.ID),
-		slog.String("resolved_url", dbLink.Url),
-	)
-
-	s.log.DebugContext(ctx, "storage add link tag: check chat-link relation",
-		slog.Int64("chat_id", chatID),
-		slog.Int64("link_id", dbLink.ID),
-	)
-	exists, err := chatLinkExists(ctx, s.queries, chatID, dbLink.ID)
-	if err != nil {
-		s.log.DebugContext(ctx, "storage add link tag: chat-link check failed",
-			slog.Int64("chat_id", chatID),
-			slog.Int64("link_id", dbLink.ID),
-			slog.Any("error", err),
-		)
-		return err
-	}
-	if !exists {
-		s.log.DebugContext(ctx, "storage add link tag: chat-link relation not found",
-			slog.Int64("chat_id", chatID),
-			slog.Int64("link_id", dbLink.ID),
-		)
-		return srgerror.ErrLinkNotFound
-	}
-
-	s.log.DebugContext(ctx, "storage add link tag: create tag",
-		slog.Int64("chat_id", chatID),
-		slog.Int64("link_id", dbLink.ID),
-		slog.String("tag", tag),
-	)
-	if err = createLinkTag(ctx, s.queries, chatID, dbLink.ID, tag); err != nil {
-		s.log.DebugContext(ctx, "storage add link tag: create tag failed",
-			slog.Int64("chat_id", chatID),
-			slog.Int64("link_id", dbLink.ID),
-			slog.String("tag", tag),
-			slog.Any("error", err),
-		)
-		return err
-	}
-
-	s.log.DebugContext(ctx, "storage add link tag: success",
-		slog.Int64("chat_id", chatID),
-		slog.Int64("link_id", dbLink.ID),
-		slog.String("tag", tag),
-	)
-
-	return nil
+	return s.mutateLinkTag(ctx, "add", chatID, linkURL, tag, createLinkTag)
 }
 
 // RemoveLinkTag removes a tag from a tracked link for a chat.
 func (s *Storage) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
-	urlStr := linkURL.String()
-	s.log.DebugContext(ctx, "storage remove link tag",
-		slog.Int64("chat_id", chatID),
-		slog.String("url", urlStr),
-		slog.String("tag", tag),
-	)
-
-	s.log.DebugContext(ctx, "storage remove link tag: lookup link by url", slog.String("url", urlStr))
-	dbLink, err := getLinkByURL(ctx, s.queries, urlStr)
-	if err != nil {
-		s.log.ErrorContext(ctx, "storage remove link tag: lookup link failed",
-			slog.String("url", urlStr),
-			slog.Any("error", err),
-		)
-		return err
-	}
-	s.log.DebugContext(ctx, "storage remove link tag: link resolved",
-		slog.Int64("link_id", dbLink.ID),
-		slog.String("resolved_url", dbLink.Url),
-	)
-
-	s.log.DebugContext(ctx, "storage remove link tag: check chat-link relation",
-		slog.Int64("chat_id", chatID),
-		slog.Int64("link_id", dbLink.ID),
-	)
-	exists, err := chatLinkExists(ctx, s.queries, chatID, dbLink.ID)
-	if err != nil {
-		s.log.DebugContext(ctx, "storage remove link tag: chat-link check failed",
-			slog.Int64("chat_id", chatID),
-			slog.Int64("link_id", dbLink.ID),
-			slog.Any("error", err),
-		)
-		return err
-	}
-	if !exists {
-		s.log.DebugContext(ctx, "storage remove link tag: chat-link relation not found",
-			slog.Int64("chat_id", chatID),
-			slog.Int64("link_id", dbLink.ID),
-		)
-		return srgerror.ErrLinkNotFound
-	}
-
-	s.log.DebugContext(ctx, "storage remove link tag: delete tag",
-		slog.Int64("chat_id", chatID),
-		slog.Int64("link_id", dbLink.ID),
-		slog.String("tag", tag),
-	)
-	if err = deleteLinkTag(ctx, s.queries, chatID, dbLink.ID, tag); err != nil {
-		s.log.DebugContext(ctx, "storage remove link tag: delete tag failed",
-			slog.Int64("chat_id", chatID),
-			slog.Int64("link_id", dbLink.ID),
-			slog.String("tag", tag),
-			slog.Any("error", err),
-		)
-		return err
-	}
-
-	s.log.DebugContext(ctx, "storage remove link tag: success",
-		slog.Int64("chat_id", chatID),
-		slog.Int64("link_id", dbLink.ID),
-		slog.String("tag", tag),
-	)
-
-	return nil
+	return s.mutateLinkTag(ctx, "remove", chatID, linkURL, tag, deleteLinkTag)
 }
 
 // GetLinksToCheck implements [service.SchedulerStorage].
@@ -435,6 +309,85 @@ func (s *Storage) runInTx(ctx context.Context, fn func(ctx context.Context, tx p
 	}
 
 	s.log.DebugContext(ctx, "storage transaction commit")
+
+	return nil
+}
+
+func (s *Storage) mutateLinkTag(
+	ctx context.Context,
+	operation string,
+	chatID int64,
+	linkURL url.URL,
+	tag string,
+	apply func(context.Context, *pg.Queries, int64, int64, string) error,
+) error {
+	urlStr := linkURL.String()
+	s.log.DebugContext(ctx, "storage "+operation+" link tag",
+		slog.Int64("chat_id", chatID),
+		slog.String("url", urlStr),
+		slog.String("tag", tag),
+	)
+
+	s.log.DebugContext(ctx, "storage "+operation+" link tag: lookup link by url", slog.String("url", urlStr))
+	dbLink, err := getLinkByURL(ctx, s.queries, urlStr)
+	if err != nil {
+		s.log.ErrorContext(ctx, "storage "+operation+" link tag: lookup link failed",
+			slog.String("url", urlStr),
+			slog.Any("error", err),
+		)
+		return err
+	}
+	s.log.DebugContext(ctx, "storage "+operation+" link tag: link resolved",
+		slog.Int64("link_id", dbLink.ID),
+		slog.String("resolved_url", dbLink.Url),
+	)
+
+	s.log.DebugContext(ctx, "storage "+operation+" link tag: check chat-link relation",
+		slog.Int64("chat_id", chatID),
+		slog.Int64("link_id", dbLink.ID),
+	)
+	exists, err := chatLinkExists(ctx, s.queries, chatID, dbLink.ID)
+	if err != nil {
+		s.log.ErrorContext(ctx, "storage "+operation+" link tag: chat-link check failed",
+			slog.Int64("chat_id", chatID),
+			slog.Int64("link_id", dbLink.ID),
+			slog.Any("error", err),
+		)
+		return err
+	}
+	if !exists {
+		s.log.DebugContext(ctx, "storage "+operation+" link tag: chat-link relation not found",
+			slog.Int64("chat_id", chatID),
+			slog.Int64("link_id", dbLink.ID),
+		)
+		return srgerror.ErrLinkNotFound
+	}
+
+	stage := "create tag"
+	if operation == "remove" {
+		stage = "delete tag"
+	}
+
+	s.log.DebugContext(ctx, "storage "+operation+" link tag: "+stage,
+		slog.Int64("chat_id", chatID),
+		slog.Int64("link_id", dbLink.ID),
+		slog.String("tag", tag),
+	)
+	if err = apply(ctx, s.queries, chatID, dbLink.ID, tag); err != nil {
+		s.log.ErrorContext(ctx, "storage "+operation+" link tag: "+stage+" failed",
+			slog.Int64("chat_id", chatID),
+			slog.Int64("link_id", dbLink.ID),
+			slog.String("tag", tag),
+			slog.Any("error", err),
+		)
+		return err
+	}
+
+	s.log.DebugContext(ctx, "storage "+operation+" link tag: success",
+		slog.Int64("chat_id", chatID),
+		slog.Int64("link_id", dbLink.ID),
+		slog.String("tag", tag),
+	)
 
 	return nil
 }
