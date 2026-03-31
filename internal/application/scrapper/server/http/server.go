@@ -155,6 +155,12 @@ func (s *Server) LinksTagsPost(ctx context.Context, req *api.AddLinkTagRequest, 
 	)
 
 	if err := s.service.AddLinkTag(ctx, params.TgChatID, req.Link, req.Tag); err != nil {
+		s.log.DebugContext(ctx, "error adding a tag to a link",
+			slog.Any("ERR", err),
+			slog.Int64("chatID", params.TgChatID),
+			slog.String("link", req.Link.String()),
+			slog.String("tag", req.Tag),
+		)
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound):
 			return toNotFound[api.LinksTagsPostNotFound](err), nil
