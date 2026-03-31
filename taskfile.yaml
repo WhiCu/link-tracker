@@ -188,6 +188,29 @@ tasks:
     cmds:
       - docker compose --profile http --profile grpc down -v
 
+  docker:db:up:
+    desc: Start only PostgreSQL in Docker
+    cmds:
+      - docker compose up -d postgres --wait
+
+  docker:db:down:
+    desc: Stop only PostgreSQL container
+    cmds:
+      - docker compose stop postgres
+
+  docker:db:logs:
+    desc: Show PostgreSQL logs
+    cmds:
+      - docker compose logs -f postgres
+
+  docker:db:reset:
+    desc: Recreate PostgreSQL volume and container
+    cmds:
+      - docker compose stop postgres
+      - docker compose rm -f postgres
+      - docker volume rm link-tracker-1_postgres_data
+      - docker compose up -d postgres --wait
+
   docker:logs:
     desc: Show logs for all running containers
     cmds:

@@ -1,12 +1,14 @@
 services:
 
   postgres:
-    image: postgres:18
+    image: postgres:18-alpine
     container_name: link-tracker-postgres
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASS:-postgres}
       POSTGRES_DB: ${DB_NAME:-link-tracker}
+    env_file:
+      - config/.env
     ports:
       - "5432:5432"
     volumes:
@@ -17,6 +19,7 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+    
     networks:
       - link-tracker
 
@@ -35,11 +38,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN}
       CLIENT_TARGET_URL: http://scrapper:8080
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASS: ${DB_PASS:-postgres}
-      DB_NAME: ${DB_NAME:-link-tracker}
+    env_file:
+      - config/.env
     depends_on:
       scrapper:
         condition: service_started
@@ -61,15 +61,11 @@ services:
       PATH_CONFIG: /src/config/scrapper.yaml
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CLIENT_TARGET_URL: http://bot:8081
-      SERVER_PORT: "8080"
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       STACKOVERFLOW_TOKEN: ${STACKOVERFLOW_TOKEN:-}
       DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASS: ${DB_PASS:-postgres}
-      DB_NAME: ${DB_NAME:-link-tracker}
-      DB_MIGRATIONS_DIR: /src/migrations
+    env_file:
+      - config/.env
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,12 +88,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN}
       CLIENT_TARGET_URL: http://scrapper-grpc:8080
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASS: ${DB_PASS:-postgres}
-      DB_NAME: ${DB_NAME:-link-tracker}
-
+    env_file:
+      - config/.env
     depends_on:
       scrapper-grpc:
         condition: service_started
@@ -119,15 +111,12 @@ services:
       PATH_CONFIG: /src/config/scrapper.yaml
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CLIENT_TARGET_URL: http://bot-grpc:8081
-      SERVER_PORT: "8080"
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       STACKOVERFLOW_TOKEN: ${STACKOVERFLOW_TOKEN:-}
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASS: ${DB_PASS:-postgres}
-      DB_NAME: ${DB_NAME:-link-tracker}
       DB_MIGRATIONS_DIR: /src/migrations
+      DB_HOST: postgres
+    env_file:
+      - config/.env
     depends_on:
       postgres:
         condition: service_healthy
