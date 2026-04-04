@@ -22,6 +22,7 @@ type Storage struct {
 }
 
 var _ service.Storage = (*Storage)(nil)
+var _ service.SchedulerStorage = (*Storage)(nil)
 
 func NewStorage(log *slog.Logger) *Storage {
 	return &Storage{
@@ -59,13 +60,13 @@ func (s *Storage) RemoveChat(_ context.Context, chatID int64) error {
 }
 
 // ChatExists implements [service.Storage]
-func (s *Storage) ChatExists(_ context.Context, chatID int64) bool {
+func (s *Storage) ChatExists(_ context.Context, chatID int64) (bool, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	_, exists := s.chats[chatID]
 
-	return exists
+	return exists, nil
 }
 
 // GetLinks implements [service.Storage]
@@ -98,7 +99,7 @@ func (s *Storage) AddLink(_ context.Context, chatID int64, link domain.Link) (*d
 
 	key := link.URL.String()
 
-	if _, exists := links[key]; exists {
+	if _, linkExists := links[key]; linkExists {
 		return nil, srgerror.ErrLinkAlreadyExists
 	}
 
@@ -130,25 +131,8 @@ func (s *Storage) RemoveLink(_ context.Context, chatID int64, linkURL url.URL) (
 	return &link, nil
 }
 
-// GetAllChatLinks implements [service.Storage]
-func (s *Storage) GetAllChatLinks(_ context.Context) (map[int64][]domain.Link, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	result := make(map[int64][]domain.Link, len(s.chats))
-	for chatID, links := range s.chats {
-		chatLinks := make([]domain.Link, 0, len(links))
-		for _, l := range links {
-			chatLinks = append(chatLinks, l)
-		}
-		result[chatID] = chatLinks
-	}
-
-	return result, nil
-}
-
-// UpdateLinkLastChecked implements [service.Storage]
-func (s *Storage) UpdateLinkLastChecked(_ context.Context, chatID int64, linkURL url.URL, at time.Time) error {
+// AddLinkTag implements [storage.Backend]
+func (s *Storage) AddLinkTag(_ context.Context, chatID int64, linkURL url.URL, tag string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -158,14 +142,111 @@ func (s *Storage) UpdateLinkLastChecked(_ context.Context, chatID int64, linkURL
 	}
 
 	key := linkURL.String()
-
 	link, exists := links[key]
 	if !exists {
 		return srgerror.ErrLinkNotFound
 	}
 
-	link.LastCheckedAt = at
+	for _, existingTag := range link.Tags {
+		if existingTag == tag {
+			return srgerror.ErrTagAlreadyExists
+		}
+	}
+
+	link.Tags = append(link.Tags, tag)
 	links[key] = link
+
+	return nil
+}
+
+// RemoveLinkTag implements [storage.Backend]
+func (s *Storage) RemoveLinkTag(_ context.Context, chatID int64, linkURL url.URL, tag string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	links, exists := s.chats[chatID]
+	if !exists {
+		return srgerror.ErrChatNotFound
+	}
+
+	key := linkURL.String()
+	link, exists := links[key]
+	if !exists {
+		return srgerror.ErrLinkNotFound
+	}
+
+	index := -1
+	for i, existingTag := range link.Tags {
+		if existingTag == tag {
+			index = i
+			break
+		}
+	}
+	if index == -1 {
+		return srgerror.ErrTagNotFound
+	}
+
+	link.Tags = append(link.Tags[:index], link.Tags[index+1:]...)
+	links[key] = link
+
+	return nil
+}
+
+// GetLinksToCheck implements [service.SchedulerStorage]
+func (s *Storage) GetLinksToCheck(_ context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error {
+	s.mu.RLock()
+	result := make(map[int64][]domain.Link)
+	count := 0
+	for chatID, links := range s.chats {
+		chatLinks := make([]domain.Link, 0, len(links))
+		for _, l := range links {
+			chatLinks = append(chatLinks, l)
+		}
+		if len(chatLinks) > 0 {
+			result[chatID] = chatLinks
+			count += len(chatLinks)
+
+			if pageSize > 0 && count >= pageSize {
+				s.mu.RUnlock()
+				if err := fn(result); err != nil {
+					return err
+				}
+				s.mu.RLock()
+				result = make(map[int64][]domain.Link)
+				count = 0
+			}
+		}
+	}
+	s.mu.RUnlock()
+
+	if len(result) == 0 {
+		return nil
+	}
+
+	return fn(result)
+}
+
+// UpdateLinkLastChecked implements [service.SchedulerStorage]
+func (s *Storage) UpdateLinkLastChecked(_ context.Context, linkURL url.URL) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	key := linkURL.String()
+	updated := false
+	now := time.Now()
+	for chatID, links := range s.chats {
+		link, exists := links[key]
+		if !exists {
+			continue
+		}
+		link.LastCheckedAt = now
+		links[key] = link
+		s.chats[chatID] = links
+		updated = true
+	}
+	if !updated {
+		return srgerror.ErrLinkNotFound
+	}
 
 	return nil
 }

@@ -8,27 +8,28 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/mock"
+	"github.com/whicu-modules/logger"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service/mocks"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
 
 	. "github.com/smartystreets/goconvey/convey"
 )
 
-func newSchedulerWithMocks(t *testing.T) (*Scheduler, *mocks.Storage, *mocks.Client, *mocks.LinkChecker) {
+func newSchedulerWithMocks(t *testing.T) (*Scheduler, *mocks.SchedulerStorage, *mocks.Client, *mocks.LinkChecker) {
 	t.Helper()
-	store := mocks.NewStorage(t)
+	store := mocks.NewSchedulerStorage(t)
 	mockClient := mocks.NewClient(t)
 	checker := mocks.NewLinkChecker(t)
 	sched := &Scheduler{
+		ctx:     t.Context(),
 		storage: store,
 		checker: checker,
 		client:  mockClient,
 		log:     logger.NewNOPSlog(),
-		cfg:     config.SchedulerConfig{ClientTimeout: 10 * time.Second},
+		cfg:     config.SchedulerConfig{ClientTimeout: 10 * time.Second, PageSize: 100},
 	}
 	return sched, store, mockClient, checker
 }
@@ -45,13 +46,16 @@ func TestSchedulerTask(t *testing.T) {
 			}
 			checkResult := &client.CheckResult{Updated: true, UpdatedAt: time.Now(), Description: "New commit"}
 
-			store.EXPECT().GetAllChatLinks(mock.Anything).Return(chatLinks, nil)
+			store.EXPECT().GetLinksToCheck(mock.Anything, 100, mock.Anything).
+				RunAndReturn(func(_ context.Context, _ int, fn func(map[int64][]domain.Link) error) error {
+					return fn(chatLinks)
+				})
 			checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).Return(checkResult, nil)
-			store.EXPECT().UpdateLinkLastChecked(mock.Anything, int64(1), *githubURL, mock.Anything).Return(nil)
+			store.EXPECT().UpdateLinkLastChecked(mock.Anything, *githubURL).Return(nil)
 
 			var capturedUpdates []domain.LinkUpdate
 			mockClient.EXPECT().SendUpdate(mock.Anything, mock.Anything).
-				RunAndReturn(func(ctx context.Context, update domain.LinkUpdate) error {
+				RunAndReturn(func(_ context.Context, update domain.LinkUpdate) error {
 					capturedUpdates = append(capturedUpdates, update)
 					return nil
 				})
@@ -70,7 +74,10 @@ func TestSchedulerTask(t *testing.T) {
 			}
 			checkResult := &client.CheckResult{Updated: false}
 
-			store.EXPECT().GetAllChatLinks(mock.Anything).Return(chatLinks, nil)
+			store.EXPECT().GetLinksToCheck(mock.Anything, 100, mock.Anything).
+				RunAndReturn(func(_ context.Context, _ int, fn func(map[int64][]domain.Link) error) error {
+					return fn(chatLinks)
+				})
 			checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).Return(checkResult, nil)
 
 			sched.task()
@@ -87,7 +94,10 @@ func TestSchedulerTask(t *testing.T) {
 					1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
 				}
 
-				store.EXPECT().GetAllChatLinks(mock.Anything).Return(chatLinks, nil)
+				store.EXPECT().GetLinksToCheck(mock.Anything, 100, mock.Anything).
+					RunAndReturn(func(_ context.Context, _ int, fn func(map[int64][]domain.Link) error) error {
+						return fn(chatLinks)
+					})
 				checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).
 					Return(nil, context.DeadlineExceeded)
 
@@ -102,7 +112,10 @@ func TestSchedulerTask(t *testing.T) {
 					1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
 				}
 
-				store.EXPECT().GetAllChatLinks(mock.Anything).Return(chatLinks, nil)
+				store.EXPECT().GetLinksToCheck(mock.Anything, 100, mock.Anything).
+					RunAndReturn(func(_ context.Context, _ int, fn func(map[int64][]domain.Link) error) error {
+						return fn(chatLinks)
+					})
 				checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).
 					Return(nil, errors.New("HTTP 403 Forbidden"))
 
@@ -124,13 +137,16 @@ func TestSchedulerTask(t *testing.T) {
 			}
 			checkResult := &client.CheckResult{Updated: true, UpdatedAt: updateTime, Description: "Update"}
 
-			store.EXPECT().GetAllChatLinks(mock.Anything).Return(chatLinks, nil)
+			store.EXPECT().GetLinksToCheck(mock.Anything, 100, mock.Anything).
+				RunAndReturn(func(_ context.Context, _ int, fn func(map[int64][]domain.Link) error) error {
+					return fn(chatLinks)
+				})
 			checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).Return(checkResult, nil)
-			store.EXPECT().UpdateLinkLastChecked(mock.Anything, int64(1), *githubURL, mock.Anything).Return(nil)
+			store.EXPECT().UpdateLinkLastChecked(mock.Anything, *githubURL).Return(nil)
 
 			var capturedUpdates []domain.LinkUpdate
 			mockClient.EXPECT().SendUpdate(mock.Anything, mock.Anything).
-				RunAndReturn(func(ctx context.Context, update domain.LinkUpdate) error {
+				RunAndReturn(func(_ context.Context, update domain.LinkUpdate) error {
 					capturedUpdates = append(capturedUpdates, update)
 					return nil
 				})

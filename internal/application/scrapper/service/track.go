@@ -9,20 +9,23 @@ import (
 )
 
 func (s *Scheduler) task() {
-	ctx, cancel := context.WithTimeout(context.Background(), s.cfg.ClientTimeout)
+	ctx, cancel := context.WithTimeout(s.ctx, s.cfg.ClientTimeout)
 	defer cancel()
+	page := s.cfg.PageSize
 	s.log.Debug("scheduler: checking links for updates")
 
-	chatLinks, err := s.storage.GetAllChatLinks(ctx)
+	err := s.storage.GetLinksToCheck(ctx, page, func(chatLinks map[int64][]domain.Link) error {
+		urlMap := s.groupLinksByURL(chatLinks)
+
+		for _, t := range urlMap {
+			s.processTracked(ctx, t)
+		}
+
+		return nil
+	})
 	if err != nil {
 		s.log.Error("scheduler: failed to get tracked links", slog.Any("error", err))
 		return
-	}
-
-	urlMap := s.groupLinksByURL(chatLinks)
-
-	for _, t := range urlMap {
-		s.processTracked(ctx, t)
 	}
 
 	s.log.Debug("scheduler: check complete")
@@ -92,15 +95,15 @@ func (s *Scheduler) processTracked(ctx context.Context, t *tracked) {
 		TgChatIDs:   chatIDsToNotify,
 	}
 
-	if err := s.client.SendUpdate(ctx, update); err != nil {
+	if sendErr := s.client.SendUpdate(ctx, update); sendErr != nil {
 		s.log.Error("scheduler: send update failed",
 			slog.String("url", url.String()),
-			slog.Any("error", err),
+			slog.Any("error", sendErr),
 		)
 		return
 	}
 
-	s.updateLastChecked(ctx, t, chatIDsToNotify)
+	s.updateLastChecked(ctx, t)
 }
 
 func (s *Scheduler) filterChatsToNotify(t *tracked, updatedAt time.Time) []int64 {
@@ -113,16 +116,12 @@ func (s *Scheduler) filterChatsToNotify(t *tracked, updatedAt time.Time) []int64
 	return chatIDs
 }
 
-func (s *Scheduler) updateLastChecked(ctx context.Context, t *tracked, chatIDs []int64) {
-	now := time.Now()
+func (s *Scheduler) updateLastChecked(ctx context.Context, t *tracked) {
 	url := t.link.URL
-	for _, chatID := range chatIDs {
-		if err := s.storage.UpdateLinkLastChecked(ctx, chatID, url, now); err != nil {
-			s.log.Error("scheduler: update last checked failed",
-				slog.String("url", url.String()),
-				slog.Int64("chatID", chatID),
-				slog.Any("error", err),
-			)
-		}
+	if err := s.storage.UpdateLinkLastChecked(ctx, url); err != nil {
+		s.log.Error("scheduler: update last checked failed",
+			slog.String("url", url.String()),
+			slog.Any("error", err),
+		)
 	}
 }

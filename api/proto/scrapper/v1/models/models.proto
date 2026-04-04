@@ -28,6 +28,16 @@ message RemoveLinkRequest {
   string link = 1 [(buf.validate.field).string.uri = true];
 }
 
+message AddLinkTagRequest {
+  string link = 1 [(buf.validate.field).string.uri = true];
+  string tag = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message RemoveLinkTagRequest {
+  string link = 1 [(buf.validate.field).string.uri = true];
+  string tag = 2 [(buf.validate.field).string.min_len = 1];
+}
+
 message ApiErrorResponse {
   string description = 1;
   string code = 2;

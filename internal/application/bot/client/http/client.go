@@ -39,7 +39,7 @@ func (c *Client) RegisterChat(ctx context.Context, chatID int64) error {
 		if errors.As(err, &netErr) {
 			return clienterror.ErrNetwork
 		}
-		return fmt.Errorf("failed to register chat")
+		return errors.New("failed to register chat")
 	}
 
 	switch res := res.(type) {
@@ -161,10 +161,67 @@ func (c *Client) DeleteLink(ctx context.Context, chatID int64, link url.URL) (*d
 	}
 }
 
+func (c *Client) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	req := &api.AddLinkTagRequest{
+		Link: linkURL,
+		Tag:  tag,
+	}
+	res, err := c.scrapper.LinksTagsPost(ctx, req, api.LinksTagsPostParams{TgChatID: chatID})
+	if err != nil {
+		c.log.Error("failed to add link tag", slog.Any("error", err))
+		var netErr net.Error
+		if errors.As(err, &netErr) {
+			return clienterror.ErrNetwork
+		}
+		return fmt.Errorf("add link tag: %w", err)
+	}
+
+	switch res := res.(type) {
+	case *api.LinksTagsPostOK:
+		return nil
+	case *api.LinksTagsPostConflict:
+		return clienterror.ErrTagAlreadyExists
+	case *api.LinksTagsPostNotFound:
+		return clienterror.ErrLinkNotFound
+	case *api.LinksTagsPostBadRequest:
+		return fmt.Errorf("bad request: %s", api.ApiErrorResponse(*res).Description.Or("unknown"))
+	default:
+		return fmt.Errorf("unexpected response: %T", res)
+	}
+}
+
+func (c *Client) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	req := &api.RemoveLinkTagRequest{
+		Link: linkURL,
+		Tag:  tag,
+	}
+	res, err := c.scrapper.LinksTagsDelete(ctx, req, api.LinksTagsDeleteParams{TgChatID: chatID})
+	if err != nil {
+		c.log.Error("failed to remove link tag", slog.Any("error", err))
+		var netErr net.Error
+		if errors.As(err, &netErr) {
+			return clienterror.ErrNetwork
+		}
+		return fmt.Errorf("remove link tag: %w", err)
+	}
+
+	switch res := res.(type) {
+	case *api.LinksTagsDeleteOK:
+		return nil
+	case *api.LinksTagsDeleteNotFound:
+		return clienterror.ErrTagNotFound
+	case *api.LinksTagsDeleteBadRequest:
+		return fmt.Errorf("bad request: %s", api.ApiErrorResponse(*res).Description.Or("unknown"))
+	default:
+		return fmt.Errorf("unexpected response: %T", res)
+	}
+}
+
 func apiLinkToDomain(l api.LinkResponse) domain.Link {
 	return domain.Link{
-		ID:   l.ID.Or(0),
-		URL:  l.URL.Value,
-		Tags: l.Tags,
+		ID:      l.ID.Or(0),
+		URL:     l.URL.Value,
+		Tags:    l.Tags,
+		Filters: l.Filters,
 	}
 }

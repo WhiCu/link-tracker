@@ -1,165 +1,120 @@
 package scrapper
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 
+	loadconf "github.com/whicu-modules/config"
+	"github.com/whicu-modules/logger"
 	grpcclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/grpc"
 	client "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/http"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage"
+	storclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage"
 	grpcserver "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/grpc"
 	server "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
+	infstorage "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage"
 	pkgclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
 	"go.uber.org/fx"
 )
 
-var HTTPModule = fx.Module(
-	"scrapper",
-	fx.Decorate(func(log *slog.Logger) *slog.Logger {
-		return log.With(slog.String("module", "scrapper")).WithGroup("scrapper")
-	}),
+func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
+	c, err := client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	if err != nil {
+		return nil, fmt.Errorf("create http client: %w", err)
+	}
 
-	fx.Provide(func(cfg *config.ScrapperConfig) config.ScrapperServiceConfig {
-		return cfg.ScrapperService
-	}),
-	fx.Provide(func(cfg config.ScrapperServiceConfig) config.ServerConfig {
-		return cfg.Server
-	}),
+	return c, nil
+}
 
-	fx.Module("client",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("client")
-		}),
-		fx.Provide(func(cfg config.ScrapperServiceConfig) config.ClientConfig {
-			return cfg.Client
-		}),
+func provideGRPCClient(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
+	c, err := grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	if err != nil {
+		return nil, fmt.Errorf("create grpc client: %w", err)
+	}
+
+	return c, nil
+}
+
+func provideLinkChecker(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkgclient.Client {
+	httpClient := &http.Client{Timeout: cfg.Client.Timeout}
+	return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log, httpClient)
+}
+
+func clientModule(clientProvider any) fx.Option {
+	return fx.Module(
+		"client",
+		logger.NewSubLogger("client"),
+		loadconf.NewSubConfig[config.ScrapperServiceConfig, config.ClientConfig](),
 		fx.Provide(
 			fx.Annotate(
-				func(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
-					return client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
-				},
+				clientProvider,
 				fx.As(new(service.Client)),
 			),
 		),
-	), // Client
+	)
+}
 
-	fx.Module("storage",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("storage")
-		}),
+func storageModule() fx.Option {
+	return fx.Module(
+		"storage",
+		logger.NewSubLogger("storage"),
+		fx.Provide(infstorage.NewStorage),
+		fx.Provide(storclient.NewStorage),
 		fx.Provide(
 			fx.Annotate(
-				storage.NewStorage,
-				fx.As(new(service.Storage)),
+				func(s *storclient.Storage) service.Storage { return s },
+			),
+			fx.Annotate(
+				func(s *storclient.Storage) service.SchedulerStorage { return s },
 			),
 		),
-	), // Storage
+	)
+}
 
-	fx.Module("checker",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("checker")
-		}),
-
+func checkerModule() fx.Option {
+	return fx.Module(
+		"checker",
+		logger.NewSubLogger("checker"),
 		fx.Provide(
 			fx.Annotate(
-				func(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkgclient.Client {
-					client := &http.Client{Timeout: 10 * time.Second} // TODO: добавить конфигурирование таймаута
-					return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log, client)
-				},
+				provideLinkChecker,
 				fx.As(new(service.LinkChecker)),
 			),
 		),
-	), // LinkChecker
+	)
+}
 
-	fx.Module("service",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("service")
-		}),
+func serviceModule(serviceAs any) fx.Option {
+	return fx.Module(
+		"service",
+		logger.NewSubLogger("service"),
 		fx.Provide(
 			fx.Annotate(
 				service.New,
-				fx.As(new(server.Service)),
+				fx.As(serviceAs),
 			),
 		),
-	), // Service
+	)
+}
 
-	fx.Provide(server.New), // Server
-	fx.Invoke(New),
-)
+func makeModule(clientProvider any, serviceAs any, serverProvider any) fx.Option {
+	return fx.Module(
+		"scrapper",
+		logger.NewSubLogger("scrapper"),
+		loadconf.NewSubConfig[config.ScrapperConfig, config.ScrapperServiceConfig](),
+		loadconf.NewSubConfig[config.ScrapperServiceConfig, config.ServerConfig](),
+		loadconf.NewSubConfig[config.ScrapperConfig, config.StorageConfig](),
+		clientModule(clientProvider),
+		storageModule(),
+		checkerModule(),
+		serviceModule(serviceAs),
+		fx.Provide(serverProvider),
+		fx.Invoke(New),
+	)
+}
 
-var GRPCModule = fx.Module(
-	"scrapper",
-	fx.Decorate(func(log *slog.Logger) *slog.Logger {
-		return log.With(slog.String("module", "scrapper")).WithGroup("scrapper")
-	}),
+var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New)
 
-	fx.Provide(func(cfg *config.ScrapperConfig) config.ScrapperServiceConfig {
-		return cfg.ScrapperService
-	}),
-	fx.Provide(func(cfg config.ScrapperServiceConfig) config.ServerConfig {
-		return cfg.Server
-	}),
-
-	fx.Module("client",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("client")
-		}),
-		fx.Provide(func(cfg config.ScrapperServiceConfig) config.ClientConfig {
-			return cfg.Client
-		}),
-		fx.Provide(
-			fx.Annotate(
-				func(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
-					return grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
-				},
-				fx.As(new(service.Client)),
-			),
-		),
-	), // Client
-
-	fx.Module("storage",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("storage")
-		}),
-		fx.Provide(
-			fx.Annotate(
-				storage.NewStorage,
-				fx.As(new(service.Storage)),
-			),
-		),
-	), // Storage
-
-	fx.Module("checker",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("checker")
-		}),
-
-		fx.Provide(
-			fx.Annotate(
-				func(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkgclient.Client {
-					client := &http.Client{Timeout: 10 * time.Second} // TODO: добавить конфигурирование таймаута
-					return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log, client)
-				},
-				fx.As(new(service.LinkChecker)),
-			),
-		),
-	), // LinkChecker
-
-	fx.Module("service",
-		fx.Decorate(func(log *slog.Logger) *slog.Logger {
-			return log.WithGroup("service")
-		}),
-		fx.Provide(
-			fx.Annotate(
-				service.New,
-				fx.As(new(grpcserver.Service)),
-			),
-		),
-	), // Service
-
-	fx.Provide(grpcserver.New), // Server
-	fx.Invoke(New),
-)
+var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New)

@@ -27,6 +27,7 @@ generate:
     enabled: true
     disable:
       - module: github.com/googleapis/googleapis
+      - module: github.com/bufbuild/protovalidate
     override:
       - file_option: go_package_prefix
         value: gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go

@@ -179,6 +179,116 @@ func decodeLinksPostParams(args [0]string, argsEscaped bool, r *http.Request) (p
 	return params, nil
 }
 
+// LinksTagsDeleteParams is parameters of DELETE /links/tags operation.
+type LinksTagsDeleteParams struct {
+	TgChatID int64
+}
+
+func unpackLinksTagsDeleteParams(packed middleware.Parameters) (params LinksTagsDeleteParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "Tg-Chat-Id",
+			In:   "header",
+		}
+		params.TgChatID = packed[key].(int64)
+	}
+	return params
+}
+
+func decodeLinksTagsDeleteParams(args [0]string, argsEscaped bool, r *http.Request) (params LinksTagsDeleteParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: Tg-Chat-Id.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Tg-Chat-Id",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.TgChatID = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Tg-Chat-Id",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// LinksTagsPostParams is parameters of POST /links/tags operation.
+type LinksTagsPostParams struct {
+	TgChatID int64
+}
+
+func unpackLinksTagsPostParams(packed middleware.Parameters) (params LinksTagsPostParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "Tg-Chat-Id",
+			In:   "header",
+		}
+		params.TgChatID = packed[key].(int64)
+	}
+	return params
+}
+
+func decodeLinksTagsPostParams(args [0]string, argsEscaped bool, r *http.Request) (params LinksTagsPostParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: Tg-Chat-Id.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Tg-Chat-Id",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.TgChatID = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Tg-Chat-Id",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // TgChatIDDeleteParams is parameters of DELETE /tg-chat/{id} operation.
 type TgChatIDDeleteParams struct {
 	ID int64

@@ -9,11 +9,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/whicu-modules/logger"
 	api "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/bot/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/http/mocks"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
 
 	. "github.com/smartystreets/goconvey/convey"
 	"github.com/stretchr/testify/mock"
@@ -34,6 +34,7 @@ func jsonBody(v any) *bytes.Reader {
 }
 
 func TestBotHTTPServer(t *testing.T) {
+	ctx := t.Context()
 	Convey("Bot HTTP Server", t, func() {
 		svc := mocks.NewService(t)
 		server := newTestServer(t, svc)
@@ -134,7 +135,7 @@ func TestBotHTTPServer(t *testing.T) {
 			Convey("Возвращает 400 с JSON ошибкой", func() {
 				w := httptest.NewRecorder()
 				r := httptest.NewRequest(http.MethodPost, "/updates", nil)
-				HandleError(context.Background(), w, r, errors.New("test error"))
+				HandleError(ctx, w, r, errors.New("test error"))
 
 				So(w.Code, ShouldEqual, http.StatusBadRequest)
 				So(w.Header().Get("Content-Type"), ShouldEqual, "application/json")

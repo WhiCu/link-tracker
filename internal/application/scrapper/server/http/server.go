@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -20,6 +21,8 @@ type Service interface {
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link url.URL, tags, filters []string) (*domain.Link, error)
 	RemoveLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
+	AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
+	RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
 }
 
 type Server struct {
@@ -37,10 +40,8 @@ func (s *Server) TgChatIDPost(ctx context.Context, params api.TgChatIDPostParams
 		switch {
 		case errors.Is(err, srverror.ErrChatAlreadyExists):
 			return toConflict[api.TgChatIDPostConflict](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.TgChatIDPostBadRequest](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("register chat: %w", err)
 		}
 	}
 
@@ -55,10 +56,8 @@ func (s *Server) TgChatIDDelete(ctx context.Context, params api.TgChatIDDeletePa
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound):
 			return toNotFound[api.TgChatIDDeleteNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.TgChatIDDeleteBadRequest](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("delete chat: %w", err)
 		}
 	}
 
@@ -74,10 +73,8 @@ func (s *Server) LinksGet(ctx context.Context, params api.LinksGetParams) (api.L
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound):
 			return toNotFound[api.LinksGetNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID):
-		// 	return toBadRequest[api.LinksGetBadRequest](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("get links: %w", err)
 		}
 	}
 
@@ -113,10 +110,8 @@ func (s *Server) LinksPost(ctx context.Context, req *api.AddLinkRequest, params 
 			return toConflict[api.LinksPostConflict](err), nil
 		case errors.Is(err, srverror.ErrHostNotSupported):
 			return toBadRequest[api.LinksPostBadRequest](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID), errors.Is(err, srverror.ErrInvalidLink):
-		// 	return toBadRequest[api.LinksPostBadRequest](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("add link: %w", err)
 		}
 	}
 
@@ -141,16 +136,9 @@ func (s *Server) LinksDelete(ctx context.Context, req *api.RemoveLinkRequest, pa
 		switch {
 		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound):
 			return toNotFound[api.LinksDeleteNotFound](err), nil
-		// case errors.Is(err, srverror.ErrInvalidChatID), errors.Is(err, srverror.ErrInvalidLink):
-		// 	return toBadRequest[api.LinksDeleteBadRequest](err), nil
 		default:
-			return nil, err
+			return nil, fmt.Errorf("remove link: %w", err)
 		}
-		// return toBadRequest[api.LinksDeleteBadRequest](err), nil
-		// FIXME: если правильно понял ogen, то в случае ошибки сервера он должен вернуть 500, а не 400
-		// поэтому я не стал использовать toBadRequest, который возвращает 400, а просто вернул ошибку, чтобы ogen сгенерировал 500
-		// Вполне возможно что я сделал это не так как нужно
-		// return nil, err
 	}
 
 	resp := domainLinkToAPI(*link)
@@ -158,12 +146,60 @@ func (s *Server) LinksDelete(ctx context.Context, req *api.RemoveLinkRequest, pa
 	return &resp, nil
 }
 
+// LinksTagsPost implements [api.Handler]
+func (s *Server) LinksTagsPost(ctx context.Context, req *api.AddLinkTagRequest, params api.LinksTagsPostParams) (api.LinksTagsPostRes, error) {
+	s.log.DebugContext(ctx, "adding tag to link",
+		slog.Int64("chatID", params.TgChatID),
+		slog.String("link", req.Link.String()),
+		slog.String("tag", req.Tag),
+	)
+
+	if err := s.service.AddLinkTag(ctx, params.TgChatID, req.Link, req.Tag); err != nil {
+		s.log.DebugContext(ctx, "error adding a tag to a link",
+			slog.Any("ERR", err),
+			slog.Int64("chatID", params.TgChatID),
+			slog.String("link", req.Link.String()),
+			slog.String("tag", req.Tag),
+		)
+		switch {
+		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound):
+			return toNotFound[api.LinksTagsPostNotFound](err), nil
+		case errors.Is(err, srverror.ErrTagAlreadyExists):
+			return toConflict[api.LinksTagsPostConflict](err), nil
+		default:
+			return nil, fmt.Errorf("add link tag: %w", err)
+		}
+	}
+
+	return toOK[api.LinksTagsPostOK](), nil
+}
+
+// LinksTagsDelete implements [api.Handler]
+func (s *Server) LinksTagsDelete(ctx context.Context, req *api.RemoveLinkTagRequest, params api.LinksTagsDeleteParams) (api.LinksTagsDeleteRes, error) {
+	s.log.DebugContext(ctx, "removing tag from link",
+		slog.Int64("chatID", params.TgChatID),
+		slog.String("link", req.Link.String()),
+		slog.String("tag", req.Tag),
+	)
+
+	if err := s.service.RemoveLinkTag(ctx, params.TgChatID, req.Link, req.Tag); err != nil {
+		switch {
+		case errors.Is(err, srverror.ErrChatNotFound), errors.Is(err, srverror.ErrLinkNotFound), errors.Is(err, srverror.ErrTagNotFound):
+			return toNotFound[api.LinksTagsDeleteNotFound](err), nil
+		default:
+			return nil, fmt.Errorf("remove link tag: %w", err)
+		}
+	}
+
+	return toOK[api.LinksTagsDeleteOK](), nil
+}
+
 // New creates an [*http.Server]
 func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Server, error) {
 	srv := &Server{log: log, service: service}
 	handler, err := api.NewServer(srv, api.WithErrorHandler(HandleError))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create scrapper http server: %w", err)
 	}
 
 	return &http.Server{
@@ -172,7 +208,7 @@ func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Serv
 	}, nil
 }
 
-func HandleError(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+func HandleError(_ context.Context, w http.ResponseWriter, _ *http.Request, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
 
@@ -184,5 +220,5 @@ func HandleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 
 	enc := jx.GetEncoder()
 	resp.Encode(enc)
-	w.Write(enc.Bytes())
+	_, _ = w.Write(enc.Bytes())
 }

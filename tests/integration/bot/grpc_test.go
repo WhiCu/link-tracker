@@ -1,7 +1,6 @@
 package bot
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"net/http/httptest"
@@ -51,7 +50,7 @@ func setupBotGRPC(t *testing.T) *grpcBotTestEnv {
 // Убедитесь, что ответ - 200 OK.
 func TestGRPCBotSendUpdate_ValidRequest(t *testing.T) {
 	env := setupBotGRPC(t)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	Convey("Тест 1: Корректный запрос к сервису Бота", t, func() {
 		_, err := env.botClient.SendUpdate(ctx, connect.NewRequest(&botv1.SendUpdateRequest{
@@ -81,7 +80,7 @@ func TestGRPCBotSendUpdate_ValidRequest(t *testing.T) {
 // Убедитесь, что ответ — не 200 OK (например, 400 Bad Request).
 func TestGRPCBotSendUpdate_InvalidRequest(t *testing.T) {
 	env := setupBotGRPC(t)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	Convey("Тест 2: Некорректный запрос к сервису Бота", t, func() {
 

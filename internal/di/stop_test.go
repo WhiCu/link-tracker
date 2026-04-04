@@ -44,13 +44,13 @@ type fakeShutdowner struct {
 	called bool
 }
 
-func (f *fakeShutdowner) Shutdown(opts ...fx.ShutdownOption) error {
+func (f *fakeShutdowner) Shutdown(_ ...fx.ShutdownOption) error {
 	f.called = true
 	return nil
 }
 
 type fakeShutdownerErr struct{}
 
-func (f *fakeShutdownerErr) Shutdown(opts ...fx.ShutdownOption) error {
+func (f *fakeShutdownerErr) Shutdown(_ ...fx.ShutdownOption) error {
 	return errors.New("shutdown failed")
 }

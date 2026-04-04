@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"errors"
 	"net/http/httptest"
 	"net/url"
@@ -15,10 +14,10 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/grpc/mocks"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
 
 	. "github.com/smartystreets/goconvey/convey"
 	"github.com/stretchr/testify/mock"
+	"github.com/whicu-modules/logger"
 )
 
 func newGRPCTestServer(t *testing.T, svc *mocks.Service) (*httptest.Server, v1serviceconnect.ScrapperServiceClient) {
@@ -37,17 +36,18 @@ func newGRPCTestServer(t *testing.T, svc *mocks.Service) (*httptest.Server, v1se
 
 func TestScrapperGRPCServer(t *testing.T) {
 	githubURL, _ := url.Parse("https://github.com/user/repo")
+	ctx := t.Context()
 
 	Convey("Scrapper gRPC Server", t, func() {
 		svc := mocks.NewService(t)
 		server, client := newGRPCTestServer(t, svc)
-		defer server.Close()
+		t.Cleanup(server.Close)
 
 		Convey("RegisterChat", func() {
 			Convey("Успешная регистрация", func() {
 				svc.EXPECT().RegisterChat(mock.Anything, int64(1)).Return(nil)
 
-				resp, err := client.RegisterChat(context.Background(), connect.NewRequest(&scrapperservice.RegisterChatRequest{
+				resp, err := client.RegisterChat(ctx, connect.NewRequest(&scrapperservice.RegisterChatRequest{
 					Id: 1,
 				}))
 				So(err, ShouldBeNil)
@@ -57,7 +57,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 			Convey("Чат уже существует - AlreadyExists", func() {
 				svc.EXPECT().RegisterChat(mock.Anything, int64(1)).Return(srverror.ErrChatAlreadyExists)
 
-				_, err := client.RegisterChat(context.Background(), connect.NewRequest(&scrapperservice.RegisterChatRequest{
+				_, err := client.RegisterChat(ctx, connect.NewRequest(&scrapperservice.RegisterChatRequest{
 					Id: 1,
 				}))
 				So(err, ShouldNotBeNil)
@@ -67,7 +67,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 			Convey("Неизвестная ошибка - Internal", func() {
 				svc.EXPECT().RegisterChat(mock.Anything, int64(1)).Return(errors.New("unexpected"))
 
-				_, err := client.RegisterChat(context.Background(), connect.NewRequest(&scrapperservice.RegisterChatRequest{
+				_, err := client.RegisterChat(ctx, connect.NewRequest(&scrapperservice.RegisterChatRequest{
 					Id: 1,
 				}))
 				So(err, ShouldNotBeNil)
@@ -79,7 +79,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 			Convey("Успешное удаление", func() {
 				svc.EXPECT().DeleteChat(mock.Anything, int64(1)).Return(nil)
 
-				resp, err := client.DeleteChat(context.Background(), connect.NewRequest(&scrapperservice.DeleteChatRequest{
+				resp, err := client.DeleteChat(ctx, connect.NewRequest(&scrapperservice.DeleteChatRequest{
 					Id: 1,
 				}))
 				So(err, ShouldBeNil)
@@ -89,7 +89,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 			Convey("Чат не найден - NotFound", func() {
 				svc.EXPECT().DeleteChat(mock.Anything, int64(1)).Return(srverror.ErrChatNotFound)
 
-				_, err := client.DeleteChat(context.Background(), connect.NewRequest(&scrapperservice.DeleteChatRequest{
+				_, err := client.DeleteChat(ctx, connect.NewRequest(&scrapperservice.DeleteChatRequest{
 					Id: 1,
 				}))
 				So(err, ShouldNotBeNil)
@@ -102,7 +102,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().GetLinks(mock.Anything, int64(1)).
 					Return([]domain.Link{{ID: 1, URL: *githubURL, Tags: []string{"work"}}}, nil)
 
-				resp, err := client.GetLinks(context.Background(), connect.NewRequest(&scrapperservice.GetLinksRequest{
+				resp, err := client.GetLinks(ctx, connect.NewRequest(&scrapperservice.GetLinksRequest{
 					TgChatId: 1,
 				}))
 				So(err, ShouldBeNil)
@@ -116,7 +116,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().GetLinks(mock.Anything, int64(1)).
 					Return([]domain.Link{}, nil)
 
-				resp, err := client.GetLinks(context.Background(), connect.NewRequest(&scrapperservice.GetLinksRequest{
+				resp, err := client.GetLinks(ctx, connect.NewRequest(&scrapperservice.GetLinksRequest{
 					TgChatId: 1,
 				}))
 				So(err, ShouldBeNil)
@@ -128,7 +128,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().GetLinks(mock.Anything, int64(999)).
 					Return(nil, srverror.ErrChatNotFound)
 
-				_, err := client.GetLinks(context.Background(), connect.NewRequest(&scrapperservice.GetLinksRequest{
+				_, err := client.GetLinks(ctx, connect.NewRequest(&scrapperservice.GetLinksRequest{
 					TgChatId: 999,
 				}))
 				So(err, ShouldNotBeNil)
@@ -141,7 +141,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().AddLink(mock.Anything, int64(1), mock.Anything, []string{"work"}, []string(nil)).
 					Return(&domain.Link{ID: 1, URL: *githubURL, Tags: []string{"work"}}, nil)
 
-				resp, err := client.AddLink(context.Background(), connect.NewRequest(&scrapperservice.AddLinkRequest{
+				resp, err := client.AddLink(ctx, connect.NewRequest(&scrapperservice.AddLinkRequest{
 					TgChatId: 1,
 					Link: &scrappermodels.AddLinkRequest{
 						Link: "https://github.com/user/repo",
@@ -158,7 +158,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().AddLink(mock.Anything, int64(999), mock.Anything, mock.Anything, mock.Anything).
 					Return(nil, srverror.ErrChatNotFound)
 
-				_, err := client.AddLink(context.Background(), connect.NewRequest(&scrapperservice.AddLinkRequest{
+				_, err := client.AddLink(ctx, connect.NewRequest(&scrapperservice.AddLinkRequest{
 					TgChatId: 999,
 					Link: &scrappermodels.AddLinkRequest{
 						Link: "https://github.com/user/repo",
@@ -172,7 +172,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().AddLink(mock.Anything, int64(1), mock.Anything, mock.Anything, mock.Anything).
 					Return(nil, srverror.ErrLinkAlreadyExists)
 
-				_, err := client.AddLink(context.Background(), connect.NewRequest(&scrapperservice.AddLinkRequest{
+				_, err := client.AddLink(ctx, connect.NewRequest(&scrapperservice.AddLinkRequest{
 					TgChatId: 1,
 					Link: &scrappermodels.AddLinkRequest{
 						Link: "https://github.com/user/repo",
@@ -186,7 +186,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().AddLink(mock.Anything, int64(1), mock.Anything, mock.Anything, mock.Anything).
 					Return(nil, srverror.ErrHostNotSupported)
 
-				_, err := client.AddLink(context.Background(), connect.NewRequest(&scrapperservice.AddLinkRequest{
+				_, err := client.AddLink(ctx, connect.NewRequest(&scrapperservice.AddLinkRequest{
 					TgChatId: 1,
 					Link: &scrappermodels.AddLinkRequest{
 						Link: "https://example.com/page",
@@ -197,7 +197,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 			})
 
 			Convey("Некорректный URL - InvalidArgument", func() {
-				_, err := client.AddLink(context.Background(), connect.NewRequest(&scrapperservice.AddLinkRequest{
+				_, err := client.AddLink(ctx, connect.NewRequest(&scrapperservice.AddLinkRequest{
 					TgChatId: 1,
 					Link: &scrappermodels.AddLinkRequest{
 						Link: "://bad-url",
@@ -212,7 +212,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().RemoveLink(mock.Anything, int64(1), mock.Anything).
 					Return(&domain.Link{ID: 1, URL: *githubURL}, nil)
 
-				resp, err := client.RemoveLink(context.Background(), connect.NewRequest(&scrapperservice.RemoveLinkRequest{
+				resp, err := client.RemoveLink(ctx, connect.NewRequest(&scrapperservice.RemoveLinkRequest{
 					TgChatId: 1,
 					Link: &scrappermodels.RemoveLinkRequest{
 						Link: "https://github.com/user/repo",
@@ -227,7 +227,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().RemoveLink(mock.Anything, int64(999), mock.Anything).
 					Return(nil, srverror.ErrChatNotFound)
 
-				_, err := client.RemoveLink(context.Background(), connect.NewRequest(&scrapperservice.RemoveLinkRequest{
+				_, err := client.RemoveLink(ctx, connect.NewRequest(&scrapperservice.RemoveLinkRequest{
 					TgChatId: 999,
 					Link: &scrappermodels.RemoveLinkRequest{
 						Link: "https://github.com/user/repo",
@@ -241,7 +241,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().RemoveLink(mock.Anything, int64(1), mock.Anything).
 					Return(nil, srverror.ErrLinkNotFound)
 
-				_, err := client.RemoveLink(context.Background(), connect.NewRequest(&scrapperservice.RemoveLinkRequest{
+				_, err := client.RemoveLink(ctx, connect.NewRequest(&scrapperservice.RemoveLinkRequest{
 					TgChatId: 1,
 					Link: &scrappermodels.RemoveLinkRequest{
 						Link: "https://github.com/user/repo",
@@ -255,7 +255,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 				svc.EXPECT().RemoveLink(mock.Anything, int64(1), mock.Anything).
 					Return(nil, errors.New("unexpected"))
 
-				_, err := client.RemoveLink(context.Background(), connect.NewRequest(&scrapperservice.RemoveLinkRequest{
+				_, err := client.RemoveLink(ctx, connect.NewRequest(&scrapperservice.RemoveLinkRequest{
 					TgChatId: 1,
 					Link: &scrappermodels.RemoveLinkRequest{
 						Link: "https://github.com/user/repo",

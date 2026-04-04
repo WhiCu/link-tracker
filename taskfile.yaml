@@ -7,7 +7,8 @@ env:
   PATH_MAIN_BOT: ./cmd/bot
   PATH_MAIN_SCRAPPER: ./cmd/scrapper
   DIR_CONFIG: ./config
-  PATH_CONFIG: '{{.DIR_CONFIG}}/config.yaml'
+  PATH_CONFIG_BOT: '{{.DIR_CONFIG}}/bot.yaml'
+  PATH_CONFIG_SCRAPPER: '{{.DIR_CONFIG}}/scrapper.yaml'
   PORT: 8080
   COVERAGE_FILE: coverage.out
 
@@ -79,8 +80,8 @@ tasks:
   generate:grpc:
     desc: Generate gRPC code from proto files
     cmds:
-      - easyp --debug lint --path proto --root api
-      - easyp --debug generate
+      - easyp --debug lint --root api/proto
+      - easyp --debug generate 
 
 # Test task to run all tests
   test:
@@ -91,6 +92,8 @@ tasks:
 
 # Run task to start 
   run:bot:
+    env:
+      PATH_CONFIG: "{{.PATH_CONFIG_BOT}}"
     desc: Run the application (bot)
     # deps: [test]
     cmds:
@@ -98,6 +101,8 @@ tasks:
       - go run {{.PATH_MAIN_BOT}}/main.go
   
   run:bot:grpc:
+    env:
+      PATH_CONFIG: "{{.PATH_CONFIG_BOT}}"
     desc: Run the application (bot) with gRPC client
     # deps: [test]
     cmds:
@@ -105,6 +110,8 @@ tasks:
       - go run {{.PATH_MAIN_BOT}}/main.go -grpc
     
   run:scrapper:
+    env:
+      PATH_CONFIG: "{{.PATH_CONFIG_SCRAPPER}}"
     desc: Run the application (scrapper)
     # deps: [test]
     cmds:
@@ -112,6 +119,8 @@ tasks:
       - go run {{.PATH_MAIN_SCRAPPER}}/main.go
   
   run:scrapper:grpc:
+    env:
+      PATH_CONFIG: "{{.PATH_CONFIG_SCRAPPER}}"
     desc: Run the application (scrapper) with gRPC client
     # deps: [test]
     cmds:
@@ -163,17 +172,44 @@ tasks:
   docker:up:
     desc: Start all services in HTTP mode (docker compose --profile http up)
     cmds:
-      - docker compose --profile http up -d
+      - docker compose --profile http up -d --wait
 
   docker:up:grpc:
     desc: Start all services in gRPC mode (docker compose --profile grpc up)
     cmds:
-      - docker compose --profile grpc up -d
+      - docker compose --profile grpc up -d --wait
 
   docker:down:
     desc: Stop and remove all containers
     cmds:
       - docker compose --profile http --profile grpc down
+  docker:down:v:
+    desc: Stop and remove all containers
+    cmds:
+      - docker compose --profile http --profile grpc down -v
+
+  docker:db:up:
+    desc: Start only PostgreSQL in Docker
+    cmds:
+      - docker compose up -d postgres --wait
+
+  docker:db:down:
+    desc: Stop only PostgreSQL container
+    cmds:
+      - docker compose stop postgres
+
+  docker:db:logs:
+    desc: Show PostgreSQL logs
+    cmds:
+      - docker compose logs -f postgres
+
+  docker:db:reset:
+    desc: Recreate PostgreSQL volume and container
+    cmds:
+      - docker compose stop postgres
+      - docker compose rm -f postgres
+      - docker volume rm link-tracker-1_postgres_data
+      - docker compose up -d postgres --wait
 
   docker:logs:
     desc: Show logs for all running containers

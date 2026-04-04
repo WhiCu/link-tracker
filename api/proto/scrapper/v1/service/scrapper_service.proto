@@ -46,6 +46,20 @@ message RemoveLinkResponse {
   scrapper.v1.models.LinkResponse link = 1;
 }
 
+message AddLinkTagRequest {
+  int64 tg_chat_id = 1 [(buf.validate.field).int64.gt = 0];
+  scrapper.v1.models.AddLinkTagRequest request = 2;
+}
+
+message AddLinkTagResponse {}
+
+message RemoveLinkTagRequest {
+  int64 tg_chat_id = 1 [(buf.validate.field).int64.gt = 0];
+  scrapper.v1.models.RemoveLinkTagRequest request = 2;
+}
+
+message RemoveLinkTagResponse {}
+
 service ScrapperService {
   // Зарегистрировать чат
   rpc RegisterChat(RegisterChatRequest) returns (RegisterChatResponse);
@@ -63,4 +77,10 @@ service ScrapperService {
 
   // Убрать отслеживание ссылки
   rpc RemoveLink(RemoveLinkRequest) returns (RemoveLinkResponse);
+
+  // Добавить тег к отслеживаемой ссылке
+  rpc AddLinkTag(AddLinkTagRequest) returns (AddLinkTagResponse);
+
+  // Удалить тег у отслеживаемой ссылки
+  rpc RemoveLinkTag(RemoveLinkTagRequest) returns (RemoveLinkTagResponse);
 }

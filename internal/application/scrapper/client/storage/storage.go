@@ -3,32 +3,27 @@ package storage
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
-	"time"
 
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	infstorage "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage"
 	srgerror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/error"
-	inmemory "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/in-memory"
 )
 
-// TODO: добавить сопостовление ошибок между слоями (например, если в storage возвращается srgerror.ErrChatNotFound, то в scrapper возвращать srverror.ErrChatNotFound).
-// Это просто временная обёртка, над [inmemory.Storage].
-// В будущем здесь будет больше кода, так как storage не будет заточен на конкретную реализациюю
-// Storage is a storage for the scrapper service.
 type Storage struct {
-	storage *inmemory.Storage
-	log     *slog.Logger
+	storage infstorage.Backend
 }
 
 var _ service.Storage = (*Storage)(nil)
+var _ service.SchedulerStorage = (*Storage)(nil)
 
-func NewStorage(log *slog.Logger, storage *inmemory.Storage) *Storage {
+func NewStorage(_ *slog.Logger, storage infstorage.Backend) *Storage {
 	return &Storage{
 		storage: storage,
-		log:     log,
 	}
 }
 
@@ -46,6 +41,10 @@ func mapStorageError(err error) error {
 		return srverror.ErrLinkNotFound
 	case errors.Is(err, srgerror.ErrLinkAlreadyExists):
 		return srverror.ErrLinkAlreadyExists
+	case errors.Is(err, srgerror.ErrTagNotFound):
+		return srverror.ErrTagNotFound
+	case errors.Is(err, srgerror.ErrTagAlreadyExists):
+		return srverror.ErrTagAlreadyExists
 	default:
 		return err
 	}
@@ -63,8 +62,13 @@ func (s *Storage) AddLink(ctx context.Context, chatID int64, link domain.Link) (
 }
 
 // ChatExists implements [service.Storage].
-func (s *Storage) ChatExists(ctx context.Context, chatID int64) bool {
-	return s.storage.ChatExists(ctx, chatID)
+func (s *Storage) ChatExists(ctx context.Context, chatID int64) (bool, error) {
+	exists, err := s.storage.ChatExists(ctx, chatID)
+	if err != nil {
+		return false, fmt.Errorf("chat exists: %w", err)
+	}
+
+	return exists, nil
 }
 
 // GetLinks implements [service.Storage].
@@ -84,12 +88,27 @@ func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL)
 	return result, mapStorageError(err)
 }
 
-// GetAllChatLinks implements [service.Storage].
-func (s *Storage) GetAllChatLinks(ctx context.Context) (map[int64][]domain.Link, error) {
-	return s.storage.GetAllChatLinks(ctx)
+// AddLinkTag implements [service.Storage].
+func (s *Storage) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	return mapStorageError(s.storage.AddLinkTag(ctx, chatID, linkURL, tag))
 }
 
-// UpdateLinkLastChecked implements [service.Storage].
-func (s *Storage) UpdateLinkLastChecked(ctx context.Context, chatID int64, linkURL url.URL, at time.Time) error {
-	return mapStorageError(s.storage.UpdateLinkLastChecked(ctx, chatID, linkURL, at))
+// RemoveLinkTag implements [service.Storage].
+func (s *Storage) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	return mapStorageError(s.storage.RemoveLinkTag(ctx, chatID, linkURL, tag))
+}
+
+// GetLinksToCheck implements [service.SchedulerStorage].
+func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error {
+	err := s.storage.GetLinksToCheck(ctx, pageSize, fn)
+	if err != nil {
+		return fmt.Errorf("get links to check: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateLinkLastChecked implements [service.SchedulerStorage].
+func (s *Storage) UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error {
+	return mapStorageError(s.storage.UpdateLinkLastChecked(ctx, linkURL))
 }

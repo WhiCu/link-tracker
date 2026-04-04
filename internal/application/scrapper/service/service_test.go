@@ -1,16 +1,16 @@
 package service
 
 import (
-	"context"
+	"errors"
 	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/mock"
+	"github.com/whicu-modules/logger"
 
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service/mocks"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
 
 	. "github.com/smartystreets/goconvey/convey"
 )
@@ -24,7 +24,7 @@ func newServiceWithMock(t *testing.T) (*Service, *mocks.Storage) {
 
 func TestScrapperService(t *testing.T) {
 	Convey("Scrapper Service", t, func() {
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store := newServiceWithMock(t)
 		Convey("RegisterChat", func() {
 			Convey("Успешная регистрация чата", func() {
@@ -40,7 +40,7 @@ func TestScrapperService(t *testing.T) {
 
 				err := svc.RegisterChat(ctx, 1)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatAlreadyExists)
+				So(errors.Is(err, srverror.ErrChatAlreadyExists), ShouldBeTrue)
 			})
 		})
 
@@ -57,7 +57,7 @@ func TestScrapperService(t *testing.T) {
 
 				err := svc.DeleteChat(ctx, 999)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatNotFound)
+				So(errors.Is(err, srverror.ErrChatNotFound), ShouldBeTrue)
 			})
 		})
 
@@ -67,7 +67,7 @@ func TestScrapperService(t *testing.T) {
 
 			Convey("Успешное добавление ссылки на GitHub", func() {
 				added := &domain.Link{ID: 1, URL: *githubURL, Tags: []string{"tag1"}}
-				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(true)
+				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(true, nil)
 				store.EXPECT().AddLink(mock.Anything, int64(1), mock.Anything).Return(added, nil)
 
 				link, err := svc.AddLink(ctx, 1, *githubURL, []string{"tag1"}, nil)
@@ -86,21 +86,21 @@ func TestScrapperService(t *testing.T) {
 			})
 
 			Convey("Добавление ссылки в несуществующий чат", func() {
-				store.EXPECT().ChatExists(mock.Anything, int64(999)).Return(false)
+				store.EXPECT().ChatExists(mock.Anything, int64(999)).Return(false, nil)
 
 				link, err := svc.AddLink(ctx, 999, *githubURL, nil, nil)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatNotFound)
+				So(errors.Is(err, srverror.ErrChatNotFound), ShouldBeTrue)
 				So(link, ShouldBeNil)
 			})
 
 			Convey("Повторное добавление ссылки", func() {
-				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(true)
+				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(true, nil)
 				store.EXPECT().AddLink(mock.Anything, int64(1), mock.Anything).Return(nil, srverror.ErrLinkAlreadyExists)
 
 				link, err := svc.AddLink(ctx, 1, *githubURL, nil, nil)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrLinkAlreadyExists)
+				So(errors.Is(err, srverror.ErrLinkAlreadyExists), ShouldBeTrue)
 				So(link, ShouldBeNil)
 			})
 		})
@@ -110,7 +110,7 @@ func TestScrapperService(t *testing.T) {
 
 			Convey("Успешное удаление ссылки", func() {
 				removed := &domain.Link{ID: 1, URL: *githubURL}
-				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(true)
+				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(true, nil)
 				store.EXPECT().RemoveLink(mock.Anything, int64(1), *githubURL).Return(removed, nil)
 
 				result, err := svc.RemoveLink(ctx, 1, *githubURL)
@@ -120,21 +120,21 @@ func TestScrapperService(t *testing.T) {
 			})
 
 			Convey("Удаление ссылки из несуществующего чата", func() {
-				store.EXPECT().ChatExists(mock.Anything, int64(999)).Return(false)
+				store.EXPECT().ChatExists(mock.Anything, int64(999)).Return(false, nil)
 
 				result, err := svc.RemoveLink(ctx, 999, *githubURL)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatNotFound)
+				So(errors.Is(err, srverror.ErrChatNotFound), ShouldBeTrue)
 				So(result, ShouldBeNil)
 			})
 
 			Convey("Удаление несуществующей ссылки", func() {
-				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(true)
+				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(true, nil)
 				store.EXPECT().RemoveLink(mock.Anything, int64(1), *githubURL).Return(nil, srverror.ErrLinkNotFound)
 
 				result, err := svc.RemoveLink(ctx, 1, *githubURL)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrLinkNotFound)
+				So(errors.Is(err, srverror.ErrLinkNotFound), ShouldBeTrue)
 				So(result, ShouldBeNil)
 			})
 		})
@@ -186,12 +186,12 @@ func TestScrapperService(t *testing.T) {
 			githubURL, _ := url.Parse("https://github.com/user/repo")
 
 			Convey("Добавление ссылки в удалённый чат - ошибка", func() {
-				svc, store := newServiceWithMock(t)
-				store.EXPECT().ChatExists(mock.Anything, int64(1)).Return(false)
+				deletedChatSvc, deletedChatStore := newServiceWithMock(t)
+				deletedChatStore.EXPECT().ChatExists(mock.Anything, int64(1)).Return(false, nil)
 
-				link, err := svc.AddLink(ctx, 1, *githubURL, nil, nil)
+				link, err := deletedChatSvc.AddLink(ctx, 1, *githubURL, nil, nil)
 				So(err, ShouldNotBeNil)
-				So(err, ShouldEqual, srverror.ErrChatNotFound)
+				So(errors.Is(err, srverror.ErrChatNotFound), ShouldBeTrue)
 				So(link, ShouldBeNil)
 			})
 		})

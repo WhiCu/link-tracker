@@ -43,6 +43,32 @@ func (s *AddLinkRequest) SetFilters(val []string) {
 	s.Filters = val
 }
 
+// Ref: #/components/schemas/AddLinkTagRequest
+type AddLinkTagRequest struct {
+	Link url.URL `json:"link"`
+	Tag  string  `json:"tag"`
+}
+
+// GetLink returns the value of Link.
+func (s *AddLinkTagRequest) GetLink() url.URL {
+	return s.Link
+}
+
+// GetTag returns the value of Tag.
+func (s *AddLinkTagRequest) GetTag() string {
+	return s.Tag
+}
+
+// SetLink sets the value of Link.
+func (s *AddLinkTagRequest) SetLink(val url.URL) {
+	s.Link = val
+}
+
+// SetTag sets the value of Tag.
+func (s *AddLinkTagRequest) SetTag(val string) {
+	s.Tag = val
+}
+
 // Ref: #/components/schemas/ApiErrorResponse
 type ApiErrorResponse struct {
 	Description      OptString `json:"description"`
@@ -180,6 +206,36 @@ func (*LinksPostConflict) linksPostRes() {}
 type LinksPostNotFound ApiErrorResponse
 
 func (*LinksPostNotFound) linksPostRes() {}
+
+type LinksTagsDeleteBadRequest ApiErrorResponse
+
+func (*LinksTagsDeleteBadRequest) linksTagsDeleteRes() {}
+
+type LinksTagsDeleteNotFound ApiErrorResponse
+
+func (*LinksTagsDeleteNotFound) linksTagsDeleteRes() {}
+
+// LinksTagsDeleteOK is response for LinksTagsDelete operation.
+type LinksTagsDeleteOK struct{}
+
+func (*LinksTagsDeleteOK) linksTagsDeleteRes() {}
+
+type LinksTagsPostBadRequest ApiErrorResponse
+
+func (*LinksTagsPostBadRequest) linksTagsPostRes() {}
+
+type LinksTagsPostConflict ApiErrorResponse
+
+func (*LinksTagsPostConflict) linksTagsPostRes() {}
+
+type LinksTagsPostNotFound ApiErrorResponse
+
+func (*LinksTagsPostNotFound) linksTagsPostRes() {}
+
+// LinksTagsPostOK is response for LinksTagsPost operation.
+type LinksTagsPostOK struct{}
+
+func (*LinksTagsPostOK) linksTagsPostRes() {}
 
 // Ref: #/components/schemas/ListLinksResponse
 type ListLinksResponse struct {
@@ -406,6 +462,32 @@ func (s *RemoveLinkRequest) GetLink() OptURI {
 // SetLink sets the value of Link.
 func (s *RemoveLinkRequest) SetLink(val OptURI) {
 	s.Link = val
+}
+
+// Ref: #/components/schemas/RemoveLinkTagRequest
+type RemoveLinkTagRequest struct {
+	Link url.URL `json:"link"`
+	Tag  string  `json:"tag"`
+}
+
+// GetLink returns the value of Link.
+func (s *RemoveLinkTagRequest) GetLink() url.URL {
+	return s.Link
+}
+
+// GetTag returns the value of Tag.
+func (s *RemoveLinkTagRequest) GetTag() string {
+	return s.Tag
+}
+
+// SetLink sets the value of Link.
+func (s *RemoveLinkTagRequest) SetLink(val url.URL) {
+	s.Link = val
+}
+
+// SetTag sets the value of Tag.
+func (s *RemoveLinkTagRequest) SetTag(val string) {
+	s.Tag = val
 }
 
 type TgChatIDDeleteBadRequest ApiErrorResponse

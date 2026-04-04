@@ -158,6 +158,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+  /links/tags:
+    post:
+      summary: Добавить тег к отслеживаемой ссылке
+      parameters:
+        - name: Tg-Chat-Id
+          in: header
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddLinkTagRequest'
+        required: true
+      responses:
+        '200':
+          description: Тег успешно добавлен
+        '400':
+          description: Некорректные параметры запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: Чат или ссылка не найдены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: Тег уже существует у ссылки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+    delete:
+      summary: Удалить тег у отслеживаемой ссылки
+      parameters:
+        - name: Tg-Chat-Id
+          in: header
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoveLinkTagRequest'
+        required: true
+      responses:
+        '200':
+          description: Тег успешно удалён
+        '400':
+          description: Некорректные параметры запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: Чат, ссылка или тег не найдены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
 components:
   schemas:
     LinkResponse:
@@ -222,3 +289,25 @@ components:
         link:
           type: string
           format: uri
+    AddLinkTagRequest:
+      type: object
+      properties:
+        link:
+          type: string
+          format: uri
+        tag:
+          type: string
+      required:
+        - link
+        - tag
+    RemoveLinkTagRequest:
+      type: object
+      properties:
+        link:
+          type: string
+          format: uri
+        tag:
+          type: string
+      required:
+        - link
+        - tag

@@ -9,13 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
+	"github.com/whicu-modules/logger"
 
 	. "github.com/smartystreets/goconvey/convey"
 )
 
 func TestGitHubClient(t *testing.T) {
 	log := logger.NewNOPSlog()
+	ctx := t.Context()
 
 	Convey("GitHub Client", t, func() {
 		Convey("Check - успешный ответ с активностями", func() {
@@ -29,7 +30,7 @@ func TestGitHubClient(t *testing.T) {
 					After:        "abc123",
 				},
 			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(activities)
 			}))
@@ -41,14 +42,14 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldBeNil)
 			So(result, ShouldHaveLength, 1)
 			So(result[0].ActivityType, ShouldEqual, "push")
 		})
 
 		Convey("Check - HTTP ошибка (403)", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusForbidden)
 				json.NewEncoder(w).Encode(map[string]string{"message": "rate limit exceeded"})
@@ -61,14 +62,14 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 			So(err.Error(), ShouldContainSubstring, "403")
 		})
 
 		Convey("Check - некорректное тело ответа", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.Write([]byte("not json"))
 			}))
@@ -80,13 +81,13 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 		})
 
 		Convey("Check - пустой массив активностей", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode([]Activity{})
 			}))
@@ -98,13 +99,13 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldBeNil)
 			So(result, ShouldHaveLength, 0)
 		})
 
 		Convey("Check - HTTP 500 с невалидным JSON ошибки", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusInternalServerError)
 				w.Write([]byte("internal server error"))
 			}))
@@ -116,7 +117,7 @@ func TestGitHubClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getActivity(server.URL, time.Now().Add(-1*time.Hour))
+			result, err := client.getActivity(ctx, server.URL, time.Now().Add(-1*time.Hour))
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 			So(err.Error(), ShouldContainSubstring, "500")
@@ -163,9 +164,9 @@ func TestGitHubClient(t *testing.T) {
 	})
 }
 
-func (c *Client) getActivity(endpoint string, since time.Time) (Activities, error) {
+func (c *Client) getActivity(ctx context.Context, endpoint string, since time.Time) (Activities, error) {
 	var activities []Activity
-	if err := c.get(context.Background(), endpoint, &activities); err != nil {
+	if err := c.get(ctx, endpoint, &activities); err != nil {
 		return nil, err
 	}
 	var result Activities

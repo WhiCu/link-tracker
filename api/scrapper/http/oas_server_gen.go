@@ -26,6 +26,18 @@ type Handler interface {
 	//
 	// POST /links
 	LinksPost(ctx context.Context, req *AddLinkRequest, params LinksPostParams) (LinksPostRes, error)
+	// LinksTagsDelete implements DELETE /links/tags operation.
+	//
+	// Удалить тег у отслеживаемой ссылки.
+	//
+	// DELETE /links/tags
+	LinksTagsDelete(ctx context.Context, req *RemoveLinkTagRequest, params LinksTagsDeleteParams) (LinksTagsDeleteRes, error)
+	// LinksTagsPost implements POST /links/tags operation.
+	//
+	// Добавить тег к отслеживаемой ссылке.
+	//
+	// POST /links/tags
+	LinksTagsPost(ctx context.Context, req *AddLinkTagRequest, params LinksTagsPostParams) (LinksTagsPostRes, error)
 	// TgChatIDDelete implements DELETE /tg-chat/{id} operation.
 	//
 	// Удалить чат.

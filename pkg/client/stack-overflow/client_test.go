@@ -9,13 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
+	"github.com/whicu-modules/logger"
 
 	. "github.com/smartystreets/goconvey/convey"
 )
 
 func TestStackOverflowClient(t *testing.T) {
 	log := logger.NewNOPSlog()
+	ctx := t.Context()
 
 	Convey("StackOverflow Client", t, func() {
 		Convey("Check - успешный ответ с ответами", func() {
@@ -30,7 +31,7 @@ func TestStackOverflowClient(t *testing.T) {
 				},
 				HasMore: false,
 			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(wrapper)
 			}))
@@ -42,14 +43,14 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldBeNil)
 			So(result.Items, ShouldHaveLength, 1)
 			So(result.Items[0].Score, ShouldEqual, 10)
 		})
 
 		Convey("Check - HTTP 500", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusInternalServerError)
 			}))
 			defer server.Close()
@@ -60,14 +61,14 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 			So(err.Error(), ShouldContainSubstring, "500")
 		})
 
 		Convey("Check - некорректное тело ответа", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.Write([]byte("{invalid json"))
 			}))
@@ -79,7 +80,7 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 		})
@@ -89,7 +90,7 @@ func TestStackOverflowClient(t *testing.T) {
 				Items:   Answers{},
 				HasMore: false,
 			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(wrapper)
 			}))
@@ -101,13 +102,13 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldBeNil)
 			So(result.Items, ShouldHaveLength, 0)
 		})
 
 		Convey("Check - HTTP 429 (rate limit)", func() {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusTooManyRequests)
 			}))
 			defer server.Close()
@@ -118,7 +119,7 @@ func TestStackOverflowClient(t *testing.T) {
 				log:        log,
 			}
 
-			result, err := client.getAnswerFromURL(server.URL)
+			result, err := client.getAnswerFromURL(ctx, server.URL)
 			So(err, ShouldNotBeNil)
 			So(result, ShouldBeNil)
 		})
@@ -155,9 +156,9 @@ func TestStackOverflowClient(t *testing.T) {
 	})
 }
 
-func (c *Client) getAnswerFromURL(endpoint string) (*Wrapper[Answers, Answer], error) {
+func (c *Client) getAnswerFromURL(ctx context.Context, endpoint string) (*Wrapper[Answers, Answer], error) {
 	var wrapper Wrapper[Answers, Answer]
-	if err := c.get(context.Background(), endpoint, &wrapper); err != nil {
+	if err := c.get(ctx, endpoint, &wrapper); err != nil {
 		return nil, err
 	}
 	return &wrapper, nil

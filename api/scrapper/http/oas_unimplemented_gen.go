@@ -40,6 +40,24 @@ func (UnimplementedHandler) LinksPost(ctx context.Context, req *AddLinkRequest, 
 	return r, ht.ErrNotImplemented
 }
 
+// LinksTagsDelete implements DELETE /links/tags operation.
+//
+// Удалить тег у отслеживаемой ссылки.
+//
+// DELETE /links/tags
+func (UnimplementedHandler) LinksTagsDelete(ctx context.Context, req *RemoveLinkTagRequest, params LinksTagsDeleteParams) (r LinksTagsDeleteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// LinksTagsPost implements POST /links/tags operation.
+//
+// Добавить тег к отслеживаемой ссылке.
+//
+// POST /links/tags
+func (UnimplementedHandler) LinksTagsPost(ctx context.Context, req *AddLinkTagRequest, params LinksTagsPostParams) (r LinksTagsPostRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // TgChatIDDelete implements DELETE /tg-chat/{id} operation.
 //
 // Удалить чат.

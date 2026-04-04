@@ -7,7 +7,6 @@ package mocks
 import (
 	"context"
 	"net/url"
-	"time"
 
 	mock "github.com/stretchr/testify/mock"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -171,8 +170,77 @@ func (_c *Storage_AddLink_Call) RunAndReturn(run func(ctx context.Context, chatI
 	return _c
 }
 
+// AddLinkTag provides a mock function for the type Storage
+func (_mock *Storage) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	ret := _mock.Called(ctx, chatID, linkURL, tag)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddLinkTag")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, url.URL, string) error); ok {
+		r0 = returnFunc(ctx, chatID, linkURL, tag)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// Storage_AddLinkTag_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddLinkTag'
+type Storage_AddLinkTag_Call struct {
+	*mock.Call
+}
+
+// AddLinkTag is a helper method to define mock.On call
+//   - ctx context.Context
+//   - chatID int64
+//   - linkURL url.URL
+//   - tag string
+func (_e *Storage_Expecter) AddLinkTag(ctx interface{}, chatID interface{}, linkURL interface{}, tag interface{}) *Storage_AddLinkTag_Call {
+	return &Storage_AddLinkTag_Call{Call: _e.mock.On("AddLinkTag", ctx, chatID, linkURL, tag)}
+}
+
+func (_c *Storage_AddLinkTag_Call) Run(run func(ctx context.Context, chatID int64, linkURL url.URL, tag string)) *Storage_AddLinkTag_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		var arg2 url.URL
+		if args[2] != nil {
+			arg2 = args[2].(url.URL)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *Storage_AddLinkTag_Call) Return(err error) *Storage_AddLinkTag_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *Storage_AddLinkTag_Call) RunAndReturn(run func(ctx context.Context, chatID int64, linkURL url.URL, tag string) error) *Storage_AddLinkTag_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ChatExists provides a mock function for the type Storage
-func (_mock *Storage) ChatExists(ctx context.Context, chatID int64) bool {
+func (_mock *Storage) ChatExists(ctx context.Context, chatID int64) (bool, error) {
 	ret := _mock.Called(ctx, chatID)
 
 	if len(ret) == 0 {
@@ -180,12 +248,21 @@ func (_mock *Storage) ChatExists(ctx context.Context, chatID int64) bool {
 	}
 
 	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) (bool, error)); ok {
+		return returnFunc(ctx, chatID)
+	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) bool); ok {
 		r0 = returnFunc(ctx, chatID)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64) error); ok {
+		r1 = returnFunc(ctx, chatID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // Storage_ChatExists_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ChatExists'
@@ -218,74 +295,12 @@ func (_c *Storage_ChatExists_Call) Run(run func(ctx context.Context, chatID int6
 	return _c
 }
 
-func (_c *Storage_ChatExists_Call) Return(b bool) *Storage_ChatExists_Call {
-	_c.Call.Return(b)
+func (_c *Storage_ChatExists_Call) Return(b bool, err error) *Storage_ChatExists_Call {
+	_c.Call.Return(b, err)
 	return _c
 }
 
-func (_c *Storage_ChatExists_Call) RunAndReturn(run func(ctx context.Context, chatID int64) bool) *Storage_ChatExists_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// GetAllChatLinks provides a mock function for the type Storage
-func (_mock *Storage) GetAllChatLinks(ctx context.Context) (map[int64][]domain.Link, error) {
-	ret := _mock.Called(ctx)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetAllChatLinks")
-	}
-
-	var r0 map[int64][]domain.Link
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) (map[int64][]domain.Link, error)); ok {
-		return returnFunc(ctx)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) map[int64][]domain.Link); ok {
-		r0 = returnFunc(ctx)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[int64][]domain.Link)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
-		r1 = returnFunc(ctx)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// Storage_GetAllChatLinks_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAllChatLinks'
-type Storage_GetAllChatLinks_Call struct {
-	*mock.Call
-}
-
-// GetAllChatLinks is a helper method to define mock.On call
-//   - ctx context.Context
-func (_e *Storage_Expecter) GetAllChatLinks(ctx interface{}) *Storage_GetAllChatLinks_Call {
-	return &Storage_GetAllChatLinks_Call{Call: _e.mock.On("GetAllChatLinks", ctx)}
-}
-
-func (_c *Storage_GetAllChatLinks_Call) Run(run func(ctx context.Context)) *Storage_GetAllChatLinks_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		run(
-			arg0,
-		)
-	})
-	return _c
-}
-
-func (_c *Storage_GetAllChatLinks_Call) Return(int64ToLinks map[int64][]domain.Link, err error) *Storage_GetAllChatLinks_Call {
-	_c.Call.Return(int64ToLinks, err)
-	return _c
-}
-
-func (_c *Storage_GetAllChatLinks_Call) RunAndReturn(run func(ctx context.Context) (map[int64][]domain.Link, error)) *Storage_GetAllChatLinks_Call {
+func (_c *Storage_ChatExists_Call) RunAndReturn(run func(ctx context.Context, chatID int64) (bool, error)) *Storage_ChatExists_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -489,38 +504,38 @@ func (_c *Storage_RemoveLink_Call) RunAndReturn(run func(ctx context.Context, ch
 	return _c
 }
 
-// UpdateLinkLastChecked provides a mock function for the type Storage
-func (_mock *Storage) UpdateLinkLastChecked(ctx context.Context, chatID int64, linkURL url.URL, at time.Time) error {
-	ret := _mock.Called(ctx, chatID, linkURL, at)
+// RemoveLinkTag provides a mock function for the type Storage
+func (_mock *Storage) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	ret := _mock.Called(ctx, chatID, linkURL, tag)
 
 	if len(ret) == 0 {
-		panic("no return value specified for UpdateLinkLastChecked")
+		panic("no return value specified for RemoveLinkTag")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, url.URL, time.Time) error); ok {
-		r0 = returnFunc(ctx, chatID, linkURL, at)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, url.URL, string) error); ok {
+		r0 = returnFunc(ctx, chatID, linkURL, tag)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// Storage_UpdateLinkLastChecked_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateLinkLastChecked'
-type Storage_UpdateLinkLastChecked_Call struct {
+// Storage_RemoveLinkTag_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveLinkTag'
+type Storage_RemoveLinkTag_Call struct {
 	*mock.Call
 }
 
-// UpdateLinkLastChecked is a helper method to define mock.On call
+// RemoveLinkTag is a helper method to define mock.On call
 //   - ctx context.Context
 //   - chatID int64
 //   - linkURL url.URL
-//   - at time.Time
-func (_e *Storage_Expecter) UpdateLinkLastChecked(ctx interface{}, chatID interface{}, linkURL interface{}, at interface{}) *Storage_UpdateLinkLastChecked_Call {
-	return &Storage_UpdateLinkLastChecked_Call{Call: _e.mock.On("UpdateLinkLastChecked", ctx, chatID, linkURL, at)}
+//   - tag string
+func (_e *Storage_Expecter) RemoveLinkTag(ctx interface{}, chatID interface{}, linkURL interface{}, tag interface{}) *Storage_RemoveLinkTag_Call {
+	return &Storage_RemoveLinkTag_Call{Call: _e.mock.On("RemoveLinkTag", ctx, chatID, linkURL, tag)}
 }
 
-func (_c *Storage_UpdateLinkLastChecked_Call) Run(run func(ctx context.Context, chatID int64, linkURL url.URL, at time.Time)) *Storage_UpdateLinkLastChecked_Call {
+func (_c *Storage_RemoveLinkTag_Call) Run(run func(ctx context.Context, chatID int64, linkURL url.URL, tag string)) *Storage_RemoveLinkTag_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -534,9 +549,9 @@ func (_c *Storage_UpdateLinkLastChecked_Call) Run(run func(ctx context.Context, 
 		if args[2] != nil {
 			arg2 = args[2].(url.URL)
 		}
-		var arg3 time.Time
+		var arg3 string
 		if args[3] != nil {
-			arg3 = args[3].(time.Time)
+			arg3 = args[3].(string)
 		}
 		run(
 			arg0,
@@ -548,12 +563,12 @@ func (_c *Storage_UpdateLinkLastChecked_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *Storage_UpdateLinkLastChecked_Call) Return(err error) *Storage_UpdateLinkLastChecked_Call {
+func (_c *Storage_RemoveLinkTag_Call) Return(err error) *Storage_RemoveLinkTag_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *Storage_UpdateLinkLastChecked_Call) RunAndReturn(run func(ctx context.Context, chatID int64, linkURL url.URL, at time.Time) error) *Storage_UpdateLinkLastChecked_Call {
+func (_c *Storage_RemoveLinkTag_Call) RunAndReturn(run func(ctx context.Context, chatID int64, linkURL url.URL, tag string) error) *Storage_RemoveLinkTag_Call {
 	_c.Call.Return(run)
 	return _c
 }

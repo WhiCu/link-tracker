@@ -43,10 +43,11 @@ func setupScrapperGRPC(t *testing.T) *grpcScrapperTestEnv {
 
 	lc := &testLifecycle{}
 	svc, err := scrapperservice.New(
+		t.Context(),
 		config.ScrapperServiceConfig{
 			Scheduler: config.SchedulerConfig{Interval: time.Hour, ClientTimeout: 10 * time.Second},
 		},
-		log.WithGroup("scrapper-service"), lc, recorder, storageWrapper, mockChecker,
+		log.WithGroup("scrapper-service"), lc, recorder, storageWrapper, storageWrapper, mockChecker,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -59,13 +60,13 @@ func setupScrapperGRPC(t *testing.T) *grpcScrapperTestEnv {
 		t.Fatal(err)
 	}
 
-	if err := lc.start(context.Background()); err != nil {
-		t.Fatal(err)
+	if startErr := lc.start(t.Context()); startErr != nil {
+		t.Fatal(startErr)
 	}
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		stopCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
-		_ = lc.stop(ctx)
+		_ = lc.stop(stopCtx)
 	})
 
 	ts := httptest.NewUnstartedServer(srv.Handler)
@@ -104,7 +105,7 @@ func containsLinkGRPC(links []*scrappermodels.LinkResponse, url string) bool {
 // → Ожидается: 200 OK, в ответе — список ссылок, содержащий добавленную ранее.
 func TestGRPCScrapperAddAndGetLink(t *testing.T) {
 	env := setupScrapperGRPC(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	var chatID int64 = 1
 	const linkURL = "https://github.com/test/repo"
 
@@ -115,16 +116,16 @@ func TestGRPCScrapperAddAndGetLink(t *testing.T) {
 			So(err, ShouldBeNil)
 
 			Convey("AddLink - добавление ссылки", func() {
-				_, err := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
+				_, addErr := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
 					TgChatId: chatID,
 					Link:     &scrappermodels.AddLinkRequest{Link: linkURL},
 				}))
-				So(err, ShouldBeNil)
+				So(addErr, ShouldBeNil)
 
 				Convey("GetLinks - ссылка присутствует в списке", func() {
-					resp, err := env.client.GetLinks(ctx, connect.NewRequest(&scrapperv1.GetLinksRequest{TgChatId: chatID}))
-					So(err, ShouldBeNil)
-					So(containsLinkGRPC(resp.Msg.GetLinks(), linkURL), ShouldBeTrue)
+					linksResp, getErr := env.client.GetLinks(ctx, connect.NewRequest(&scrapperv1.GetLinksRequest{TgChatId: chatID}))
+					So(getErr, ShouldBeNil)
+					So(containsLinkGRPC(linksResp.Msg.GetLinks(), linkURL), ShouldBeTrue)
 				})
 			})
 		})
@@ -142,7 +143,7 @@ func TestGRPCScrapperAddAndGetLink(t *testing.T) {
 // → Ожидается: 200 OK, в ответе — список ссылок без удалённой.
 func TestGRPCScrapperAddAndDeleteLink(t *testing.T) {
 	env := setupScrapperGRPC(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	var chatID int64 = 1
 	const linkURL = "https://github.com/test/repo"
 
@@ -153,23 +154,23 @@ func TestGRPCScrapperAddAndDeleteLink(t *testing.T) {
 			So(err, ShouldBeNil)
 
 			Convey("AddLink - добавление ссылки", func() {
-				_, err := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
+				_, addErr := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
 					TgChatId: chatID,
 					Link:     &scrappermodels.AddLinkRequest{Link: linkURL},
 				}))
-				So(err, ShouldBeNil)
+				So(addErr, ShouldBeNil)
 
 				Convey("RemoveLink - удаление ссылки", func() {
-					_, err := env.client.RemoveLink(ctx, connect.NewRequest(&scrapperv1.RemoveLinkRequest{
+					_, removeErr := env.client.RemoveLink(ctx, connect.NewRequest(&scrapperv1.RemoveLinkRequest{
 						TgChatId: chatID,
 						Link:     &scrappermodels.RemoveLinkRequest{Link: linkURL},
 					}))
-					So(err, ShouldBeNil)
+					So(removeErr, ShouldBeNil)
 
 					Convey("GetLinks - список без удалённой ссылки", func() {
-						resp, err := env.client.GetLinks(ctx, connect.NewRequest(&scrapperv1.GetLinksRequest{TgChatId: chatID}))
-						So(err, ShouldBeNil)
-						So(containsLinkGRPC(resp.Msg.GetLinks(), linkURL), ShouldBeFalse)
+						linksResp, getErr := env.client.GetLinks(ctx, connect.NewRequest(&scrapperv1.GetLinksRequest{TgChatId: chatID}))
+						So(getErr, ShouldBeNil)
+						So(containsLinkGRPC(linksResp.Msg.GetLinks(), linkURL), ShouldBeFalse)
 					})
 				})
 			})
@@ -188,7 +189,7 @@ func TestGRPCScrapperAddAndDeleteLink(t *testing.T) {
 // → Ожидается: 200 OK, в ответе — список всё ещё содержит ранее добавленную ссылку.
 func TestGRPCScrapperDeleteLinkFromNonExistentChat(t *testing.T) {
 	env := setupScrapperGRPC(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	var chatID int64 = 1
 	var otherChatID int64 = 999
 	const linkURL = "https://github.com/test/repo"
@@ -200,24 +201,24 @@ func TestGRPCScrapperDeleteLinkFromNonExistentChat(t *testing.T) {
 			So(err, ShouldBeNil)
 
 			Convey("AddLink - добавление ссылки в чат 1", func() {
-				_, err := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
+				_, addErr := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
 					TgChatId: chatID,
 					Link:     &scrappermodels.AddLinkRequest{Link: linkURL},
 				}))
-				So(err, ShouldBeNil)
+				So(addErr, ShouldBeNil)
 
 				Convey("RemoveLink с chatId: 999 - ошибка NotFound", func() {
-					_, err := env.client.RemoveLink(ctx, connect.NewRequest(&scrapperv1.RemoveLinkRequest{
+					_, removeErr := env.client.RemoveLink(ctx, connect.NewRequest(&scrapperv1.RemoveLinkRequest{
 						TgChatId: otherChatID,
 						Link:     &scrappermodels.RemoveLinkRequest{Link: linkURL},
 					}))
-					So(err, ShouldNotBeNil)
-					So(requireConnectCode(err), ShouldEqual, connect.CodeNotFound)
+					So(removeErr, ShouldNotBeNil)
+					So(requireConnectCode(removeErr), ShouldEqual, connect.CodeNotFound)
 
 					Convey("GetLinks - ссылка всё ещё присутствует", func() {
-						resp, err := env.client.GetLinks(ctx, connect.NewRequest(&scrapperv1.GetLinksRequest{TgChatId: chatID}))
-						So(err, ShouldBeNil)
-						So(containsLinkGRPC(resp.Msg.GetLinks(), linkURL), ShouldBeTrue)
+						linksResp, getErr := env.client.GetLinks(ctx, connect.NewRequest(&scrapperv1.GetLinksRequest{TgChatId: chatID}))
+						So(getErr, ShouldBeNil)
+						So(containsLinkGRPC(linksResp.Msg.GetLinks(), linkURL), ShouldBeTrue)
 					})
 				})
 			})
@@ -232,7 +233,7 @@ func TestGRPCScrapperDeleteLinkFromNonExistentChat(t *testing.T) {
 // → Ожидается: не 200 OK
 func TestGRPCScrapperAddLinkToNonExistentChat(t *testing.T) {
 	env := setupScrapperGRPC(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	var chatID int64 = 1
 	var otherChatID int64 = 2
 	const linkURL = "https://github.com/test/repo"
@@ -244,12 +245,12 @@ func TestGRPCScrapperAddLinkToNonExistentChat(t *testing.T) {
 			So(err, ShouldBeNil)
 
 			Convey("AddLink с chatId: 2 - ошибка", func() {
-				_, err := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
+				_, addErr := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
 					TgChatId: otherChatID,
 					Link:     &scrappermodels.AddLinkRequest{Link: linkURL},
 				}))
-				So(err, ShouldNotBeNil)
-				So(requireConnectCode(err), ShouldEqual, connect.CodeNotFound)
+				So(addErr, ShouldNotBeNil)
+				So(requireConnectCode(addErr), ShouldEqual, connect.CodeNotFound)
 			})
 		})
 	})
@@ -264,7 +265,7 @@ func TestGRPCScrapperAddLinkToNonExistentChat(t *testing.T) {
 // → Ожидается: не 200 OK
 func TestGRPCScrapperWorkWithDeletedChat(t *testing.T) {
 	env := setupScrapperGRPC(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	var chatID int64 = 1
 	const linkURL = "https://github.com/test/repo"
 
@@ -275,16 +276,16 @@ func TestGRPCScrapperWorkWithDeletedChat(t *testing.T) {
 			So(err, ShouldBeNil)
 
 			Convey("DeleteChat - удаление чата", func() {
-				_, err := env.client.DeleteChat(ctx, connect.NewRequest(&scrapperv1.DeleteChatRequest{Id: chatID}))
-				So(err, ShouldBeNil)
+				_, deleteErr := env.client.DeleteChat(ctx, connect.NewRequest(&scrapperv1.DeleteChatRequest{Id: chatID}))
+				So(deleteErr, ShouldBeNil)
 
 				Convey("AddLink с chatId: 1 - ошибка NotFound", func() {
-					_, err := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
+					_, addErr := env.client.AddLink(ctx, connect.NewRequest(&scrapperv1.AddLinkRequest{
 						TgChatId: chatID,
 						Link:     &scrappermodels.AddLinkRequest{Link: linkURL},
 					}))
-					So(err, ShouldNotBeNil)
-					So(requireConnectCode(err), ShouldEqual, connect.CodeNotFound)
+					So(addErr, ShouldNotBeNil)
+					So(requireConnectCode(addErr), ShouldEqual, connect.CodeNotFound)
 				})
 			})
 		})
@@ -296,7 +297,7 @@ func TestGRPCScrapperWorkWithDeletedChat(t *testing.T) {
 // → Ожидается: 404 Not Found
 func TestGRPCScrapperDeleteNonExistentChat(t *testing.T) {
 	env := setupScrapperGRPC(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	var chatID int64 = 1
 
 	Convey("Тест 3.6: Удаление несуществующего чата", t, func() {

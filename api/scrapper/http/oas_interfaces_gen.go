@@ -13,6 +13,14 @@ type LinksPostRes interface {
 	linksPostRes()
 }
 
+type LinksTagsDeleteRes interface {
+	linksTagsDeleteRes()
+}
+
+type LinksTagsPostRes interface {
+	linksTagsPostRes()
+}
+
 type TgChatIDDeleteRes interface {
 	tgChatIDDeleteRes()
 }

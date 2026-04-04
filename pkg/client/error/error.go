@@ -4,18 +4,14 @@ import (
 	"fmt"
 )
 
-// var (
-// 	ErrUnexpectedStatus = errors.New("неожиданный статус ответа от сервера")
-// )
-
-type ErrUnexpectedStatus struct {
+type UnexpectedStatusError struct {
 	Code int
 }
 
-func (e *ErrUnexpectedStatus) Error() string {
+func (e *UnexpectedStatusError) Error() string {
 	return fmt.Sprintf("unexpected status code: %d", e.Code)
 }
 
 func NewUnexpectedStatusError(code int) error {
-	return &ErrUnexpectedStatus{Code: code}
+	return &UnexpectedStatusError{Code: code}
 }

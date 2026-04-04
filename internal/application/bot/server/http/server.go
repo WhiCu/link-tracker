@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -39,20 +40,21 @@ func (s *Server) UpdatesPost(ctx context.Context, req *api.LinkUpdate) (api.Upda
 	return &api.UpdatesPostOK{}, nil
 }
 
+// New creates an [*http.Server].
 func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Server, error) {
 	srv := &Server{log: log, service: service}
 	handler, err := api.NewServer(srv, api.WithErrorHandler(HandleError))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create bot http server: %w", err)
 	}
-	log.Debug("server started", slog.String("host", cfg.Host), slog.String("port", cfg.Port))
+
 	return &http.Server{
 		Addr:    cfg.Host + ":" + cfg.Port,
 		Handler: handler,
 	}, nil
 }
 
-func HandleError(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+func HandleError(_ context.Context, w http.ResponseWriter, _ *http.Request, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
 
@@ -64,5 +66,5 @@ func HandleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 
 	enc := jx.GetEncoder()
 	resp.Encode(enc)
-	w.Write(enc.Bytes())
+	_, _ = w.Write(enc.Bytes())
 }

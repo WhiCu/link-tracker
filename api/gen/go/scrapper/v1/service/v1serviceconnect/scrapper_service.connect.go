@@ -47,6 +47,12 @@ const (
 	// ScrapperServiceRemoveLinkProcedure is the fully-qualified name of the ScrapperService's
 	// RemoveLink RPC.
 	ScrapperServiceRemoveLinkProcedure = "/scrapper.v1.service.ScrapperService/RemoveLink"
+	// ScrapperServiceAddLinkTagProcedure is the fully-qualified name of the ScrapperService's
+	// AddLinkTag RPC.
+	ScrapperServiceAddLinkTagProcedure = "/scrapper.v1.service.ScrapperService/AddLinkTag"
+	// ScrapperServiceRemoveLinkTagProcedure is the fully-qualified name of the ScrapperService's
+	// RemoveLinkTag RPC.
+	ScrapperServiceRemoveLinkTagProcedure = "/scrapper.v1.service.ScrapperService/RemoveLinkTag"
 )
 
 // ScrapperServiceClient is a client for the scrapper.v1.service.ScrapperService service.
@@ -61,6 +67,10 @@ type ScrapperServiceClient interface {
 	AddLink(context.Context, *connect.Request[service.AddLinkRequest]) (*connect.Response[service.AddLinkResponse], error)
 	// Убрать отслеживание ссылки
 	RemoveLink(context.Context, *connect.Request[service.RemoveLinkRequest]) (*connect.Response[service.RemoveLinkResponse], error)
+	// Добавить тег к отслеживаемой ссылке
+	AddLinkTag(context.Context, *connect.Request[service.AddLinkTagRequest]) (*connect.Response[service.AddLinkTagResponse], error)
+	// Удалить тег у отслеживаемой ссылки
+	RemoveLinkTag(context.Context, *connect.Request[service.RemoveLinkTagRequest]) (*connect.Response[service.RemoveLinkTagResponse], error)
 }
 
 // NewScrapperServiceClient constructs a client for the scrapper.v1.service.ScrapperService service.
@@ -105,16 +115,30 @@ func NewScrapperServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(scrapperServiceMethods.ByName("RemoveLink")),
 			connect.WithClientOptions(opts...),
 		),
+		addLinkTag: connect.NewClient[service.AddLinkTagRequest, service.AddLinkTagResponse](
+			httpClient,
+			baseURL+ScrapperServiceAddLinkTagProcedure,
+			connect.WithSchema(scrapperServiceMethods.ByName("AddLinkTag")),
+			connect.WithClientOptions(opts...),
+		),
+		removeLinkTag: connect.NewClient[service.RemoveLinkTagRequest, service.RemoveLinkTagResponse](
+			httpClient,
+			baseURL+ScrapperServiceRemoveLinkTagProcedure,
+			connect.WithSchema(scrapperServiceMethods.ByName("RemoveLinkTag")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // scrapperServiceClient implements ScrapperServiceClient.
 type scrapperServiceClient struct {
-	registerChat *connect.Client[service.RegisterChatRequest, service.RegisterChatResponse]
-	deleteChat   *connect.Client[service.DeleteChatRequest, service.DeleteChatResponse]
-	getLinks     *connect.Client[service.GetLinksRequest, service.GetLinksResponse]
-	addLink      *connect.Client[service.AddLinkRequest, service.AddLinkResponse]
-	removeLink   *connect.Client[service.RemoveLinkRequest, service.RemoveLinkResponse]
+	registerChat  *connect.Client[service.RegisterChatRequest, service.RegisterChatResponse]
+	deleteChat    *connect.Client[service.DeleteChatRequest, service.DeleteChatResponse]
+	getLinks      *connect.Client[service.GetLinksRequest, service.GetLinksResponse]
+	addLink       *connect.Client[service.AddLinkRequest, service.AddLinkResponse]
+	removeLink    *connect.Client[service.RemoveLinkRequest, service.RemoveLinkResponse]
+	addLinkTag    *connect.Client[service.AddLinkTagRequest, service.AddLinkTagResponse]
+	removeLinkTag *connect.Client[service.RemoveLinkTagRequest, service.RemoveLinkTagResponse]
 }
 
 // RegisterChat calls scrapper.v1.service.ScrapperService.RegisterChat.
@@ -142,6 +166,16 @@ func (c *scrapperServiceClient) RemoveLink(ctx context.Context, req *connect.Req
 	return c.removeLink.CallUnary(ctx, req)
 }
 
+// AddLinkTag calls scrapper.v1.service.ScrapperService.AddLinkTag.
+func (c *scrapperServiceClient) AddLinkTag(ctx context.Context, req *connect.Request[service.AddLinkTagRequest]) (*connect.Response[service.AddLinkTagResponse], error) {
+	return c.addLinkTag.CallUnary(ctx, req)
+}
+
+// RemoveLinkTag calls scrapper.v1.service.ScrapperService.RemoveLinkTag.
+func (c *scrapperServiceClient) RemoveLinkTag(ctx context.Context, req *connect.Request[service.RemoveLinkTagRequest]) (*connect.Response[service.RemoveLinkTagResponse], error) {
+	return c.removeLinkTag.CallUnary(ctx, req)
+}
+
 // ScrapperServiceHandler is an implementation of the scrapper.v1.service.ScrapperService service.
 type ScrapperServiceHandler interface {
 	// Зарегистрировать чат
@@ -154,6 +188,10 @@ type ScrapperServiceHandler interface {
 	AddLink(context.Context, *connect.Request[service.AddLinkRequest]) (*connect.Response[service.AddLinkResponse], error)
 	// Убрать отслеживание ссылки
 	RemoveLink(context.Context, *connect.Request[service.RemoveLinkRequest]) (*connect.Response[service.RemoveLinkResponse], error)
+	// Добавить тег к отслеживаемой ссылке
+	AddLinkTag(context.Context, *connect.Request[service.AddLinkTagRequest]) (*connect.Response[service.AddLinkTagResponse], error)
+	// Удалить тег у отслеживаемой ссылки
+	RemoveLinkTag(context.Context, *connect.Request[service.RemoveLinkTagRequest]) (*connect.Response[service.RemoveLinkTagResponse], error)
 }
 
 // NewScrapperServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -194,6 +232,18 @@ func NewScrapperServiceHandler(svc ScrapperServiceHandler, opts ...connect.Handl
 		connect.WithSchema(scrapperServiceMethods.ByName("RemoveLink")),
 		connect.WithHandlerOptions(opts...),
 	)
+	scrapperServiceAddLinkTagHandler := connect.NewUnaryHandler(
+		ScrapperServiceAddLinkTagProcedure,
+		svc.AddLinkTag,
+		connect.WithSchema(scrapperServiceMethods.ByName("AddLinkTag")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scrapperServiceRemoveLinkTagHandler := connect.NewUnaryHandler(
+		ScrapperServiceRemoveLinkTagProcedure,
+		svc.RemoveLinkTag,
+		connect.WithSchema(scrapperServiceMethods.ByName("RemoveLinkTag")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/scrapper.v1.service.ScrapperService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ScrapperServiceRegisterChatProcedure:
@@ -206,6 +256,10 @@ func NewScrapperServiceHandler(svc ScrapperServiceHandler, opts ...connect.Handl
 			scrapperServiceAddLinkHandler.ServeHTTP(w, r)
 		case ScrapperServiceRemoveLinkProcedure:
 			scrapperServiceRemoveLinkHandler.ServeHTTP(w, r)
+		case ScrapperServiceAddLinkTagProcedure:
+			scrapperServiceAddLinkTagHandler.ServeHTTP(w, r)
+		case ScrapperServiceRemoveLinkTagProcedure:
+			scrapperServiceRemoveLinkTagHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -233,4 +287,12 @@ func (UnimplementedScrapperServiceHandler) AddLink(context.Context, *connect.Req
 
 func (UnimplementedScrapperServiceHandler) RemoveLink(context.Context, *connect.Request[service.RemoveLinkRequest]) (*connect.Response[service.RemoveLinkResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("scrapper.v1.service.ScrapperService.RemoveLink is not implemented"))
+}
+
+func (UnimplementedScrapperServiceHandler) AddLinkTag(context.Context, *connect.Request[service.AddLinkTagRequest]) (*connect.Response[service.AddLinkTagResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("scrapper.v1.service.ScrapperService.AddLinkTag is not implemented"))
+}
+
+func (UnimplementedScrapperServiceHandler) RemoveLinkTag(context.Context, *connect.Request[service.RemoveLinkTagRequest]) (*connect.Response[service.RemoveLinkTagResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("scrapper.v1.service.ScrapperService.RemoveLinkTag is not implemented"))
 }

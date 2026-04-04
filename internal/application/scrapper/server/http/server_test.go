@@ -2,7 +2,6 @@ package server
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,11 +12,11 @@ import (
 	. "github.com/smartystreets/goconvey/convey"
 	"github.com/stretchr/testify/mock"
 
+	"github.com/whicu-modules/logger"
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http/mocks"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/logger"
 )
 
 func newTestServer(t *testing.T, svc *mocks.Service) *httptest.Server {
@@ -27,11 +26,6 @@ func newTestServer(t *testing.T, svc *mocks.Service) *httptest.Server {
 		t.Fatal(err)
 	}
 	return httptest.NewServer(srv.Handler)
-}
-
-func jsonBody(v any) *bytes.Reader {
-	b, _ := json.Marshal(v)
-	return bytes.NewReader(b)
 }
 
 func doPostChat(t *testing.T, baseURL string, chatID string) *http.Response {
@@ -90,11 +84,12 @@ func doDeleteLink(t *testing.T, baseURL string, chatID string, body []byte) *htt
 
 func TestScrapperHTTPServer(t *testing.T) {
 	githubURL, _ := url.Parse("https://github.com/user/repo")
+	ctx := t.Context()
 
 	Convey("Scrapper HTTP Server", t, func() {
 		svc := mocks.NewService(t)
 		server := newTestServer(t, svc)
-		defer server.Close()
+		t.Cleanup(server.Close)
 
 		Convey("TgChatIDPost - регистрация чата", func() {
 			Convey("Успешная регистрация", func() {
@@ -320,7 +315,7 @@ func TestScrapperHTTPServer(t *testing.T) {
 			Convey("Возвращает 400 с JSON ошибкой", func() {
 				w := httptest.NewRecorder()
 				r := httptest.NewRequest(http.MethodPost, "/links", nil)
-				HandleError(context.Background(), w, r, errors.New("validation error"))
+				HandleError(ctx, w, r, errors.New("validation error"))
 
 				So(w.Code, ShouldEqual, http.StatusBadRequest)
 				So(w.Header().Get("Content-Type"), ShouldEqual, "application/json")

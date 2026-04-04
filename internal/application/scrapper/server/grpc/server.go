@@ -24,6 +24,8 @@ type Service interface {
 	GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error)
 	AddLink(ctx context.Context, chatID int64, link url.URL, tags, filters []string) (*domain.Link, error)
 	RemoveLink(ctx context.Context, chatID int64, link url.URL) (*domain.Link, error)
+	AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
+	RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
 }
 
 type Server struct {
@@ -81,9 +83,9 @@ func (s *Server) AddLink(ctx context.Context, req *connect.Request[scrapperservi
 		slog.String("link", linkReq.GetLink()),
 	)
 
-	linkURL, err := url.Parse(linkReq.GetLink())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	linkURL, connectErr := parseURL(linkReq.GetLink())
+	if connectErr != nil {
+		return nil, connectErr
 	}
 
 	link, err := s.service.AddLink(ctx, chatID, *linkURL, linkReq.GetTags(), linkReq.GetFilters())
@@ -105,9 +107,9 @@ func (s *Server) RemoveLink(ctx context.Context, req *connect.Request[scrapperse
 		slog.String("link", linkReq.GetLink()),
 	)
 
-	linkURL, err := url.Parse(linkReq.GetLink())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	linkURL, connectErr := parseURL(linkReq.GetLink())
+	if connectErr != nil {
+		return nil, connectErr
 	}
 
 	link, err := s.service.RemoveLink(ctx, chatID, *linkURL)
@@ -120,23 +122,93 @@ func (s *Server) RemoveLink(ctx context.Context, req *connect.Request[scrapperse
 	}), nil
 }
 
+func (s *Server) AddLinkTag(ctx context.Context, req *connect.Request[scrapperservice.AddLinkTagRequest]) (*connect.Response[scrapperservice.AddLinkTagResponse], error) {
+	tagReq := req.Msg.GetRequest()
+	if tagReq == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request is required"))
+	}
+
+	if err := s.handleTagOperation(
+		ctx,
+		req.Msg.GetTgChatId(),
+		tagReq.GetLink(),
+		tagReq.GetTag(),
+		"adding tag to link",
+		s.service.AddLinkTag,
+	); err != nil {
+		return nil, domainErrorToConnect(err)
+	}
+
+	return connect.NewResponse(&scrapperservice.AddLinkTagResponse{}), nil
+}
+
+func (s *Server) RemoveLinkTag(ctx context.Context, req *connect.Request[scrapperservice.RemoveLinkTagRequest]) (*connect.Response[scrapperservice.RemoveLinkTagResponse], error) {
+	tagReq := req.Msg.GetRequest()
+	if tagReq == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request is required"))
+	}
+
+	if err := s.handleTagOperation(
+		ctx,
+		req.Msg.GetTgChatId(),
+		tagReq.GetLink(),
+		tagReq.GetTag(),
+		"removing tag from link",
+		s.service.RemoveLinkTag,
+	); err != nil {
+		return nil, domainErrorToConnect(err)
+	}
+
+	return connect.NewResponse(&scrapperservice.RemoveLinkTagResponse{}), nil
+}
+
+func (s *Server) handleTagOperation(
+	ctx context.Context,
+	chatID int64,
+	rawLink string,
+	tag string,
+	logMessage string,
+	action func(context.Context, int64, url.URL, string) error,
+) error {
+	s.log.DebugContext(ctx, logMessage,
+		slog.Int64("chatID", chatID),
+		slog.String("link", rawLink),
+		slog.String("tag", tag),
+	)
+
+	linkURL, connectErr := parseURL(rawLink)
+	if connectErr != nil {
+		return connectErr
+	}
+
+	return action(ctx, chatID, *linkURL, tag)
+}
+
+func parseURL(raw string) (*url.URL, *connect.Error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	return u, nil
+}
+
 func domainErrorToConnect(err error) *connect.Error {
 	switch {
-	case errors.Is(err, srverror.ErrChatAlreadyExists):
+	case errors.Is(err, srverror.ErrChatAlreadyExists),
+		errors.Is(err, srverror.ErrLinkAlreadyExists),
+		errors.Is(err, srverror.ErrTagAlreadyExists):
 		return connect.NewError(connect.CodeAlreadyExists, err)
-	case errors.Is(err, srverror.ErrChatNotFound):
+	case errors.Is(err, srverror.ErrChatNotFound),
+		errors.Is(err, srverror.ErrLinkNotFound),
+		errors.Is(err, srverror.ErrTagNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, srverror.ErrLinkNotFound):
-		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, srverror.ErrLinkAlreadyExists):
-		return connect.NewError(connect.CodeAlreadyExists, err)
 	case errors.Is(err, srverror.ErrHostNotSupported):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}
 }
-
 func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Server, error) {
 	srv := &Server{log: log, service: service}
 
