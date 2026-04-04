@@ -103,10 +103,10 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 }
 
 func (b *Bot) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
-	text := fmt.Sprintf("Обновление ссылки: %s\n%s", update.URL.String(), update.Description)
 
 	for _, chatID := range update.TgChatIDs {
-		msg := tg.NewMessage(chatID, text)
+		msg := tg.NewMessage(chatID, update.Description)
+		msg.ParseMode = tg.ModeMarkdownV2
 		if _, err := b.Send(msg); err != nil {
 			b.log.ErrorContext(ctx, "failed to send update",
 				slog.Int64("chatID", chatID),
