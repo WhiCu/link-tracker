@@ -10,8 +10,6 @@ import (
 	clterror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client/error"
 )
 
-const defaultBaseURL = "https://api.stackexchange.com/2.3"
-
 type Client struct {
 	httpClient *http.Client
 	token      string
@@ -72,7 +70,8 @@ func (c *Client) setQuery(req *http.Request) {
 		params.Set("key", c.token)
 	}
 	params.Set("site", "stackoverflow")
+	params.Set("filter", "withbody")
 	params.Set("order", "desc")
-	params.Set("sort", "activity")
+	params.Set("sort", "creation")
 	req.URL.RawQuery = params.Encode()
 }
