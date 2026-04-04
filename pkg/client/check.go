@@ -14,7 +14,6 @@ import (
 )
 
 type Update struct {
-	Link        url.URL
 	Description string
 }
 
@@ -50,11 +49,11 @@ func (c *Client) checkGitHub(ctx context.Context, link url.URL, since time.Time)
 		Updated:   true,
 		UpdatedAt: activities.LastActivityTime(),
 		Preview:   "",
-		Updates:   GitHubActivitiesToUpdates(link, activities),
+		Updates:   GitHubActivitiesToUpdates(activities),
 	}, nil
 }
 
-func GitHubActivitiesToUpdates(link url.URL, activities github.Activities) []Update {
+func GitHubActivitiesToUpdates(activities github.Activities) []Update {
 	var updates []Update
 
 	for _, a := range activities {
@@ -71,7 +70,6 @@ func GitHubActivitiesToUpdates(link url.URL, activities github.Activities) []Upd
 		fmt.Fprintln(sb, "")
 		fmt.Fprintf(sb, "[GitHub](%s)\n", markdown.MarkdownV2Replacer(a.HtmlURL))
 		updates = append(updates, Update{
-			Link:        link,
 			Description: sb.String(),
 		})
 	}
@@ -91,11 +89,11 @@ func (c *Client) checkStackOverflow(ctx context.Context, link url.URL, since tim
 	return &CheckResult{
 		Updated:   true,
 		UpdatedAt: activities.LastActivityTime(),
-		Updates:   StackOverflowActivitiesToUpdates(link, activities),
+		Updates:   StackOverflowActivitiesToUpdates(activities),
 	}, nil
 }
 
-func StackOverflowActivitiesToUpdates(link url.URL, activities stackoverflow.Activities) []Update {
+func StackOverflowActivitiesToUpdates(activities stackoverflow.Activities) []Update {
 	var updates []Update
 
 	for _, a := range activities {
@@ -112,7 +110,6 @@ func StackOverflowActivitiesToUpdates(link url.URL, activities stackoverflow.Act
 		fmt.Fprintln(sb, "")
 		fmt.Fprintf(sb, "[Stack Overflow](%s)\n", markdown.MarkdownV2Replacer(a.HtmlURL))
 		updates = append(updates, Update{
-			Link:        link,
 			Description: sb.String(),
 		})
 	}
