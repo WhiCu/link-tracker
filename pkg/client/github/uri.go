@@ -1,9 +1,11 @@
 package github
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"regexp"
+	"time"
 )
 
 var githubRepoRegex = regexp.MustCompile(`^/([a-zA-Z0-9_.-]+)/([a-zA-Z0-9_.-]+?)(?:\.git)?/?$`)
@@ -19,4 +21,28 @@ func ParseGithubURL(link url.URL) (string, string, error) {
 	}
 
 	return matches[1], matches[2], nil
+}
+
+func (c *Client) Check(ctx context.Context, link url.URL, since time.Time) (Activities, error) {
+	owner, repo, err := ParseGithubURL(link)
+	if err != nil {
+		return nil, err
+	}
+
+	return c.GetActivity(ctx, owner, repo, since)
+}
+
+func filterActivitiesSince(activities Activities, since time.Time) Activities {
+	if since.IsZero() {
+		return activities
+	}
+
+	filtered := make(Activities, 0, len(activities))
+	for _, activity := range activities {
+		if activity.Timestamp.After(since) {
+			filtered = append(filtered, activity)
+		}
+	}
+
+	return filtered
 }

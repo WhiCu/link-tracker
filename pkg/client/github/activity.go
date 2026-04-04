@@ -3,49 +3,106 @@ package github
 import (
 	"context"
 	"fmt"
-	"net/url"
+	"sort"
+	"strings"
 	"time"
 )
 
+const (
+	previewLength  = 200
+	continueString = "\n...ToBeContinued"
+)
+
 type Activity struct {
-	ID           int       `json:"id"`            // ID активности
-	Timestamp    time.Time `json:"timestamp"`     // время когда активность произошла
-	ActivityType string    `json:"activity_type"` // тип активности
-	Actor        Actor     `json:"actor"`         // кто совершил активность
-	Ref          string    `json:"ref"`           // ветка/тег
-	Before       string    `json:"before"`        // SHA до
-	After        string    `json:"after"`         // SHA после
+	ID           int       `json:"id"`
+	Timestamp    time.Time `json:"timestamp"`
+	ActivityType string    `json:"activity_type"`
+	OwnerName    string    `json:"owner_name"`
+	HtmlURL      string    `json:"html_url"`
+	Title        string    `json:"title"`
+	Preview      string    `json:"preview"`
 }
 
 type Activities []Activity
 
 func (as Activities) LastActivityTime() time.Time {
-	return as[0].Timestamp
+	if len(as) == 0 {
+		return time.Time{}
+	}
+
+	return as[0].Timestamp.Local()
 }
 
-type Actor struct {
-	Login string `json:"login"`
+func (as *Activities) AddActivity(a Activity) {
+	*as = append(*as, a)
+}
+
+func NewActivity(id int, title, ownerName, activityType, description, url string, timestamp time.Time) Activity {
+	return Activity{
+		ID:           id,
+		Timestamp:    timestamp,
+		ActivityType: activityType,
+		OwnerName:    ownerName,
+		HtmlURL:      url,
+		Title:        title,
+		Preview:      firstN(description, previewLength),
+	}
 }
 
 func (c *Client) GetActivity(ctx context.Context, owner, repo string, since time.Time) (Activities, error) {
-	endpoint := fmt.Sprintf("%s/repos/%s/%s/activity", defaultBaseURL, owner, repo)
-
-	params := url.Values{}
-	params.Set("direction", "desc")
-	params.Set("per_page", "10") // TODO: пока что максимум 10 активностей, но потом желательно как-то это настраивать
-	endpoint += "?" + params.Encode()
-
-	var activities []Activity
-	if err := c.get(ctx, endpoint, &activities); err != nil {
+	pulls, err := c.GetPulls(ctx, owner, repo, since)
+	if err != nil {
 		return nil, err
 	}
 
-	var result Activities
-	for _, a := range activities {
-		if a.Timestamp.After(since) {
-			result = append(result, a)
-		}
+	issues, err := c.GetIssues(ctx, owner, repo, since)
+	if err != nil {
+		return nil, err
 	}
 
-	return result, nil
+	result := make(Activities, 0, len(pulls)+len(issues))
+	for _, pull := range pulls {
+		result.AddActivity(NewActivity(pull.ID, pull.Title, pull.User.Login, "pull_request", pull.Body, pull.HtmlURL, pull.CreatedAt))
+	}
+
+	for _, issue := range issues {
+		if issue.PullRequest != nil {
+			continue
+		}
+		result.AddActivity(NewActivity(issue.ID, issue.Title, issue.User.Login, "issue", issue.Body, issue.HtmlURL, issue.CreatedAt))
+	}
+
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].Timestamp.After(result[j].Timestamp)
+	})
+
+	return filterActivitiesSince(result, since), nil
+}
+
+func (as Activities) String() string {
+	sb := &strings.Builder{}
+	fmt.Fprintln(sb, "New GitHub activity:")
+
+	for _, a := range as {
+		fmt.Fprintln(sb, strings.Repeat("=", 10))
+		fmt.Fprintf(sb, "-\t[**%s**] %s\n", a.ActivityType, a.Title)
+		fmt.Fprintf(sb, "\tlink: ```%s```\n", a.HtmlURL)
+		fmt.Fprintf(sb, "\tuser: ||%s||\n", a.OwnerName)
+		fmt.Fprintf(sb, "\tcreated: __%s__\n", a.Timestamp.Format(time.RFC1123))
+		if a.Preview != "" {
+			fmt.Fprintf(sb, "\tpreview: ```%s```\n", a.Preview)
+		}
+		fmt.Fprintln(sb, strings.Repeat("=", 10))
+	}
+
+	return sb.String()
+}
+
+func firstN(value string, n int) string {
+	r := []rune(strings.TrimSpace(value))
+	if len(r) <= n {
+		return value
+	}
+
+	return fmt.Sprintf("%s%s", string(r[:n-len(continueString)]), continueString)
 }
