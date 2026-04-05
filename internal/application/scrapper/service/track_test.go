@@ -51,7 +51,7 @@ func TestSchedulerTask(t *testing.T) {
 
 			// Только чат 1 подписан на ссылку, чат 2 нет
 			chatLinks := map[int64][]domain.Link{
-				1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
+				1: {{ID: 1, URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
 			}
 			checkResult := &client.CheckResult{
 				Updated:   true,
@@ -85,7 +85,7 @@ func TestSchedulerTask(t *testing.T) {
 		Convey("Нет обновлений - клиент не вызывается", func() {
 
 			chatLinks := map[int64][]domain.Link{
-				1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
+				1: {{ID: 1, URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
 			}
 			checkResult := &client.CheckResult{Updated: false}
 
@@ -106,7 +106,7 @@ func TestSchedulerTask(t *testing.T) {
 			Convey("DeadlineExceeded", func() {
 
 				chatLinks := map[int64][]domain.Link{
-					1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
+					1: {{ID: 1, URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
 				}
 
 				store.EXPECT().GetLinksToCheck(mock.Anything, 100, mock.Anything).
@@ -128,7 +128,7 @@ func TestSchedulerTask(t *testing.T) {
 
 			Convey("HTTP ошибка (403)", func() {
 				chatLinks := map[int64][]domain.Link{
-					1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
+					1: {{ID: 1, URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
 				}
 
 				store.EXPECT().GetLinksToCheck(mock.Anything, 100, mock.Anything).
@@ -154,9 +154,9 @@ func TestSchedulerTask(t *testing.T) {
 			updateTime := time.Now()
 			chatLinks := map[int64][]domain.Link{
 				// Чат 1: lastChecked до обновления => должен получить уведомление
-				1: {{URL: *githubURL, LastCheckedAt: updateTime.Add(-1 * time.Hour)}},
+				1: {{ID: 1, URL: *githubURL, LastCheckedAt: updateTime.Add(-1 * time.Hour)}},
 				// Чат 2: lastChecked после обновления => НЕ должен получить уведомление
-				2: {{URL: *githubURL, LastCheckedAt: updateTime.Add(1 * time.Hour)}},
+				2: {{ID: 2, URL: *githubURL, LastCheckedAt: updateTime.Add(1 * time.Hour)}},
 			}
 			checkResult := &client.CheckResult{
 				Updated:   true,
@@ -188,7 +188,7 @@ func TestSchedulerTask(t *testing.T) {
 
 		Convey("Планировщик отправляет несколько сообщений для одной ссылки", func() {
 			chatLinks := map[int64][]domain.Link{
-				1: {{URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
+				1: {{ID: 1, URL: *githubURL, LastCheckedAt: time.Now().Add(-1 * time.Hour)}},
 			}
 			checkResult := &client.CheckResult{
 				Updated:   true,

@@ -51,12 +51,14 @@ func (s *Scheduler) task() {
 
 func (s *Scheduler) processLinks(ctx context.Context) func(map[int64][]domain.Link) error {
 	return func(chatLinks map[int64][]domain.Link) error {
-		urlMap := s.groupLinksByURL(chatLinks)
-		failedByChat := make(map[int64][]string)
+		failedByChat := make(map[int64][]failedLink)
 
-		for _, t := range urlMap {
+		for _, t := range s.groupLinksByURL(chatLinks) {
 			for _, chatID := range s.processTracked(ctx, t) {
-				failedByChat[chatID] = append(failedByChat[chatID], t.link.URL.String())
+				failedByChat[chatID] = append(failedByChat[chatID], failedLink{
+					id:  t.link.ID,
+					url: t.link.URL.String(),
+				})
 			}
 		}
 
@@ -65,26 +67,41 @@ func (s *Scheduler) processLinks(ctx context.Context) func(map[int64][]domain.Li
 	}
 }
 
-func (s *Scheduler) sendFailedReports(ctx context.Context, failedByChat map[int64][]string) {
+type failedLink struct {
+	id  int64
+	url string
+}
+
+func (s *Scheduler) sendFailedReports(ctx context.Context, failedByChat map[int64][]failedLink) {
 	for chatID, links := range failedByChat {
 		if len(links) == 0 {
 			continue
 		}
-		uniqueLinks := lo.Uniq(links)
 
-		reportURL, err := url.Parse(uniqueLinks[0])
+		uniqueLinks := lo.UniqBy(links, func(l failedLink) string { return l.url })
+
+		reportID, ok := lo.Find(uniqueLinks, func(l failedLink) bool { return l.id > 0 })
+		if !ok {
+			s.log.Warn("scheduler: skip failed links report with non-positive id",
+				slog.Int64("chat_id", chatID),
+			)
+			continue
+		}
+
+		reportURL, err := url.Parse(uniqueLinks[0].url)
 		if err != nil {
 			s.log.Error("scheduler: failed to parse report url",
 				slog.Int64("chat_id", chatID),
-				slog.String("url", uniqueLinks[0]),
+				slog.String("url", uniqueLinks[0].url),
 				slog.Any("error", err),
 			)
 			continue
 		}
 
 		report := domain.LinkUpdate{
+			ID:          reportID.id,
 			URL:         *reportURL,
-			Description: buildFailedLinksReport(uniqueLinks),
+			Description: buildFailedLinksReport(lo.Map(uniqueLinks, func(l failedLink, _ int) string { return l.url })),
 			TgChatIDs:   []int64{chatID},
 		}
 
@@ -98,10 +115,10 @@ func (s *Scheduler) sendFailedReports(ctx context.Context, failedByChat map[int6
 }
 
 func buildFailedLinksReport(links []string) string {
-	var sb strings.Builder
-	fmt.Fprintln(&sb, "Не удалось проверить обновления по следующим ссылкам:")
+	sb := &strings.Builder{}
+	fmt.Fprintln(sb, "Не удалось проверить обновления по следующим ссылкам:")
 	for i, link := range links {
-		fmt.Fprintf(&sb, "%d\\. %s\n", i+1, markdown.MarkdownV2Replacer(link))
+		fmt.Fprintf(sb, "%d\\. %s\n", i+1, markdown.MarkdownV2Replacer(link))
 	}
 	return sb.String()
 }
@@ -140,7 +157,6 @@ func (s *Scheduler) groupLinksByURL(chatLinks map[int64][]domain.Link) map[strin
 }
 
 func (s *Scheduler) processTracked(ctx context.Context, t *tracked) (failedChatIDs []int64) {
-
 	result, err := s.checker.CheckForUpdates(ctx, t.link.URL, t.link.LastCheckedAt)
 	if err != nil {
 		s.log.Error("scheduler: update check failed",
@@ -195,10 +211,9 @@ func (s *Scheduler) filterChatsToNotify(t *tracked, updatedAt time.Time) []int64
 }
 
 func (s *Scheduler) updateLastChecked(ctx context.Context, t *tracked) {
-	url := t.link.URL
-	if err := s.storage.UpdateLinkLastChecked(ctx, url); err != nil {
+	if err := s.storage.UpdateLinkLastChecked(ctx, t.link.URL); err != nil {
 		s.log.Error("scheduler: failed to update last checked time",
-			slog.String("url", url.String()),
+			slog.String("url", t.link.URL.String()),
 			slog.Any("error", err),
 		)
 	}
