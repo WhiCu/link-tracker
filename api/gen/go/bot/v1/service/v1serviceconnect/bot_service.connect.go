@@ -5,12 +5,13 @@
 package v1serviceconnect
 
 import (
-	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	service "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/bot/v1/service"
 	http "net/http"
 	strings "strings"
+
+	connect "connectrpc.com/connect"
+	service "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/bot/v1/service"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are

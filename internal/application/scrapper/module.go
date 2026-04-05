@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	loadconf "github.com/whicu-modules/config"
 	"github.com/whicu-modules/logger"
@@ -37,9 +38,13 @@ func provideGRPCClient(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.C
 	return c, nil
 }
 
-func provideLinkChecker(cfg config.ScrapperServiceConfig, log *slog.Logger) *pkgclient.Client {
+func provideLinkChecker(cfg config.ScrapperServiceConfig, log *slog.Logger) (*pkgclient.Client, error) {
+	loc, err := time.LoadLocation("Europe/Moscow")
+	if err != nil {
+		return nil, fmt.Errorf("failed to set local: %w", err)
+	}
 	httpClient := &http.Client{Timeout: cfg.Client.Timeout}
-	return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log, httpClient)
+	return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log, httpClient, loc), nil
 }
 
 func clientModule(clientProvider any) fx.Option {

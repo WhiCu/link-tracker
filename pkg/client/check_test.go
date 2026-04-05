@@ -20,7 +20,7 @@ func TestCheckForUpdates(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 	}))
 	client := server.Client()
-	c := NewClient("", "", log, client)
+	c := NewClient("", "", log, client, time.UTC)
 
 	Convey("CheckForUpdates", t, func() {
 		Convey("Неподдерживаемый хост - ошибка", func() {

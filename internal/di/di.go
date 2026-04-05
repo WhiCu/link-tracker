@@ -22,15 +22,6 @@ const (
 	defaultStopTimeout        = 10 * time.Second
 )
 
-func setLocal() error {
-	loc, err := time.LoadLocation("Europe/Moscow")
-	if err != nil {
-		return err
-	}
-	time.Local = loc
-	return nil
-}
-
 // func loadConfigWithDefault[T any](defaultPath string) (*T, error) {
 // 	root, err := os.Getwd()
 // 	if err != nil {
@@ -58,7 +49,6 @@ func buildApp[config any](module fx.Option) fx.Option {
 	return fx.Options(
 		fx.StartTimeout(defaultStartTimeout),
 		fx.StopTimeout(defaultStopTimeout),
-		fx.Provide(setLocal),
 		loadconf.NewConfigModule[config]("config"),
 		// fx.Module("config", fx.Provide(configProvider)),
 		fx.Module("context", fx.Provide(globalContext)),

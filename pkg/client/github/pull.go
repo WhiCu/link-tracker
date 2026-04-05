@@ -15,14 +15,14 @@ type Pull struct {
 	ID        int       `json:"id"`
 	Title     string    `json:"title"`
 	Body      string    `json:"body"`
-	HtmlURL   string    `json:"html_url"`
+	HTMLURL   string    `json:"html_url"`
 	CreatedAt time.Time `json:"created_at"`
 	User      User      `json:"user"`
 }
 
 type Pulls []Pull
 
-func (c *Client) GetPulls(ctx context.Context, owner, repo string, since time.Time) (Pulls, error) {
+func (c *Client) GetPulls(ctx context.Context, owner, repo string, _ time.Time) (Pulls, error) {
 	endpoint := fmt.Sprintf("%s/repos/%s/%s/pulls", defaultBaseURL, owner, repo)
 
 	params := url.Values{}

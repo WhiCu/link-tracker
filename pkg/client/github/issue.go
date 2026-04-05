@@ -14,14 +14,14 @@ type Issue struct {
 	Title       string     `json:"title"`
 	Body        string     `json:"body"`
 	CreatedAt   time.Time  `json:"created_at"`
-	HtmlURL     string     `json:"html_url"`
+	HTMLURL     string     `json:"html_url"`
 	User        User       `json:"user"`
 	PullRequest *PullIssue `json:"pull_request"`
 }
 
 type Issues []Issue
 
-func (c *Client) GetIssues(ctx context.Context, owner, repo string, since time.Time) (Issues, error) {
+func (c *Client) GetIssues(ctx context.Context, owner, repo string, _ time.Time) (Issues, error) {
 	endpoint := fmt.Sprintf("%s/repos/%s/%s/issues", defaultBaseURL, owner, repo)
 
 	params := url.Values{}

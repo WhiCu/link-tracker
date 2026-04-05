@@ -2,6 +2,7 @@ package stackoverflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -42,7 +43,7 @@ func (c *Client) GetQuestion(ctx context.Context, questionID int64) (*Wrapper[[]
 	}
 
 	if len(wrapper.Items) == 0 {
-		return nil, fmt.Errorf("get question: empty result")
+		return nil, errors.New("get question: empty result")
 	}
 
 	return &wrapper, nil

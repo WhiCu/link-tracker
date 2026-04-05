@@ -88,10 +88,10 @@ func (s *Scheduler) sendFailedReports(ctx context.Context, failedByChat map[int6
 			TgChatIDs:   []int64{chatID},
 		}
 
-		if err := s.client.SendUpdate(ctx, report); err != nil {
+		if sendErr := s.client.SendUpdate(ctx, report); sendErr != nil {
 			s.log.Error("scheduler: failed to send error report",
 				slog.Int64("chat_id", chatID),
-				slog.Any("error", err),
+				slog.Any("error", sendErr),
 			)
 		}
 	}

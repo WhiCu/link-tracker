@@ -11,6 +11,7 @@ import (
 const (
 	previewLength  = 200
 	continueString = "\n...ToBeContinued"
+	dividerLength  = 10
 )
 
 type Activity struct {
@@ -18,19 +19,19 @@ type Activity struct {
 	Timestamp    time.Time `json:"timestamp"`
 	ActivityType string    `json:"activity_type"`
 	OwnerName    string    `json:"owner_name"`
-	HtmlURL      string    `json:"html_url"`
+	HTMLURL      string    `json:"html_url"`
 	Title        string    `json:"title"`
 	Preview      string    `json:"preview"`
 }
 
 type Activities []Activity
 
-func (as Activities) LastActivityTime() time.Time {
-	if len(as) == 0 {
+func (as *Activities) LastActivityTime() time.Time {
+	if as == nil || len(*as) == 0 {
 		return time.Time{}
 	}
 
-	return as[0].Timestamp.Local()
+	return (*as)[0].Timestamp.Local()
 }
 
 func (as *Activities) AddActivity(a Activity) {
@@ -43,7 +44,7 @@ func NewActivity(id int, title, ownerName, activityType, description, url string
 		Timestamp:    timestamp,
 		ActivityType: activityType,
 		OwnerName:    ownerName,
-		HtmlURL:      url,
+		HTMLURL:      url,
 		Title:        title,
 		Preview:      firstN(description, previewLength),
 	}
@@ -62,14 +63,14 @@ func (c *Client) GetActivity(ctx context.Context, owner, repo string, since time
 
 	result := make(Activities, 0, len(pulls)+len(issues))
 	for _, pull := range pulls {
-		result.AddActivity(NewActivity(pull.ID, pull.Title, pull.User.Login, "pull_request", pull.Body, pull.HtmlURL, pull.CreatedAt))
+		result.AddActivity(NewActivity(pull.ID, pull.Title, pull.User.Login, "pull_request", pull.Body, pull.HTMLURL, pull.CreatedAt))
 	}
 
 	for _, issue := range issues {
 		if issue.PullRequest != nil {
 			continue
 		}
-		result.AddActivity(NewActivity(issue.ID, issue.Title, issue.User.Login, "issue", issue.Body, issue.HtmlURL, issue.CreatedAt))
+		result.AddActivity(NewActivity(issue.ID, issue.Title, issue.User.Login, "issue", issue.Body, issue.HTMLURL, issue.CreatedAt))
 	}
 
 	sort.Slice(result, func(i, j int) bool {
@@ -79,20 +80,23 @@ func (c *Client) GetActivity(ctx context.Context, owner, repo string, since time
 	return filterActivitiesSince(result, since), nil
 }
 
-func (as Activities) String() string {
+func (as *Activities) String() string {
 	sb := &strings.Builder{}
 	fmt.Fprintln(sb, "New GitHub activity:")
+	if as == nil {
+		return sb.String()
+	}
 
-	for _, a := range as {
-		fmt.Fprintln(sb, strings.Repeat("=", 10))
+	for _, a := range *as {
+		fmt.Fprintln(sb, strings.Repeat("=", dividerLength))
 		fmt.Fprintf(sb, "-\t[**%s**] %s\n", a.ActivityType, a.Title)
-		fmt.Fprintf(sb, "\tlink: ```%s```\n", a.HtmlURL)
+		fmt.Fprintf(sb, "\tlink: ```%s```\n", a.HTMLURL)
 		fmt.Fprintf(sb, "\tuser: ||%s||\n", a.OwnerName)
 		fmt.Fprintf(sb, "\tcreated: __%s__\n", a.Timestamp.Format(time.RFC1123))
 		if a.Preview != "" {
 			fmt.Fprintf(sb, "\tpreview: ```%s```\n", a.Preview)
 		}
-		fmt.Fprintln(sb, strings.Repeat("=", 10))
+		fmt.Fprintln(sb, strings.Repeat("=", dividerLength))
 	}
 
 	return sb.String()

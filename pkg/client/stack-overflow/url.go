@@ -85,6 +85,6 @@ func withFromDate(endpoint string, since time.Time) string {
 	}
 
 	query := url.Values{}
-	query.Set("fromdate", fmt.Sprintf("%d", since.Unix()))
+	query.Set("fromdate", strconv.FormatInt(since.Unix(), 10))
 	return endpoint + "?" + query.Encode()
 }

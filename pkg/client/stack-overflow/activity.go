@@ -10,6 +10,7 @@ import (
 const (
 	previewLength  = 200
 	continueString = "\n...ToBeContinued"
+	dividerLength  = 10
 )
 
 type Activity struct {
@@ -18,14 +19,18 @@ type Activity struct {
 	ActivityType  string    `json:"activity_type"`
 	OwnerName     string    `json:"owner_name"`
 	QuestionTitle string    `json:"question_title"`
-	HtmlURL       string    `json:"html_url"`
+	HTMLURL       string    `json:"html_url"`
 	Preview       string    `json:"preview"`
 }
 
 type Activities []Activity
 
-func (as Activities) LastActivityTime() time.Time {
-	return as[0].Timestamp.Local()
+func (as *Activities) LastActivityTime() time.Time {
+	if as == nil || len(*as) == 0 {
+		return time.Time{}
+	}
+
+	return (*as)[0].Timestamp.Local()
 }
 
 func (as *Activities) AddActivity(a Activity) {
@@ -48,7 +53,7 @@ func NewActivity(
 		ActivityType:  activityType,
 		Preview:       firstN(description, previewLength),
 		Timestamp:     timestamp,
-		HtmlURL:       link,
+		HTMLURL:       link,
 	}
 }
 
@@ -61,19 +66,22 @@ func firstN(value string, n int) string {
 	return fmt.Sprintf("%s%s", string(r[:n-len(continueString)]), continueString)
 }
 
-func (as Activities) String() string {
+func (as *Activities) String() string {
 	sb := &strings.Builder{}
 	fmt.Fprintln(sb, "New Stack Overflow activity:")
+	if as == nil {
+		return sb.String()
+	}
 
-	for _, a := range as {
-		fmt.Fprintln(sb, strings.Repeat("=", 10))
+	for _, a := range *as {
+		fmt.Fprintln(sb, strings.Repeat("=", dividerLength))
 		fmt.Fprintf(sb, "-\t[**%s**] %s\n", a.ActivityType, a.QuestionTitle)
 		fmt.Fprintf(sb, "\tuser: ||%s||\n", a.OwnerName)
 		fmt.Fprintf(sb, "\tcreated: __%s__\n", a.Timestamp.Format(time.RFC1123))
 		if a.Preview != "" {
 			fmt.Fprintf(sb, "\tpreview: ```%s```\n", a.Preview)
 		}
-		fmt.Fprintln(sb, strings.Repeat("=", 10))
+		fmt.Fprintln(sb, strings.Repeat("=", dividerLength))
 	}
 
 	return sb.String()
