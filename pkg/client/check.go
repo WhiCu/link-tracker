@@ -62,7 +62,7 @@ func GitHubActivitiesToUpdates(activities github.Activities) []Update {
 		fmt.Fprintln(sb, "")
 		fmt.Fprintf(sb, "*Title*: %s\n", markdown.MarkdownV2Replacer(a.Title))
 		fmt.Fprintf(sb, "🏷 %s · 👤 %s\n", markdown.MarkdownV2Replacer(a.ActivityType), markdown.MarkdownV2Replacer(a.OwnerName))
-		fmt.Fprintf(sb, "*Created*: %s\n", markdown.MarkdownV2Replacer(a.Timestamp.Format(time.RFC1123)))
+		fmt.Fprintf(sb, "*Created*: %s\n", markdown.MarkdownV2Replacer(a.Timestamp.In(time.Local).Format(time.RFC1123)))
 		if a.Preview != "" {
 			fmt.Fprintln(sb, "")
 			fmt.Fprintf(sb, "_%s_\n", markdown.MarkdownV2Replacer(a.Preview))
@@ -102,7 +102,7 @@ func StackOverflowActivitiesToUpdates(activities stackoverflow.Activities) []Upd
 		fmt.Fprintln(sb, "")
 		fmt.Fprintf(sb, "*Title*: %s\n", markdown.MarkdownV2Replacer(a.QuestionTitle))
 		fmt.Fprintf(sb, "🏷 %s · 👤 %s\n", markdown.MarkdownV2Replacer(a.ActivityType), markdown.MarkdownV2Replacer(a.OwnerName))
-		fmt.Fprintf(sb, "*Created*: %s\n", markdown.MarkdownV2Replacer(a.Timestamp.Format(time.RFC1123)))
+		fmt.Fprintf(sb, "*Created*: %s\n", markdown.MarkdownV2Replacer(a.Timestamp.In(time.Local).Format(time.RFC1123)))
 		if a.Preview != "" {
 			fmt.Fprintln(sb, "")
 			fmt.Fprintf(sb, "*Preview*:\n```\n%s\n```\n", markdown.MarkdownV2Replacer(a.Preview))
