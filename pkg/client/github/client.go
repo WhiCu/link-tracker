@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
-	"time"
 
 	clterror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client/error"
 )
@@ -26,16 +24,6 @@ func NewClient(client *http.Client, token string, log *slog.Logger) *Client {
 		token:      token,
 		log:        log,
 	}
-}
-
-func (c *Client) Check(ctx context.Context, link url.URL, since time.Time) (Activities, error) {
-	owner, repo, err := ParseGithubURL(link)
-
-	if err != nil {
-		return nil, err
-	}
-
-	return c.GetActivity(ctx, owner, repo, since)
 }
 
 func (c *Client) get(ctx context.Context, endpoint string, out any) error {

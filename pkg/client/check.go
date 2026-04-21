@@ -10,13 +10,21 @@ import (
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client/github"
 	stackoverflow "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client/stack-overflow"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/markdown"
 )
 
-type CheckResult struct {
-	Updated     bool
-	UpdatedAt   time.Time
+type Update struct {
 	Description string
 }
+
+type CheckResult struct {
+	Updated   bool
+	UpdatedAt time.Time
+	Preview   string
+	Updates   []Update
+}
+
+type previewFormatter func(*strings.Builder, string)
 
 func (c *Client) CheckForUpdates(ctx context.Context, link url.URL, since time.Time) (*CheckResult, error) {
 	switch {
@@ -40,47 +48,91 @@ func (c *Client) checkGitHub(ctx context.Context, link url.URL, since time.Time)
 	}
 
 	return &CheckResult{
-		Updated:     true,
-		UpdatedAt:   activities.LastActivityTime(),
-		Description: formatGitHubActivities(activities),
+		Updated:   true,
+		UpdatedAt: activities.LastActivityTime(),
+		Preview:   "",
+		Updates:   GitHubActivitiesToUpdates(activities, c.local),
 	}, nil
 }
 
+func GitHubActivitiesToUpdates(activities github.Activities, loc *time.Location) []Update {
+	var updates []Update
+
+	for _, a := range activities {
+		updates = append(updates, Update{Description: formatActivityDescription(
+			"🔔⬜️⬛️ *New GitHub Activity*",
+			a.Title,
+			a.ActivityType,
+			a.OwnerName,
+			a.Timestamp.In(loc),
+			a.Preview,
+			"GitHub",
+			a.HTMLURL,
+			func(sb *strings.Builder, preview string) {
+				fmt.Fprintf(sb, "_%s_\n", markdown.MarkdownV2Replacer(preview))
+			},
+		)})
+	}
+	return updates
+}
+
 func (c *Client) checkStackOverflow(ctx context.Context, link url.URL, since time.Time) (*CheckResult, error) {
-	wrapper, err := c.StackOverflowClient.Check(ctx, link, since)
+	activities, err := c.StackOverflowClient.Check(ctx, link, since)
 	if err != nil {
 		return nil, fmt.Errorf("stackoverflow: %w", err)
 	}
 
-	if len(wrapper.Items) == 0 {
+	if len(activities) == 0 {
 		return &CheckResult{Updated: false}, nil
 	}
 
 	return &CheckResult{
-		Updated:     true,
-		UpdatedAt:   wrapper.Items.LastAnswerTime(),
-		Description: formatStackOverflowAnswers(wrapper.Items),
+		Updated:   true,
+		UpdatedAt: activities.LastActivityTime(),
+		Updates:   StackOverflowActivitiesToUpdates(activities, c.local),
 	}, nil
 }
 
-func formatStackOverflowAnswers(answers []stackoverflow.Answer) string {
-	sb := &strings.Builder{}
-	fmt.Fprintln(sb, "New answers on Stack Overflow:")
-
-	for _, a := range answers {
-		fmt.Fprintf(sb, "-	[%d] %s (score: %d)\n", a.AnswerID, a.Owner.DisplayName, a.Score)
-	}
-
-	return sb.String()
-}
-
-func formatGitHubActivities(activities []github.Activity) string {
-	sb := &strings.Builder{}
-	fmt.Fprintln(sb, "New activities on GitHub:")
+func StackOverflowActivitiesToUpdates(activities stackoverflow.Activities, loc *time.Location) []Update {
+	var updates []Update
 
 	for _, a := range activities {
-		fmt.Fprintf(sb, "-	[%s]@%s (%s)%s\n", a.After, a.Actor.Login, a.ActivityType, a.Ref)
+		updates = append(updates, Update{Description: formatActivityDescription(
+			"🔔🟧⬛️ *New Stack Overflow activity:*",
+			a.QuestionTitle,
+			a.ActivityType,
+			a.OwnerName,
+			a.Timestamp.In(loc),
+			a.Preview,
+			"Stack Overflow",
+			a.HTMLURL,
+			func(sb *strings.Builder, preview string) {
+				fmt.Fprintf(sb, "*Preview*:\n```\n%s\n```\n", markdown.MarkdownV2Replacer(preview))
+			},
+		)})
 	}
+
+	return updates
+}
+
+func formatActivityDescription(
+	header, title, activityType, ownerName string,
+	timestamp time.Time,
+	preview, sourceName, sourceURL string,
+	renderPreview previewFormatter,
+) string {
+	sb := &strings.Builder{}
+	fmt.Fprintln(sb, header)
+	fmt.Fprintln(sb, "")
+	fmt.Fprintf(sb, "*Title*: %s\n", markdown.MarkdownV2Replacer(title))
+	fmt.Fprintf(sb, "🏷 %s · 👤 %s\n", markdown.MarkdownV2Replacer(activityType), markdown.MarkdownV2Replacer(ownerName))
+	fmt.Fprintf(sb, "*Created*: %s\n", markdown.MarkdownV2Replacer(timestamp.Format(time.RFC1123)))
+	if preview != "" {
+		fmt.Fprintln(sb, "")
+		renderPreview(sb, preview)
+	}
+	fmt.Fprintln(sb, "")
+	fmt.Fprintf(sb, "[%s](%s)\n", sourceName, markdown.MarkdownV2Replacer(sourceURL))
 
 	return sb.String()
 }

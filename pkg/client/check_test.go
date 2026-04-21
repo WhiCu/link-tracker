@@ -20,7 +20,7 @@ func TestCheckForUpdates(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 	}))
 	client := server.Client()
-	c := NewClient("", "", log, client)
+	c := NewClient("", "", log, client, time.UTC)
 
 	Convey("CheckForUpdates", t, func() {
 		Convey("Неподдерживаемый хост - ошибка", func() {
@@ -33,28 +33,35 @@ func TestCheckForUpdates(t *testing.T) {
 		})
 
 		Convey("GitHub: форматирование активностей", func() {
-			activities := []github.Activity{
+			activities := github.Activities{
 				{
 					ID:           1,
 					Timestamp:    time.Now(),
-					ActivityType: "push",
-					Actor:        github.Actor{Login: "user1"},
-					Ref:          "refs/heads/main",
-					After:        "abc123",
+					ActivityType: "pull_request",
+					OwnerName:    "user1",
+					Title:        "Add feature",
+					Preview:      "details",
 				},
 			}
 
-			result := formatGitHubActivities(activities)
-			So(result, ShouldContainSubstring, "New activities on GitHub")
+			result := activities.String()
+			So(result, ShouldContainSubstring, "New GitHub activity")
 			So(result, ShouldContainSubstring, "user1")
 		})
 
-		Convey("StackOverflow: форматирование ответов", func() {
-			answers := []stackoverflow.Answer{
-				{AnswerID: 1, Score: 5, Owner: stackoverflow.Owner{DisplayName: "answerer"}},
+		Convey("StackOverflow: форматирование активностей", func() {
+			activities := stackoverflow.Activities{
+				{
+					ID:            1,
+					Timestamp:     time.Now(),
+					ActivityType:  "answer",
+					OwnerName:     "answerer",
+					QuestionTitle: "How to test",
+					Preview:       "example",
+				},
 			}
-			result := formatStackOverflowAnswers(answers)
-			So(result, ShouldContainSubstring, "New answers on Stack Overflow")
+			result := activities.String()
+			So(result, ShouldContainSubstring, "New Stack Overflow activity")
 			So(result, ShouldContainSubstring, "answerer")
 		})
 	})

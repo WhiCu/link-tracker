@@ -1,14 +1,11 @@
 package stackoverflow
 
-type Wrapper[T ~[]V, V any] struct {
-	Items          T    `json:"items"`
-	HasMore        bool `json:"has_more"`
-	QuotaMax       int  `json:"quota_max"`
-	QuotaRemaining int  `json:"quota_remaining"`
-	Page           int  `json:"page"`
-	PageSize       int  `json:"page_size"`
-	Total          int  `json:"total"`
-}
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+)
 
 type Question struct {
 	QuestionID   int      `json:"question_id"`
@@ -29,4 +26,25 @@ type Owner struct {
 	DisplayName string `json:"display_name"`
 	Reputation  int    `json:"reputation"`
 	Link        string `json:"link"`
+}
+
+type Questions []Question
+
+func (qs Questions) LastActivityTime() time.Time {
+	return time.Unix(qs[0].LastActivity, 0)
+}
+
+func (c *Client) GetQuestion(ctx context.Context, questionID int64) (*Wrapper[[]Question, Question], error) {
+	endpoint := fmt.Sprintf("%s/questions/%d", defaultBaseURL, questionID)
+
+	var wrapper Wrapper[[]Question, Question]
+	if err := c.get(ctx, endpoint, &wrapper); err != nil {
+		return nil, fmt.Errorf("get question: %w", err)
+	}
+
+	if len(wrapper.Items) == 0 {
+		return nil, errors.New("get question: empty result")
+	}
+
+	return &wrapper, nil
 }
