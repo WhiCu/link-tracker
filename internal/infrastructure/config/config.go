@@ -7,6 +7,17 @@ import (
 	logconf "github.com/whicu-modules/logger/config"
 )
 
+type KafkaConfig struct {
+	Brokers []string `yaml:"brokers" env:"KAFKA_BROKERS" env-required:"true"`
+
+	MaxRetries int `yaml:"max_retries" env:"KAFKA_MAX_RETRIES" env-default:"5"`
+
+	Topic    string `yaml:"topic" env:"KAFKA_TOPIC" env-default:"link-updates"`
+	DLQTopic string `yaml:"dlq_topic" env:"KAFKA_DLQ_TOPIC" env-default:"link-updates.dlq"`
+
+	SchemaRegistryURL string `yaml:"schema_registry_url" env:"KAFKA_SCHEMA_REGISTRY_URL" env-required:"true"`
+}
+
 type TelegramServerConfig struct {
 	Server         ServerConfig  `yaml:"server"`
 	Token          string        `env:"TELEGRAM_TOKEN" env-required:"true"`
@@ -97,12 +108,14 @@ type ClientConfig struct {
 }
 
 type BotConfig struct {
+	Kafka          KafkaConfig          `yaml:"kafka"`
 	TelegramServer TelegramServerConfig `yaml:"telegram_server"`
 	Logger         logconf.Config       `yaml:"logger"`
 	DI             DI                   `yaml:"di"`
 }
 
 type ScrapperConfig struct {
+	Kafka           KafkaConfig           `yaml:"kafka"`
 	ScrapperService ScrapperServiceConfig `yaml:"scrapper_service"`
 	Logger          logconf.Config        `yaml:"logger"`
 	DI              DI                    `yaml:"di"`

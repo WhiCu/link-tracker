@@ -15,6 +15,11 @@ scrapper_service:
     target_url: "http://localhost:8081"
     timeout: 10s
 
+kafka:
+  topic: "link-updates"
+  dlq_topic: "link-updates.dlq"
+  max_retries: 5
+
 logger:
   level: "debug" 
   path: "logs/link-tracker.log"
