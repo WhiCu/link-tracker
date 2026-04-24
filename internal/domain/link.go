@@ -7,9 +7,28 @@ import (
 
 // Link represents a tracked link belonging to a chat.
 type Link struct {
-	ID            int64
+	ID            int64 `validate:"gt=0"`
 	URL           url.URL
-	Tags          []string
-	Filters       []string
+	Tags          []string `validate:"omitempty,dive,required"`
+	Filters       []string `validate:"omitempty,dive,required"`
 	LastCheckedAt time.Time
+}
+
+func NewLink(id int64, url url.URL, tags []string, filters []string, lastCheckedAt time.Time) (Link, error) {
+	link := Link{
+		ID:            id,
+		URL:           url,
+		Tags:          tags,
+		Filters:       filters,
+		LastCheckedAt: lastCheckedAt,
+	}
+	err := validate.Struct(link)
+	if err != nil {
+		return Link{}, err
+	}
+	return link, nil
+}
+
+func (l *Link) UpdateLastCheckedAt(t time.Time) {
+	l.LastCheckedAt = t
 }
