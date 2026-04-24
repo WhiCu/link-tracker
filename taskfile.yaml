@@ -1,225 +1,265 @@
 version: '3'
 
-silent: false
+silent: true
 
 env:
   PATH_EXE: ./bin
-  PATH_MAIN_BOT: ./cmd/bot
-  PATH_MAIN_SCRAPPER: ./cmd/scrapper
   DIR_CONFIG: ./config
   PATH_CONFIG_BOT: '{{.DIR_CONFIG}}/bot.yaml'
   PATH_CONFIG_SCRAPPER: '{{.DIR_CONFIG}}/scrapper.yaml'
-  PORT: 8080
   COVERAGE_FILE: coverage.out
 
-dotenv: 
-  - '.env'
+dotenv:
+  - .env
   - '{{.DIR_CONFIG}}/.env'
 
 vars:
-  MODULES: 
-    - agent
-    - bot
-    - report
-    - scrapper
+  KAFKA_COMPOSE_FILE: docker-compose.kafka.yaml
+  PATH_MAIN_BOT: ./cmd/bot
+  PATH_MAIN_SCRAPPER: ./cmd/scrapper
+
+# ── Build ─────────────────────────────────────────────────────────────────────
 
 tasks:
-# Help task to display usage information
-  help:
-    desc: Display usage information
-    cmds:
-      - echo "Available commands:"
-      - echo "  task build        - Build all modules ({{.MODULES}})"
-      - echo "  task build_agent  - Build agent module"
-      - echo "  task build_bot    - Build bot module" 
-      - echo "  task build_report - Build report module"
-      - echo "  task build_scrapper - Build scrapper module"
-      - echo "  task test         - Run all tests"
-      - echo "  task run          - Run the application (bot)"
-      - echo "  task air          - Run air"
-
-# Build tasks for each module
   build:
-    desc: Build all modules
+    desc: Build all binaries
     cmds:
-      - echo "Building all modules {{.MODULES}}"
-      - task: build_agent
-      - task: build_bot
-      - task: build_report
-      - task: build_scrapper
+      - task: build:agent
+      - task: build:bot
+      - task: build:report
+      - task: build:scrapper
 
-  build_agent:
-    desc: Build agent module  
+  build:agent:
+    desc: Build agent binary
     cmds:
-      - echo "Building module agent"
-
       - go build -o {{.PATH_EXE}}/agent.exe ./cmd/agent
 
-  build_bot:
-    desc: Build bot module
+  build:bot:
+    desc: Build bot binary
     cmds:
-      - echo "Building module bot"
-
       - go build -o {{.PATH_EXE}}/bot.exe ./cmd/bot
 
-  build_report:
-    desc: Build report module
+  build:report:
+    desc: Build report binary
     cmds:
-      - echo "Building module report"
-
       - go build -o {{.PATH_EXE}}/report.exe ./cmd/report
 
-  build_scrapper:
-    desc: Build scrapper module
+  build:scrapper:
+    desc: Build scrapper binary
     cmds:
-      - echo "Building module scrapper"
-
       - go build -o {{.PATH_EXE}}/scrapper.exe ./cmd/scrapper
-  
-# Generate gRPC code from proto files
+
+# ── Generate ──────────────────────────────────────────────────────────────────
+
   generate:grpc:
     desc: Generate gRPC code from proto files
     cmds:
       - easyp --debug lint --root api/proto
-      - easyp --debug generate 
+      - easyp --debug generate
 
-# Test task to run all tests
+# ── Test ──────────────────────────────────────────────────────────────────────
+
   test:
-    desc: Run all tests
+    desc: Run all tests with race detector and coverage
     cmds:
       - go test -coverpkg='gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/...' --race -count=1 -coverprofile='{{.COVERAGE_FILE}}' ./...
       - go tool cover -func='{{.COVERAGE_FILE}}'
 
-# Run task to start 
+# ── Run ───────────────────────────────────────────────────────────────────────
+
   run:bot:
+    desc: Run bot (HTTP mode)
     env:
-      PATH_CONFIG: "{{.PATH_CONFIG_BOT}}"
-    desc: Run the application (bot)
-    # deps: [test]
+      PATH_CONFIG: '{{.PATH_CONFIG_BOT}}'
     cmds:
-      - echo "Run the application"
       - go run {{.PATH_MAIN_BOT}}/main.go
-  
+
   run:bot:grpc:
+    desc: Run bot (gRPC mode)
     env:
-      PATH_CONFIG: "{{.PATH_CONFIG_BOT}}"
-    desc: Run the application (bot) with gRPC client
-    # deps: [test]
+      PATH_CONFIG: '{{.PATH_CONFIG_BOT}}'
     cmds:
-      - echo "Run the application with gRPC client"
       - go run {{.PATH_MAIN_BOT}}/main.go -grpc
-    
+
+  run:bot:kafka:
+    desc: Run bot (Kafka mode)
+    env:
+      PATH_CONFIG: '{{.PATH_CONFIG_BOT}}'
+    cmds:
+      - go run {{.PATH_MAIN_BOT}}/main.go -kafka
+
   run:scrapper:
+    desc: Run scrapper (HTTP mode)
     env:
-      PATH_CONFIG: "{{.PATH_CONFIG_SCRAPPER}}"
-    desc: Run the application (scrapper)
-    # deps: [test]
+      PATH_CONFIG: '{{.PATH_CONFIG_SCRAPPER}}'
     cmds:
-      - echo "Run the application"
       - go run {{.PATH_MAIN_SCRAPPER}}/main.go
-  
+
   run:scrapper:grpc:
+    desc: Run scrapper (gRPC mode)
     env:
-      PATH_CONFIG: "{{.PATH_CONFIG_SCRAPPER}}"
-    desc: Run the application (scrapper) with gRPC client
-    # deps: [test]
+      PATH_CONFIG: '{{.PATH_CONFIG_SCRAPPER}}'
     cmds:
-      - echo "Run the application with gRPC client"
       - go run {{.PATH_MAIN_SCRAPPER}}/main.go -grpc
 
+  run:scrapper:kafka:
+    desc: Run scrapper (Kafka mode)
+    env:
+      PATH_CONFIG: '{{.PATH_CONFIG_SCRAPPER}}'
+    cmds:
+      - go run {{.PATH_MAIN_SCRAPPER}}/main.go -kafka
+
   air:
-    desc: Run air
+    desc: Run air (live reload)
     deps: [test]
     cmds:
-      - echo "Run air"
       - air -d
 
-# Docker tasks
+# ── Docker: build ─────────────────────────────────────────────────────────────
+
   docker:build:
-    desc: Build all docker images (HTTP mode)
+    desc: Build all Docker images (HTTP mode)
     cmds:
-      - echo "Building docker images (HTTP mode)"
       - task: docker:build:bot
       - task: docker:build:scrapper
 
   docker:build:bot:
-    desc: Build bot docker image (HTTP mode)
+    desc: Build bot Docker image (HTTP mode)
     cmds:
       - docker build -t link-tracker-bot:latest -f docker/bot/Dockerfile .
 
   docker:build:scrapper:
-    desc: Build scrapper docker image (HTTP mode)
+    desc: Build scrapper Docker image (HTTP mode)
     cmds:
       - docker build -t link-tracker-scrapper:latest -f docker/scrapper/Dockerfile .
 
   docker:build:grpc:
-    desc: Build all docker images (gRPC mode)
+    desc: Build all Docker images (gRPC mode)
     cmds:
-      - echo "Building docker images (gRPC mode)"
       - task: docker:build:bot:grpc
       - task: docker:build:scrapper:grpc
 
   docker:build:bot:grpc:
-    desc: Build bot docker image (gRPC mode)
+    desc: Build bot Docker image (gRPC mode)
     cmds:
       - docker build -t link-tracker-bot-grpc:latest -f docker/bot/Dockerfile.grpc .
 
   docker:build:scrapper:grpc:
-    desc: Build scrapper docker image (gRPC mode)
+    desc: Build scrapper Docker image (gRPC mode)
     cmds:
       - docker build -t link-tracker-scrapper-grpc:latest -f docker/scrapper/Dockerfile.grpc .
 
+  docker:build:kafka:
+    desc: Build all Docker images (Kafka mode)
+    cmds:
+      - task: docker:build:bot:kafka
+      - task: docker:build:scrapper:kafka
+
+  docker:build:bot:kafka:
+    desc: Build bot Docker image (Kafka mode)
+    cmds:
+      - docker build -t link-tracker-bot-kafka:latest -f docker/bot/Dockerfile.kafka .
+
+  docker:build:scrapper:kafka:
+    desc: Build scrapper Docker image (Kafka mode)
+    cmds:
+      - docker build -t link-tracker-scrapper-kafka:latest -f docker/scrapper/Dockerfile.kafka .
+
+# ── Docker: stack ─────────────────────────────────────────────────────────────
+
   docker:up:
-    desc: Start all services in HTTP mode (docker compose --profile http up)
+    desc: Start full stack (HTTP mode)
     cmds:
       - docker compose --profile http up -d --wait
 
   docker:up:grpc:
-    desc: Start all services in gRPC mode (docker compose --profile grpc up)
+    desc: Start full stack (gRPC mode)
     cmds:
       - docker compose --profile grpc up -d --wait
 
+  docker:up:kafka:
+    desc: Start full stack (Kafka mode)
+    cmds:
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka up -d --wait
+
   docker:down:
-    desc: Stop and remove all containers
+    desc: Stop all containers
     cmds:
-      - docker compose --profile http --profile grpc down
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka down
+
   docker:down:v:
-    desc: Stop and remove all containers
+    desc: Stop all containers and remove volumes
     cmds:
-      - docker compose --profile http --profile grpc down -v
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka down -v
+
+  docker:logs:
+    desc: Follow logs for all running containers
+    cmds:
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka logs -f
+  
+  docker:logs:services:
+    desc: Follow logs for all running containers
+    cmds:
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka logs -f bot scrapper bot-grpc scrapper-grpc bot-kafka scrapper-kafka
+
+# ── Docker: database ──────────────────────────────────────────────────────────
 
   docker:db:up:
-    desc: Start only PostgreSQL in Docker
+    desc: Start PostgreSQL container
     cmds:
       - docker compose up -d postgres --wait
 
   docker:db:down:
-    desc: Stop only PostgreSQL container
+    desc: Stop PostgreSQL container
     cmds:
       - docker compose stop postgres
 
   docker:db:logs:
-    desc: Show PostgreSQL logs
+    desc: Follow PostgreSQL logs
     cmds:
       - docker compose logs -f postgres
 
   docker:db:reset:
-    desc: Recreate PostgreSQL volume and container
+    desc: Recreate PostgreSQL container and volume
     cmds:
       - docker compose stop postgres
       - docker compose rm -f postgres
       - docker volume rm link-tracker-1_postgres_data
       - docker compose up -d postgres --wait
 
-  docker:logs:
-    desc: Show logs for all running containers
-    cmds:
-      - docker compose --profile http --profile grpc logs -f
+# ── Docker: Kafka ─────────────────────────────────────────────────────────────
 
-  docker:test:
-    desc: Run docker tests
-    deps: [docker:build]
+  docker:kafka:up:
+    desc: Start Kafka cluster
     cmds:
-      - echo "Running docker tests"
-      - docker run --env-file .env link-tracker-bot:latest
+      - docker compose -f {{.KAFKA_COMPOSE_FILE}} up -d --wait
 
+  docker:kafka:down:
+    desc: Stop Kafka cluster
+    cmds:
+      - docker compose -f {{.KAFKA_COMPOSE_FILE}} down
+
+  docker:kafka:down:v:
+    desc: Stop Kafka cluster and remove volumes
+    cmds:
+      - docker compose -f {{.KAFKA_COMPOSE_FILE}} down -v
+
+  docker:kafka:logs:
+    desc: Follow Kafka cluster logs
+    cmds:
+      - docker compose -f {{.KAFKA_COMPOSE_FILE}} logs -f
+
+  docker:kafka:ps:
+    desc: Show Kafka cluster container status
+    cmds:
+      - docker compose -f {{.KAFKA_COMPOSE_FILE}} ps
+
+  docker:down:kafka:
+    desc: Stop full stack (Kafka mode)
+    cmds:
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka down
+
+  docker:down:kafka:v:
+    desc: Stop full stack (Kafka mode) and remove volumes
+    cmds:
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka down -v
