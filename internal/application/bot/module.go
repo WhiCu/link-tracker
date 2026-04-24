@@ -11,6 +11,7 @@ import (
 	client "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/client/http"
 	grpcserver "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/grpc"
 	server "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/http"
+	kafkaserver "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/kafka"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/tg"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
@@ -89,6 +90,22 @@ func makeModule(clientProvider any, serverServiceAs any, serverProvider any) fx.
 	)
 }
 
+func makeKafkaModule(clientProvider any, serverServiceAs any) fx.Option {
+	return fx.Module(
+		"bot-kafka",
+		logger.NewSubLogger("bot"),
+		loadconf.NewSubConfig[config.BotConfig, config.TelegramServerConfig](),
+		loadconf.NewSubConfig[config.BotConfig, config.KafkaConfig](),
+		clientModule(clientProvider),
+		serviceModule(),
+		tgBotModule(serverServiceAs),
+		fx.Provide(kafkaserver.New),
+		fx.Invoke(NewKafka),
+	)
+}
+
 var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New)
 
 var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New)
+
+var KafkaModule = makeKafkaModule(provideGRPCClient, new(kafkaserver.Service))
