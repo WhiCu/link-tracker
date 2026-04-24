@@ -72,6 +72,77 @@ services:
     networks:
       - link-tracker
 
+  # ── Kafka mode ───────────────────────────────────────────────────────────
+  bot-kafka:
+    build:
+      context: .
+      dockerfile: docker/bot/Dockerfile.kafka
+    image: link-tracker-bot-kafka:latest
+    container_name: link-tracker-bot-kafka
+    profiles: [kafka]
+    environment:
+      PATH_CONFIG: /src/config/bot.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN}
+      CLIENT_TARGET_URL: http://scrapper-kafka:8080
+      KAFKA_BROKERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
+      KAFKA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    env_file:
+      - config/.env
+    depends_on:
+      scrapper-kafka:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - link-tracker
+
+  scrapper-kafka:
+    build:
+      context: .
+      dockerfile: docker/scrapper/Dockerfile.kafka
+    image: link-tracker-scrapper-kafka:latest
+    container_name: link-tracker-scrapper-kafka
+    profiles: [kafka]
+    environment:
+      PATH_CONFIG: /src/config/scrapper.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CLIENT_TARGET_URL: http://bot-kafka:8081
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      STACKOVERFLOW_TOKEN: ${STACKOVERFLOW_TOKEN:-}
+      DB_HOST: postgres
+      KAFKA_BROKERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
+      KAFKA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    env_file:
+      - config/.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - link-tracker
+
   # ── gRPC mode ────────────────────────────────────────────────────────────
   bot-grpc:
     build:
@@ -125,6 +196,7 @@ services:
 
 networks:
   link-tracker:
+    name: link-tracker
     driver: bridge
 
 volumes:
