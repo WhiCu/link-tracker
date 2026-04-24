@@ -57,15 +57,19 @@ func buildApp[config any](module fx.Option) fx.Option {
 		logger.NewLoggerModule("logger"),
 
 		fx.WithLogger(func(logger *slog.Logger) fxevent.Logger {
-			return &fxevent.SlogLogger{Logger: logger}
+			log := &fxevent.SlogLogger{Logger: logger}
+			log.UseLogLevel(slog.LevelDebug)
+			return log
 		}),
 		module,
 	)
 }
 
-func BotApp(grpc bool) fx.Option {
+func BotApp(grpc bool, kafka bool) fx.Option {
 	var serverModule fx.Option
-	if grpc {
+	if kafka {
+		serverModule = bot.KafkaModule
+	} else if grpc {
 		serverModule = bot.GRPCModule
 	} else {
 		serverModule = bot.HTTPModule
@@ -76,10 +80,12 @@ func BotApp(grpc bool) fx.Option {
 	)
 }
 
-func ScrapperApp(grpc bool) fx.Option {
+func ScrapperApp(grpc bool, kafka bool) fx.Option {
 
 	var serverModule fx.Option
-	if grpc {
+	if kafka {
+		serverModule = scrapper.KafkaModule
+	} else if grpc {
 		serverModule = scrapper.GRPCModule
 	} else {
 		serverModule = scrapper.HTTPModule

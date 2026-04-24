@@ -8,10 +8,11 @@ import (
 )
 
 var (
-	grpc = flag.Bool("grpc", false, "")
+	grpc  = flag.Bool("grpc", false, "")
+	kafka = flag.Bool("kafka", false, "")
 )
 
 func main() {
 	flag.Parse()
-	fx.New(di.BotApp(*grpc)).Run()
+	fx.New(di.BotApp(*grpc, *kafka)).Run()
 }
