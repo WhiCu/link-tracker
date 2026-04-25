@@ -13,6 +13,10 @@ import (
 	"github.com/ThreeDotsLabs/watermill/components/cqrs"
 	"github.com/ThreeDotsLabs/watermill/message"
 	"github.com/ThreeDotsLabs/watermill/message/router/middleware"
+	"github.com/dgraph-io/ristretto/v2"
+	"github.com/eko/gocache/lib/v4/cache"
+	"github.com/eko/gocache/lib/v4/store"
+	ristretto_store "github.com/eko/gocache/store/ristretto/v4"
 )
 
 var KafkaMarshaler = kafka.DefaultMarshaler{}
@@ -44,40 +48,25 @@ func NewSaramaConfig() *sarama.Config {
 	return cfg
 }
 
-func NewEventBus(log wm.LoggerAdapter, topic string, schemaRegistryURL string, brokers ...string) (*cqrs.EventBus, *kafka.Publisher, error) {
-	//TODO: в отдельную функцию
-	avroMarshaler, err := NewAvroMarshaler(context.TODO(), schemaRegistryURL)
-	if err != nil {
-		return nil, nil, fmt.Errorf("create avro marshaler: %w", err)
-	}
-
-	publisher, err := kafka.NewPublisher(
-		kafka.PublisherConfig{
-			Brokers:               brokers,
-			Marshaler:             kafka.DefaultMarshaler{},
-			OverwriteSaramaConfig: NewSaramaConfig(),
-		},
-		log,
-	)
-	if err != nil {
-		return nil, nil, fmt.Errorf("create kafka publisher: %w", err)
-	}
-
+func NewEventBus(
+	topic string,
+	publisher message.Publisher,
+	marshaler cqrs.CommandEventMarshaler,
+) (*cqrs.EventBus, error) {
 	eventBus, err := cqrs.NewEventBusWithConfig(
 		publisher,
 		cqrs.EventBusConfig{
 			GeneratePublishTopic: func(params cqrs.GenerateEventPublishTopicParams) (string, error) {
 				return topic, nil
 			},
-			Marshaler: avroMarshaler,
+			Marshaler: marshaler,
 		},
 	)
 	if err != nil {
-		_ = publisher.Close()
-		return nil, nil, fmt.Errorf("create event bus: %w", err)
+		return nil, fmt.Errorf("create event bus: %w", err)
 	}
 
-	return eventBus, publisher, nil
+	return eventBus, nil
 }
 
 func NewWatermillRouter(log wm.LoggerAdapter) (*message.Router, error) {
@@ -95,42 +84,27 @@ type RetryConfig struct {
 	DLQTopic   string
 }
 
+type DeduplicationConfig struct {
+	Enabled     bool
+	Timeout     time.Duration
+	CacheTTL    time.Duration
+	NumCounters int64
+	MaxCost     int64
+	BufferItems int64
+}
+
+type SubscriberFactory func(eventName string) (message.Subscriber, error)
+
 func NewWatermillHandlers(
 	router *message.Router,
 	log wm.LoggerAdapter,
 	topic string,
-	retryCfg RetryConfig,
-	schemaRegistryURL string,
-	brokers ...string,
+	subscriberFactory SubscriberFactory,
+	marshaler cqrs.CommandEventMarshaler,
+	middlewares ...message.HandlerMiddleware,
 ) (*cqrs.EventProcessor, error) {
 
-	avroMarshaler, err := NewAvroMarshaler(context.TODO(), schemaRegistryURL)
-	if err != nil {
-		return nil, fmt.Errorf("create avro marshaler: %w", err)
-	}
-
-	dlqMiddleware, err := newDLQMiddleware(log, retryCfg.DLQTopic, brokers...)
-	if err != nil {
-		return nil, fmt.Errorf("create dlq middleware: %w", err)
-	}
-	router.AddMiddleware(
-		middleware.Retry{
-			MaxRetries:      retryCfg.MaxRetries,
-			InitialInterval: 500 * time.Millisecond,
-			Multiplier:      2,
-			MaxInterval:     30 * time.Second,
-			Logger:          log,
-			ShouldRetry: func(params middleware.RetryParams) bool {
-				var nonRetry *NonRetryableError
-				if errors.As(params.Err, &nonRetry) {
-					return false
-				}
-				return true
-			},
-		}.Middleware,
-
-		dlqMiddleware,
-	)
+	router.AddMiddleware(middlewares...)
 
 	eventProcessor, err := cqrs.NewEventProcessorWithConfig(
 		router,
@@ -139,17 +113,9 @@ func NewWatermillHandlers(
 				return topic, nil
 			},
 			SubscriberConstructor: func(params cqrs.EventProcessorSubscriberConstructorParams) (message.Subscriber, error) {
-				return kafka.NewSubscriber(
-					kafka.SubscriberConfig{
-						OverwriteSaramaConfig: NewSaramaConfig(),
-						Brokers:               brokers,
-						Unmarshaler:           KafkaMarshaler,
-						ConsumerGroup:         params.EventName,
-					},
-					log,
-				)
+				return subscriberFactory(params.EventName)
 			},
-			Marshaler: avroMarshaler,
+			Marshaler: marshaler,
 			Logger:    log,
 		},
 	)
@@ -160,7 +126,50 @@ func NewWatermillHandlers(
 	return eventProcessor, nil
 }
 
-func newDLQMiddleware(log wm.LoggerAdapter, dlqTopic string, brokers ...string) (message.HandlerMiddleware, error) {
+func NewKafkaPublisher(logger wm.LoggerAdapter, brokers ...string) (*kafka.Publisher, error) {
+	return kafka.NewPublisher(
+		kafka.PublisherConfig{
+			Brokers:               brokers,
+			Marshaler:             KafkaMarshaler,
+			OverwriteSaramaConfig: NewSaramaConfig(),
+		},
+		logger,
+	)
+
+}
+
+func NewKafkaSubscriberFactory(logger wm.LoggerAdapter, brokers ...string) SubscriberFactory {
+	return func(eventName string) (message.Subscriber, error) {
+		return kafka.NewSubscriber(
+			kafka.SubscriberConfig{
+				OverwriteSaramaConfig: NewSaramaConfig(),
+				Brokers:               brokers,
+				Unmarshaler:           KafkaMarshaler,
+				ConsumerGroup:         eventName,
+			},
+			logger,
+		)
+	}
+}
+
+func NewRetryMiddleware(log wm.LoggerAdapter, maxRetries int) message.HandlerMiddleware {
+	return middleware.Retry{
+		MaxRetries:      maxRetries,
+		InitialInterval: 500 * time.Millisecond,
+		Multiplier:      2,
+		MaxInterval:     30 * time.Second,
+		Logger:          log,
+		ShouldRetry: func(params middleware.RetryParams) bool {
+			var nonRetry *NonRetryableError
+			if errors.As(params.Err, &nonRetry) {
+				return false
+			}
+			return true
+		},
+	}.Middleware
+}
+
+func NewDLQMiddleware(log wm.LoggerAdapter, dlqTopic string, brokers ...string) (message.HandlerMiddleware, error) {
 	dlqPublisher, err := kafka.NewPublisher(
 		kafka.PublisherConfig{
 			Brokers:               brokers,
@@ -180,4 +189,51 @@ func newDLQMiddleware(log wm.LoggerAdapter, dlqTopic string, brokers ...string) 
 	}
 	return poisonQueue, nil
 
+}
+
+type Repository struct {
+	cache *cache.Cache[bool]
+	ttl   time.Duration
+}
+
+func (r *Repository) IsDuplicate(ctx context.Context, key string) (bool, error) {
+	_, err := r.cache.Get(ctx, key)
+	if err == nil {
+		return true, nil
+	}
+
+	if setErr := r.cache.Set(ctx, key, true, store.WithExpiration(r.ttl)); setErr != nil {
+		return false, fmt.Errorf("dedup set: %w", setErr)
+	}
+	return false, nil
+}
+
+func NewRepository(numCounters int64, maxCost int64, bufferItems int64, ttl time.Duration) (*Repository, error) {
+	ristrettoCache, err := ristretto.NewCache(&ristretto.Config[string, bool]{
+		NumCounters: numCounters,
+		MaxCost:     maxCost,
+		BufferItems: bufferItems,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create ristretto cache: %w", err)
+	}
+	ristrettoStore := ristretto_store.NewRistretto(ristrettoCache)
+	c := cache.New[bool](ristrettoStore)
+	return &Repository{
+		cache: c,
+		ttl:   ttl,
+	}, nil
+}
+
+func NewDeduplicationMiddleware(cfg DeduplicationConfig) (message.HandlerMiddleware, error) {
+	rep, err := NewRepository(cfg.NumCounters, cfg.MaxCost, cfg.BufferItems, cfg.CacheTTL)
+	if err != nil {
+		return nil, fmt.Errorf("create deduplication repository: %w", err)
+	}
+	dedup := middleware.Deduplicator{
+		KeyFactory: func(m *message.Message) (string, error) { return m.UUID, nil },
+		Repository: rep,
+		Timeout:    cfg.Timeout,
+	}
+	return dedup.Middleware, nil
 }

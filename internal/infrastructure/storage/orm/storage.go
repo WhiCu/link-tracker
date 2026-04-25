@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun/driver/pgdriver"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/outbox"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	srgerror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/error"
 	"go.uber.org/fx"
@@ -26,6 +27,7 @@ type Storage struct {
 
 var _ service.Storage = (*Storage)(nil)
 var _ service.SchedulerStorage = (*Storage)(nil)
+var _ service.OutboxStorage = (*Storage)(nil)
 
 func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) *Storage {
 	sqldb := sql.OpenDB(pgdriver.NewConnector(
@@ -242,14 +244,14 @@ func (s *Storage) RemoveLink(ctx context.Context, chatID int64, linkURL url.URL)
 	return result, nil
 }
 
-// AddLinkTag adds a tag to a tracked link for a chat.
+// AddLinkTag implements [service.SchedulerStorage].
 func (s *Storage) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
 	return s.mutateLinkTag(ctx, "add", chatID, linkURL, tag, func(ctx context.Context, chatID int64, linkID int64, tag string) error {
 		return s.query.createLinkTag(ctx, chatID, linkID, tag)
 	})
 }
 
-// RemoveLinkTag removes a tag from a tracked link for a chat.
+// RemoveLinkTag implements [service.SchedulerStorage].
 func (s *Storage) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
 	return s.mutateLinkTag(ctx, "remove", chatID, linkURL, tag, func(ctx context.Context, chatID int64, linkID int64, tag string) error {
 		return s.query.deleteLinkTag(ctx, chatID, linkID, tag)
@@ -308,7 +310,43 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 // UpdateLinkLastChecked implements [service.SchedulerStorage].
 func (s *Storage) UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error {
 	s.log.DebugContext(ctx, "storage update link last checked", slog.String("url", linkURL.String()))
-	return s.query.updateLinkLastChecked(ctx, linkURL.String())
+	db := s.getDB(ctx)
+	return s.query.WithTx(db).updateLinkLastChecked(ctx, linkURL.String())
+}
+
+func (s *Storage) Publish(ctx context.Context, topic string, payload []byte) error {
+	s.log.DebugContext(ctx, "storage publish event", slog.String("topic", topic))
+	db := s.getDB(ctx)
+	return s.query.WithTx(db).publish(ctx, topic, payload)
+}
+
+func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error) {
+	s.log.DebugContext(ctx, "storage fetch pending events", slog.Int("limit", limit))
+	db := s.getDB(ctx)
+	rows, err := s.query.WithTx(db).fetchPendingEvents(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	events := make([]outbox.OutboxEvent, len(rows))
+	for i, r := range rows {
+		events[i] = outbox.OutboxEvent{
+			ID:        r.ID,
+			Topic:     r.Topic,
+			Payload:   r.Payload,
+			CreatedAt: r.CreatedAt,
+		}
+	}
+	return events, nil
+}
+
+func (s *Storage) MarkEventsProcessed(ctx context.Context, ids []int64) error {
+	db := s.getDB(ctx)
+	_, err := db.NewUpdate().
+		TableExpr("outbox_events").
+		Set("processed_at = NOW()").
+		Where("id IN (?)", bun.List(ids)).
+		Exec(ctx)
+	return err
 }
 
 func (s *Storage) mutateLinkTag(

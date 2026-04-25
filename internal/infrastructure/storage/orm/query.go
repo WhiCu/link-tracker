@@ -269,3 +269,46 @@ func (q *Query) deleteLinkTag(ctx context.Context, chatID, linkID int64, tag str
 	}
 	return nil
 }
+
+// =======================
+// OUTBOX
+// =======================
+
+func (q *Query) publish(ctx context.Context, topic string, payload []byte) error {
+	event := &outboxEvent{
+		Topic:   topic,
+		Payload: payload,
+	}
+	if _, err := q.db.NewInsert().Model(event).Exec(ctx); err != nil {
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
+	return nil
+}
+
+func (q *Query) fetchPendingEvents(ctx context.Context, limit int) ([]outboxEvent, error) {
+	var rows []outboxEvent
+	err := q.db.NewSelect().
+		Model(&rows).
+		Where("processed_at IS NULL").
+		OrderExpr("created_at ASC").
+		Limit(limit).
+		For("UPDATE SKIP LOCKED").
+		Scan(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
+
+	return rows, nil
+}
+
+func (q *Query) MarkEventsProcessed(ctx context.Context, ids []int64) error {
+	_, err := q.db.NewUpdate().
+		TableExpr("outbox_events").
+		Set("processed_at = NOW()").
+		Where("id IN (?)", bun.List(ids)).
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
+	return nil
+}

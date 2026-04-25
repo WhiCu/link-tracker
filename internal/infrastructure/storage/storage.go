@@ -11,9 +11,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	_ "github.com/jackc/pgx/v5/stdlib" // register pgx driver for database/sql (goose migrations)
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/outbox"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	inmemory "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/in-memory"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/orm"
@@ -27,7 +29,7 @@ const (
 	AccessTypeORM      = "ORM"
 )
 
-type Backend interface {
+type StorageBackend interface {
 	AddChat(ctx context.Context, chatID int64) error
 	RemoveChat(ctx context.Context, chatID int64) error
 	ChatExists(ctx context.Context, chatID int64) (bool, error)
@@ -36,9 +38,26 @@ type Backend interface {
 	RemoveLink(ctx context.Context, chatID int64, linkURL url.URL) (*domain.Link, error)
 	GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error
 	UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error
-	AddLinkTag(ctx context.Context, ChatID int64, linkURL url.URL, tag string) error
-	RemoveLinkTag(ctx context.Context, ChatID int64, linkURL url.URL, tag string) error
+	AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
+	RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error
 }
+
+type OutboxBackend interface {
+	RunInTransaction(ctx context.Context, fn func(ctx context.Context) error) error
+	Publish(ctx context.Context, topic string, payload []byte) error
+	FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error)
+	MarkEventsProcessed(ctx context.Context, ids []int64) error
+	UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error
+}
+
+type Backend interface {
+	StorageBackend
+	OutboxBackend
+}
+
+var _ service.Storage = (Backend)(nil)
+var _ service.SchedulerStorage = (Backend)(nil)
+var _ service.OutboxStorage = (Backend)(nil)
 
 func NewStorage(cfg config.StorageConfig, log *slog.Logger, lc fx.Lifecycle) (Backend, error) {
 	accessType := strings.ToUpper(strings.TrimSpace(cfg.AccessType))

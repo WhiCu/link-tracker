@@ -37,3 +37,11 @@ type LinkTag struct {
 	LinkID int64
 	Tag    string
 }
+
+type OutboxEvent struct {
+	ID          int64
+	Topic       string
+	Payload     []byte
+	CreatedAt   pgtype.Timestamptz
+	ProcessedAt pgtype.Timestamptz
+}

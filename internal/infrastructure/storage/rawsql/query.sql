@@ -144,3 +144,23 @@ WHERE chat_id = $1
     AND link_id = $2
     AND filter = $3;
 
+-- =======================
+-- OUTBOX
+-- =======================
+
+-- name: InsertOutboxEvent :exec
+INSERT INTO outbox_events (topic, payload)
+VALUES ($1, $2);
+
+-- name: FetchPendingOutboxEvents :many
+SELECT id, topic, payload, created_at
+FROM outbox_events
+WHERE processed_at IS NULL
+ORDER BY created_at
+LIMIT $1
+FOR UPDATE SKIP LOCKED;
+
+-- name: MarkOutboxEventsProcessed :exec
+UPDATE outbox_events
+SET processed_at = NOW()
+WHERE id = ANY($1::bigint[]);

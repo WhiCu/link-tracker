@@ -176,6 +176,47 @@ func (q *Queries) DeleteLinkTag(ctx context.Context, arg DeleteLinkTagParams) (p
 	return q.db.Exec(ctx, deleteLinkTag, arg.ChatID, arg.LinkID, arg.Tag)
 }
 
+const fetchPendingOutboxEvents = `-- name: FetchPendingOutboxEvents :many
+SELECT id, topic, payload, created_at
+FROM outbox_events
+WHERE processed_at IS NULL
+ORDER BY created_at
+LIMIT $1
+FOR UPDATE SKIP LOCKED
+`
+
+type FetchPendingOutboxEventsRow struct {
+	ID        int64
+	Topic     string
+	Payload   []byte
+	CreatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) FetchPendingOutboxEvents(ctx context.Context, limit int32) ([]FetchPendingOutboxEventsRow, error) {
+	rows, err := q.db.Query(ctx, fetchPendingOutboxEvents, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FetchPendingOutboxEventsRow
+	for rows.Next() {
+		var i FetchPendingOutboxEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Topic,
+			&i.Payload,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getChatLinksPage = `-- name: GetChatLinksPage :many
 SELECT
     cl.chat_id,
@@ -375,6 +416,36 @@ func (q *Queries) GetTagsByChatLink(ctx context.Context, arg GetTagsByChatLinkPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const insertOutboxEvent = `-- name: InsertOutboxEvent :exec
+
+INSERT INTO outbox_events (topic, payload)
+VALUES ($1, $2)
+`
+
+type InsertOutboxEventParams struct {
+	Topic   string
+	Payload []byte
+}
+
+// =======================
+// OUTBOX
+// =======================
+func (q *Queries) InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventParams) error {
+	_, err := q.db.Exec(ctx, insertOutboxEvent, arg.Topic, arg.Payload)
+	return err
+}
+
+const markOutboxEventsProcessed = `-- name: MarkOutboxEventsProcessed :exec
+UPDATE outbox_events
+SET processed_at = NOW()
+WHERE id = ANY($1::bigint[])
+`
+
+func (q *Queries) MarkOutboxEventsProcessed(ctx context.Context, dollar_1 []int64) error {
+	_, err := q.db.Exec(ctx, markOutboxEventsProcessed, dollar_1)
+	return err
 }
 
 const updateLinkLastChecked = `-- name: UpdateLinkLastChecked :execresult

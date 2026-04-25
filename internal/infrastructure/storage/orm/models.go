@@ -46,3 +46,13 @@ type LinkFilter struct {
 	LinkID        int64  `bun:"link_id,pk,notnull"`
 	Filter        string `bun:"filter,pk,notnull"`
 }
+
+type outboxEvent struct {
+	bun.BaseModel `bun:"table:outbox_events"`
+
+	ID          int64      `bun:"id,pk,autoincrement"`
+	Topic       string     `bun:"topic,notnull"`
+	Payload     []byte     `bun:"payload,notnull"`
+	CreatedAt   time.Time  `bun:"created_at,notnull,default:now()"`
+	ProcessedAt *time.Time `bun:"processed_at"`
+}

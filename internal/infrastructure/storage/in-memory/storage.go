@@ -10,8 +10,17 @@ import (
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/outbox"
 	srgerror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/error"
 )
+
+type outboxEventInternal struct {
+	ID          int64
+	Topic       string
+	Payload     []byte
+	CreatedAt   time.Time
+	ProcessedAt *time.Time
+}
 
 // Storage implementation of [service.Storage]
 type Storage struct {
@@ -19,10 +28,15 @@ type Storage struct {
 	chats map[int64]map[string]domain.Link // chatID -> (url.String() -> Link)
 	seq   atomic.Int64
 	log   *slog.Logger
+
+	outboxMu     sync.RWMutex
+	outboxEvents []*outboxEventInternal
+	outboxSeq    atomic.Int64
 }
 
 var _ service.Storage = (*Storage)(nil)
 var _ service.SchedulerStorage = (*Storage)(nil)
+var _ service.OutboxStorage = (*Storage)(nil)
 
 func NewStorage(log *slog.Logger) *Storage {
 	return &Storage{
@@ -248,5 +262,72 @@ func (s *Storage) UpdateLinkLastChecked(_ context.Context, linkURL url.URL) erro
 		return srgerror.ErrLinkNotFound
 	}
 
+	return nil
+}
+
+func (s *Storage) RunInTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
+	return fn(ctx)
+}
+
+// FetchPendingEvents implements [service.OutboxStorage].
+func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error) {
+	s.outboxMu.RLock()
+	defer s.outboxMu.RUnlock()
+
+	var pending []*outboxEventInternal
+	for _, ev := range s.outboxEvents {
+		if ev.ProcessedAt == nil {
+			pending = append(pending, ev)
+		}
+	}
+
+	if limit > 0 && len(pending) > limit {
+		pending = pending[:limit]
+	}
+
+	result := make([]outbox.OutboxEvent, len(pending))
+	for i, ev := range pending {
+		result[i] = outbox.OutboxEvent{
+			ID:        ev.ID,
+			Topic:     ev.Topic,
+			Payload:   ev.Payload,
+			CreatedAt: ev.CreatedAt,
+		}
+	}
+	return result, nil
+}
+
+// MarkEventsProcessed implements [service.OutboxStorage].
+func (s *Storage) MarkEventsProcessed(ctx context.Context, ids []int64) error {
+	s.outboxMu.Lock()
+	defer s.outboxMu.Unlock()
+
+	now := time.Now()
+	idSet := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		idSet[id] = struct{}{}
+	}
+
+	for _, ev := range s.outboxEvents {
+		if _, found := idSet[ev.ID]; found {
+			ev.ProcessedAt = &now
+		}
+	}
+	return nil
+}
+
+// Publish implements [service.OutboxStorage].
+func (s *Storage) Publish(ctx context.Context, topic string, payload []byte) error {
+	s.outboxMu.Lock()
+	defer s.outboxMu.Unlock()
+
+	event := &outboxEventInternal{
+		ID:          s.outboxSeq.Add(1),
+		Topic:       topic,
+		Payload:     payload,
+		CreatedAt:   time.Now(),
+		ProcessedAt: nil,
+	}
+	s.outboxEvents = append(s.outboxEvents, event)
 	return nil
 }

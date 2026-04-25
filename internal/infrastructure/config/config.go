@@ -16,6 +16,30 @@ type KafkaConfig struct {
 	DLQTopic string `yaml:"dlq_topic" env:"KAFKA_DLQ_TOPIC" env-default:"link-updates.dlq"`
 
 	SchemaRegistryURL string `yaml:"schema_registry_url" env:"KAFKA_SCHEMA_REGISTRY_URL" env-required:"true"`
+
+	Relay RelayConfig `yaml:"relay"`
+
+	Deduplication DeduplicationConfig `yaml:"deduplication"`
+}
+
+type RelayConfig struct {
+	Interval time.Duration `yaml:"interval" env:"RELAY_INTERVAL" env-default:"10s"`
+
+	BatchSize int `yaml:"batch_size" env:"RELAY_BATCH_SIZE" env-default:"100"`
+}
+
+type DeduplicationConfig struct {
+	Enabled bool `yaml:"enabled" env:"DEDUP_ENABLED" env-default:"true"`
+
+	Timeout time.Duration `yaml:"timeout" env:"DEDUP_TIMEOUT" env-default:"5s"`
+
+	CacheTTL time.Duration `yaml:"cache_ttl" env:"DEDUP_CACHE_TTL" env-default:"24h"`
+
+	NumCounters int64 `yaml:"num_counters" env:"DEDUP_NUM_COUNTERS" env-default:"10000000"`
+
+	MaxCost int64 `yaml:"max_cost" env:"DEDUP_MAX_COST" env-default:"1073741824"`
+
+	BufferItems int64 `yaml:"buffer_items" env:"DEDUP_BUFFER_ITEMS" env-default:"64"`
 }
 
 type TelegramServerConfig struct {

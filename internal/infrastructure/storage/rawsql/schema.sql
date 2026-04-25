@@ -34,7 +34,10 @@ CREATE TABLE link_filters (
     FOREIGN KEY (chat_id, link_id) REFERENCES chat_links (chat_id, link_id) ON DELETE CASCADE
 );
 
-CREATE INDEX chats_active_idx ON chats (id) WHERE deleted_at IS NULL;
-CREATE INDEX chat_links_chat_id_idx ON chat_links (chat_id);
-CREATE INDEX chat_links_link_id_idx ON chat_links (link_id);
-CREATE INDEX links_last_checked_at_idx ON links (last_checked_at);
+CREATE TABLE outbox_events (
+    id          BIGSERIAL       PRIMARY KEY,
+    topic       TEXT            NOT NULL,
+    payload     BYTEA           NOT NULL,
+    created_at  TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
+    processed_at TIMESTAMPTZ    DEFAULT NULL
+);
