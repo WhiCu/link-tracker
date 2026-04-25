@@ -223,11 +223,12 @@ func New(
 	log *slog.Logger,
 	lc fx.Lifecycle,
 	client Client,
+	strategy UpdateStrategy,
 	storage Storage,
 	schedulerStorage SchedulerStorage,
 	checker LinkChecker,
 ) (*Service, error) {
-	scheduler, err := NewScheduler(appCtx, cfg.Scheduler, log.WithGroup("scheduler"), schedulerStorage, checker, client)
+	scheduler, err := NewScheduler(appCtx, cfg.Scheduler, log.WithGroup("scheduler"), schedulerStorage, checker, client, strategy)
 	if err != nil {
 		return nil, fmt.Errorf("create scheduler: %w", err)
 	}
@@ -242,6 +243,7 @@ func New(
 	lc.Append(fx.Hook{
 		OnStart: func(_ context.Context) error {
 			svc.Scheduler.Start()
+			go strategy.Run(appCtx)
 			log.Info("scheduler started")
 			return nil
 		},

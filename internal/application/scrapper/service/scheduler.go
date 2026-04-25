@@ -21,6 +21,11 @@ func IsHostSupported(host string) bool {
 	return slices.Contains(availableHosts, host)
 }
 
+type UpdateStrategy interface {
+	SendAndMarkChecked(ctx context.Context, updates []domain.LinkUpdate, linkURL url.URL) error
+	Run(ctx context.Context)
+}
+
 type SchedulerStorage interface {
 	GetLinksToCheck(ctx context.Context, pageSize int, fn func(chatLinks map[int64][]domain.Link) error) error
 	UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error
@@ -33,10 +38,19 @@ type Scheduler struct {
 	storage   SchedulerStorage
 	checker   LinkChecker
 	client    Client
+	strategy  UpdateStrategy
 	log       *slog.Logger
 }
 
-func NewScheduler(ctx context.Context, cfg config.SchedulerConfig, log *slog.Logger, storage SchedulerStorage, checker LinkChecker, client Client) (*Scheduler, error) {
+func NewScheduler(
+	ctx context.Context,
+	cfg config.SchedulerConfig,
+	log *slog.Logger,
+	storage SchedulerStorage,
+	checker LinkChecker,
+	client Client,
+	strategy UpdateStrategy,
+) (*Scheduler, error) {
 	s, err := gocron.NewScheduler()
 	if err != nil {
 		return nil, fmt.Errorf("create scheduler: %w", err)
@@ -50,6 +64,7 @@ func NewScheduler(ctx context.Context, cfg config.SchedulerConfig, log *slog.Log
 		client:    client,
 		log:       log,
 		cfg:       cfg,
+		strategy:  strategy,
 	}
 
 	_, err = s.NewJob(

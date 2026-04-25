@@ -175,46 +175,28 @@ func (s *Scheduler) processTracked(ctx context.Context, t *tracked) (failedChatI
 		return nil
 	}
 
+	updates := make([]domain.LinkUpdate, 0, len(result.Updates))
 	for _, checkerUpdate := range result.Updates {
-		if !s.sendUpdateToChats(ctx, t.link.ID, t.link.URL, checkerUpdate.Description, chatIDsToNotify) {
-			return chatIDsToNotify
-		}
+		updates = append(updates, domain.LinkUpdate{
+			ID:          t.link.ID,
+			URL:         t.link.URL,
+			Description: checkerUpdate.Description,
+			TgChatIDs:   chatIDsToNotify,
+		})
 	}
 
-	s.updateLastChecked(ctx, t)
-	return nil
-}
-
-func (s *Scheduler) sendUpdateToChats(ctx context.Context, id int64, updateURL url.URL, description string, chatIDs []int64) bool {
-	update := domain.LinkUpdate{
-		ID:          id,
-		URL:         updateURL,
-		Description: description,
-		TgChatIDs:   chatIDs,
-	}
-
-	if err := s.client.SendUpdate(ctx, update); err != nil {
-		s.log.Error("scheduler: failed to send update",
-			slog.String("url", updateURL.String()),
+	if err := s.strategy.SendAndMarkChecked(ctx, updates, t.link.URL); err != nil {
+		s.log.Error("scheduler: failed to send updates",
+			slog.String("url", t.link.URL.String()),
 			slog.Any("error", err),
 		)
-		return false
+		return chatIDsToNotify
 	}
-
-	return true
+	return nil
 }
 
 func (s *Scheduler) filterChatsToNotify(t *tracked, updatedAt time.Time) []int64 {
 	return lo.Filter(t.chatIDs, func(chatID int64, _ int) bool {
 		return updatedAt.After(t.lastCheckedAt[chatID])
 	})
-}
-
-func (s *Scheduler) updateLastChecked(ctx context.Context, t *tracked) {
-	if err := s.storage.UpdateLinkLastChecked(ctx, t.link.URL); err != nil {
-		s.log.Error("scheduler: failed to update last checked time",
-			slog.String("url", t.link.URL.String()),
-			slog.Any("error", err),
-		)
-	}
 }

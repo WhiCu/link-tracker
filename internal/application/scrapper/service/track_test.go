@@ -25,11 +25,12 @@ func newSchedulerWithMocks(t *testing.T) (*Scheduler, *mocks.SchedulerStorage, *
 	mockClient := mocks.NewClient(t)
 	checker := mocks.NewLinkChecker(t)
 	sched := &Scheduler{
-		ctx:     t.Context(),
-		storage: store,
-		checker: checker,
-		client:  mockClient,
-		log:     slog.Default(),
+		ctx:      t.Context(),
+		storage:  store,
+		checker:  checker,
+		client:   mockClient,
+		strategy: NewSimpleUpdateStrategy(mockClient, store),
+		log:      slog.Default(),
 		cfg: config.SchedulerConfig{
 			Interval:      1 * time.Minute,
 			ClientTimeout: 10 * time.Second,
