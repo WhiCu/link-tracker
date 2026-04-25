@@ -21,14 +21,28 @@ type Client struct {
 
 var _ service.Client = (*Client)(nil)
 
-func New(cfg config.KafkaConfig, log *slog.Logger) (*Client, error) {
+func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger) (*Client, error) {
 	if len(cfg.Brokers) == 0 {
 		return nil, fmt.Errorf("create kafka client: empty brokers list")
 	}
 
 	logger := watermill.NewWatermillLogger(log)
 
-	eventBus, publisher, err := watermill.NewEventBus(logger, cfg.Topic, cfg.SchemaRegistryURL, cfg.Brokers...)
+	publisher, err := watermill.NewKafkaPublisher(logger, cfg.Brokers...)
+	if err != nil {
+		return nil, fmt.Errorf("create kafka publisher: %w", err)
+	}
+
+	avroMarshaler, err := watermill.NewAvroMarshaler(ctx, cfg.SchemaRegistryURL)
+	if err != nil {
+		return nil, fmt.Errorf("create avro marshaler: %w", err)
+	}
+
+	eventBus, err := watermill.NewEventBus(
+		cfg.Topic,
+		publisher,
+		avroMarshaler,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("create event bus: %w", err)
 	}

@@ -10,6 +10,7 @@ import (
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/outbox"
 	infstorage "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage"
 	srgerror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/error"
 )
@@ -20,6 +21,7 @@ type Storage struct {
 
 var _ service.Storage = (*Storage)(nil)
 var _ service.SchedulerStorage = (*Storage)(nil)
+var _ service.OutboxStorage = (*Storage)(nil)
 
 func NewStorage(_ *slog.Logger, storage infstorage.Backend) *Storage {
 	return &Storage{
@@ -111,4 +113,37 @@ func (s *Storage) GetLinksToCheck(ctx context.Context, pageSize int, fn func(cha
 // UpdateLinkLastChecked implements [service.SchedulerStorage].
 func (s *Storage) UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error {
 	return mapStorageError(s.storage.UpdateLinkLastChecked(ctx, linkURL))
+}
+
+// FetchPendingEvents implements [service.OutboxStorage].
+func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error) {
+	events, err := s.storage.FetchPendingEvents(ctx, limit)
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	return events, nil
+}
+
+// MarkEventsProcessed implements [service.OutboxStorage].
+func (s *Storage) MarkEventsProcessed(ctx context.Context, ids []int64) error {
+	if err := s.storage.MarkEventsProcessed(ctx, ids); err != nil {
+		return mapStorageError(err)
+	}
+	return nil
+}
+
+// Publish implements [service.OutboxStorage].
+func (s *Storage) Publish(ctx context.Context, topic string, payload []byte) error {
+	if err := s.storage.Publish(ctx, topic, payload); err != nil {
+		return mapStorageError(err)
+	}
+	return nil
+}
+
+// RunInTransaction implements [service.OutboxStorage].
+func (s *Storage) RunInTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
+	if err := s.storage.RunInTransaction(ctx, fn); err != nil {
+		return mapStorageError(err)
+	}
+	return nil
 }

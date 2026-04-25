@@ -23,7 +23,7 @@ type Server struct {
 	router *message.Router
 }
 
-func New(cfg config.KafkaConfig, log *slog.Logger, service Service) (*Server, error) {
+func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service Service) (*Server, error) {
 	if len(cfg.Brokers) == 0 {
 		return nil, fmt.Errorf("create kafka server: empty brokers list")
 	}
@@ -37,16 +37,41 @@ func New(cfg config.KafkaConfig, log *slog.Logger, service Service) (*Server, er
 		return nil, fmt.Errorf("create watermill router: %w", err)
 	}
 
+	avroMarshaler, err := watermill.NewAvroMarshaler(ctx, cfg.SchemaRegistryURL)
+	if err != nil {
+		return nil, fmt.Errorf("create avro marshaler: %w", err)
+	}
+
+	dedup, err := watermill.NewDeduplicationMiddleware(watermill.DeduplicationConfig{
+		Enabled:     cfg.Deduplication.Enabled,
+		Timeout:     cfg.Deduplication.Timeout,
+		CacheTTL:    cfg.Deduplication.CacheTTL,
+		NumCounters: cfg.Deduplication.NumCounters,
+		MaxCost:     cfg.Deduplication.MaxCost,
+		BufferItems: cfg.Deduplication.BufferItems,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create deduplication middleware: %w", err)
+	}
+
+	retry := watermill.NewRetryMiddleware(logger, cfg.MaxRetries)
+
+	dlq, err := watermill.NewDLQMiddleware(
+		logger,
+		cfg.DLQTopic,
+		cfg.Brokers...,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create dlq middleware: %w", err)
+	}
+
 	eventProcessor, err := watermill.NewWatermillHandlers(
 		router,
 		logger,
 		cfg.Topic,
-		watermill.RetryConfig{
-			MaxRetries: cfg.MaxRetries,
-			DLQTopic:   cfg.DLQTopic,
-		},
-		cfg.SchemaRegistryURL,
-		cfg.Brokers...,
+		watermill.NewKafkaSubscriberFactory(logger, cfg.Brokers...),
+		avroMarshaler,
+		dedup, retry, dlq,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create event processor: %w", err)
