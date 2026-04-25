@@ -96,7 +96,9 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 		config.ScrapperServiceConfig{
 			Scheduler: config.SchedulerConfig{Interval: time.Hour, ClientTimeout: 10 * time.Second},
 		},
-		log.WithGroup("scrapper-service"), lc, recorder, storageWrapper, storageWrapper, mockChecker,
+		log.WithGroup("scrapper-service"), lc,
+		recorder, scrapperservice.NewSimpleUpdateStrategy(recorder, storageWrapper),
+		storageWrapper, storageWrapper, mockChecker,
 	)
 	if err != nil {
 		t.Fatal(err)
