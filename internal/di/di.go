@@ -16,23 +16,9 @@ import (
 )
 
 const (
-	defaultBotConfigPath      = "config/bot.yaml"
-	defaultScrapperConfigPath = "config/scrapper.yaml"
-	defaultStartTimeout       = 20 * time.Second
-	defaultStopTimeout        = 10 * time.Second
+	defaultStartTimeout = 20 * time.Second
+	defaultStopTimeout  = 10 * time.Second
 )
-
-// func loadConfigWithDefault[T any](defaultPath string) (*T, error) {
-// 	root, err := os.Getwd()
-// 	if err != nil {
-// 		return nil, fmt.Errorf("get working directory: %w", err)
-// 	}
-
-// 	configPath := path.Join(root, defaultPath)
-// 	slog.Debug("loading configuration", slog.String("path", configPath))
-
-// 	return config.LoadWithDefault[T](configPath)
-// }
 
 func globalContext(lc fx.Lifecycle) context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -50,7 +36,6 @@ func buildApp[config any](module fx.Option) fx.Option {
 		fx.StartTimeout(defaultStartTimeout),
 		fx.StopTimeout(defaultStopTimeout),
 		loadconf.NewConfigModule[config]("config"),
-		// fx.Module("config", fx.Provide(configProvider)),
 		fx.Module("context", fx.Provide(globalContext)),
 
 		loadconf.NewSubConfig[config, logconf.Config](),

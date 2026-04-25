@@ -40,8 +40,8 @@ func provideGRPCClient(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.C
 	return c, nil
 }
 
-func provideKafkaClient(cfg config.KafkaConfig, log *slog.Logger, lc fx.Lifecycle) (*kafkaclient.Client, error) {
-	c, err := kafkaclient.New(cfg, log)
+func provideKafkaClient(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, lc fx.Lifecycle) (*kafkaclient.Client, error) {
+	c, err := kafkaclient.New(ctx, cfg, log)
 	if err != nil {
 		return nil, fmt.Errorf("create kafka client: %w", err)
 	}
@@ -88,6 +88,35 @@ func storageModule() fx.Option {
 			fx.Annotate(
 				func(s *storclient.Storage) service.SchedulerStorage { return s },
 			),
+			fx.Annotate(
+				func(s *storclient.Storage) service.OutboxStorage { return s },
+			),
+		),
+	)
+}
+
+func strategyModule(useOutbox bool) fx.Option {
+	if useOutbox {
+		return fx.Module(
+			"strategy",
+			logger.NewSubLogger("strategy"),
+			fx.Provide(
+				fx.Annotate(
+					service.NewOutboxUpdateStrategy,
+					fx.As(new(service.UpdateStrategy)),
+				),
+			),
+		)
+	}
+
+	return fx.Module(
+		"strategy",
+		logger.NewSubLogger("strategy"),
+		fx.Provide(
+			fx.Annotate(
+				service.NewSimpleUpdateStrategy,
+				fx.As(new(service.UpdateStrategy)),
+			),
 		),
 	)
 }
@@ -118,7 +147,7 @@ func serviceModule(serviceAs any) fx.Option {
 	)
 }
 
-func makeModule(clientProvider any, serviceAs any, serverProvider any) fx.Option {
+func makeModule(clientProvider any, serviceAs any, serverProvider any, useOutbox bool) fx.Option {
 	return fx.Module(
 		"scrapper",
 		logger.NewSubLogger("scrapper"),
@@ -129,14 +158,15 @@ func makeModule(clientProvider any, serviceAs any, serverProvider any) fx.Option
 		clientModule(clientProvider),
 		storageModule(),
 		checkerModule(),
+		strategyModule(useOutbox),
 		serviceModule(serviceAs),
 		fx.Provide(serverProvider),
 		fx.Invoke(New),
 	)
 }
 
-var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New)
+var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New, false)
 
-var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New)
+var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New, false)
 
-var KafkaModule = makeModule(provideKafkaClient, new(grpcserver.Service), grpcserver.New)
+var KafkaModule = makeModule(provideKafkaClient, new(grpcserver.Service), grpcserver.New, true)
