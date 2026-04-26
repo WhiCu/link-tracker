@@ -263,8 +263,8 @@ func TestKafkaRoundTrip(t *testing.T) {
 			err = eventBus.Publish(ctx, event)
 			So(err, ShouldBeNil)
 
-			msgs, ok := waitForMessages(received, 1, 60*time.Second)
-			So(ok, ShouldBeTrue)
+			msgs, wfmok := waitForMessages(received, 1, 60*time.Second)
+			So(wfmok, ShouldBeTrue)
 			So(msgs, ShouldHaveLength, 1)
 			So(msgs[0].ID, ShouldEqual, 42)
 			So(msgs[0].URL, ShouldEqual, "https://github.com/org/repo")
@@ -283,8 +283,8 @@ func TestKafkaRoundTrip(t *testing.T) {
 				So(err, ShouldBeNil)
 			}
 
-			msgs, ok := waitForMessages(received, count, 60*time.Second)
-			So(ok, ShouldBeTrue)
+			msgs, wfmok := waitForMessages(received, count, 60*time.Second)
+			So(wfmok, ShouldBeTrue)
 			So(msgs, ShouldHaveLength, count)
 		})
 	})
@@ -313,8 +313,8 @@ func TestDeduplicationMiddleware(t *testing.T) {
 
 		Convey("first message is processed", func() {
 			msg := message.NewMessage(wm.NewUUID(), []byte("payload"))
-			_, err := handler(msg)
-			So(err, ShouldBeNil)
+			_, handlererr := handler(msg)
+			So(handlererr, ShouldBeNil)
 			So(callCount.Load(), ShouldEqual, 1)
 		})
 
@@ -323,13 +323,13 @@ func TestDeduplicationMiddleware(t *testing.T) {
 			msg1 := message.NewMessage(uuid, []byte("payload"))
 			msg2 := message.NewMessage(uuid, []byte("payload"))
 
-			_, err := handler(msg1)
-			So(err, ShouldBeNil)
+			_, handlererr := handler(msg1)
+			So(handlererr, ShouldBeNil)
 
 			time.Sleep(100 * time.Millisecond)
 
-			_, err = handler(msg2)
-			So(err, ShouldBeNil)
+			_, handlererr = handler(msg2)
+			So(handlererr, ShouldBeNil)
 
 			So(callCount.Load(), ShouldEqual, 1)
 		})
@@ -338,9 +338,11 @@ func TestDeduplicationMiddleware(t *testing.T) {
 			msg1 := message.NewMessage(wm.NewUUID(), []byte("payload"))
 			msg2 := message.NewMessage(wm.NewUUID(), []byte("payload"))
 
-			_, _ = handler(msg1)
+			_, handlererr := handler(msg1)
+			So(handlererr, ShouldBeNil)
 			time.Sleep(100 * time.Millisecond)
-			_, _ = handler(msg2)
+			_, handlererr = handler(msg2)
+			So(handlererr, ShouldBeNil)
 
 			So(callCount.Load(), ShouldEqual, 2)
 		})
@@ -349,8 +351,8 @@ func TestDeduplicationMiddleware(t *testing.T) {
 			disabledCfg := cfg
 			disabledCfg.Enabled = false
 
-			noDedup, err := NewDeduplicationMiddleware(disabledCfg)
-			So(err, ShouldBeNil)
+			noDedup, middlewareerr := NewDeduplicationMiddleware(disabledCfg)
+			So(middlewareerr, ShouldBeNil)
 
 			var passCount atomic.Int64
 			passHandler := noDedup(func(_ *message.Message) ([]*message.Message, error) {
@@ -360,7 +362,8 @@ func TestDeduplicationMiddleware(t *testing.T) {
 
 			uuid := wm.NewUUID()
 			for range 3 {
-				_, _ = passHandler(message.NewMessage(uuid, []byte("x")))
+				_, handlererr := passHandler(message.NewMessage(uuid, []byte("x")))
+				So(handlererr, ShouldBeNil)
 			}
 			So(passCount.Load(), ShouldEqual, 3)
 		})

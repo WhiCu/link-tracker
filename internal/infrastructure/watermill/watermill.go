@@ -19,6 +19,11 @@ import (
 	ristretto_store "github.com/eko/gocache/store/ristretto/v4"
 )
 
+const (
+	Backoff    = 500 * time.Millisecond
+	NewTimeout = 10 * time.Second
+)
+
 var KafkaMarshaler = kafka.DefaultMarshaler{}
 
 var CQRSMarshaler = cqrs.JSONMarshaler{GenerateName: cqrs.StructName}
@@ -46,14 +51,14 @@ func NewSaramaConfig() *sarama.Config {
 	cfg.Consumer.Offsets.AutoCommit.Enable = false
 
 	cfg.Metadata.Retry.Max = 15
-	cfg.Metadata.Retry.Backoff = 500 * time.Millisecond
+	cfg.Metadata.Retry.Backoff = Backoff
 
 	cfg.Admin.Retry.Max = 15
-	cfg.Admin.Retry.Backoff = 500 * time.Millisecond
+	cfg.Admin.Retry.Backoff = Backoff
 
-	cfg.Net.DialTimeout = 10 * time.Second
-	cfg.Net.ReadTimeout = 10 * time.Second
-	cfg.Net.WriteTimeout = 10 * time.Second
+	cfg.Net.DialTimeout = NewTimeout
+	cfg.Net.ReadTimeout = NewTimeout
+	cfg.Net.WriteTimeout = NewTimeout
 
 	return cfg
 }
@@ -139,7 +144,7 @@ func NewWatermillHandlers(
 }
 
 func NewKafkaPublisher(logger wm.LoggerAdapter, brokers ...string) (*kafka.Publisher, error) {
-	return kafka.NewPublisher(
+	publisher, err := kafka.NewPublisher(
 		kafka.PublisherConfig{
 			Brokers:               brokers,
 			Marshaler:             KafkaMarshaler,
@@ -147,6 +152,10 @@ func NewKafkaPublisher(logger wm.LoggerAdapter, brokers ...string) (*kafka.Publi
 		},
 		logger,
 	)
+	if err != nil {
+		return nil, fmt.Errorf("create kafka publisher: %w", err)
+	}
+	return publisher, nil
 
 }
 
@@ -173,10 +182,7 @@ func NewRetryMiddleware(log wm.LoggerAdapter, cfg RetryConfig) message.HandlerMi
 		Logger:          log,
 		ShouldRetry: func(params middleware.RetryParams) bool {
 			var nonRetry *NonRetryableError
-			if errors.As(params.Err, &nonRetry) {
-				return false
-			}
-			return true
+			return !errors.As(params.Err, &nonRetry)
 		},
 	}.Middleware
 }

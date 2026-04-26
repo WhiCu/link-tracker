@@ -185,10 +185,10 @@ func (s *Scheduler) processTracked(ctx context.Context, t *tracked) (failedChatI
 		})
 	}
 
-	if err := s.strategy.SendAndMarkChecked(ctx, updates, t.link.URL); err != nil {
+	if senderr := s.strategy.SendAndMarkChecked(ctx, updates, t.link.URL); senderr != nil {
 		s.log.Error("scheduler: failed to send updates",
 			slog.String("url", t.link.URL.String()),
-			slog.Any("error", err),
+			slog.Any("error", senderr),
 		)
 		return chatIDsToNotify
 	}

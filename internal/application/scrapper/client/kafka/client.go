@@ -84,6 +84,9 @@ func (c *Client) Close() error {
 	if c.publisher == nil {
 		return nil
 	}
+	if err := c.publisher.Close(); err != nil {
+		return fmt.Errorf("close kafka publisher: %w", err)
+	}
 
-	return c.publisher.Close()
+	return nil
 }

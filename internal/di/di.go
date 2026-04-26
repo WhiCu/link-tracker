@@ -52,11 +52,12 @@ func buildApp[config any](module fx.Option) fx.Option {
 
 func BotApp(grpc bool, kafka bool) fx.Option {
 	var serverModule fx.Option
-	if kafka {
+	switch {
+	case kafka:
 		serverModule = bot.KafkaModule
-	} else if grpc {
+	case grpc:
 		serverModule = bot.GRPCModule
-	} else {
+	default:
 		serverModule = bot.HTTPModule
 	}
 
@@ -68,11 +69,12 @@ func BotApp(grpc bool, kafka bool) fx.Option {
 func ScrapperApp(grpc bool, kafka bool) fx.Option {
 
 	var serverModule fx.Option
-	if kafka {
+	switch {
+	case kafka:
 		serverModule = scrapper.KafkaModule
-	} else if grpc {
+	case grpc:
 		serverModule = scrapper.GRPCModule
-	} else {
+	default:
 		serverModule = scrapper.HTTPModule
 	}
 

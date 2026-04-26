@@ -7,10 +7,10 @@ import (
 
 // LinkUpdate represents a notification about a link change, sent to the bot.
 type LinkUpdate struct {
-	ID          int64 `validate:"gt=0"`
-	URL         url.URL
-	Description string  `validate:"omitempty"`
-	TgChatIDs   []int64 `validate:"required,min=1,dive,gt=0"`
+	ID          int64   `validate:"gt=0" json:"id"`
+	URL         url.URL `validate:"required" json:"url"`
+	Description string  `validate:"omitempty" json:"description"`
+	TgChatIDs   []int64 `validate:"required,min=1,dive,gt=0" json:"tg_chat_ids"`
 }
 
 func NewLinkUpdate(id int64, url url.URL, description string, tgChatIDs []int64) (LinkUpdate, error) {

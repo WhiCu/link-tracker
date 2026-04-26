@@ -73,8 +73,8 @@ func (m *AvroMarshaler) Unmarshal(msg *message.Message, v any) error {
 		return fmt.Errorf("registry get schema error: %w", err)
 	}
 
-	if err := avro.Unmarshal(schema, msg.Payload[5:], v); err != nil {
-		return NewNonRetryableError(fmt.Errorf("avro unmarshal error: %w", err))
+	if unmarshalerr := avro.Unmarshal(schema, msg.Payload[5:], v); unmarshalerr != nil {
+		return NewNonRetryableError(fmt.Errorf("avro unmarshal error: %w", unmarshalerr))
 	}
 
 	return nil
