@@ -45,6 +45,16 @@ func NewSaramaConfig() *sarama.Config {
 	cfg.Consumer.Offsets.Initial = sarama.OffsetOldest
 	cfg.Consumer.Offsets.AutoCommit.Enable = false
 
+	cfg.Metadata.Retry.Max = 15
+	cfg.Metadata.Retry.Backoff = 500 * time.Millisecond
+
+	cfg.Admin.Retry.Max = 15
+	cfg.Admin.Retry.Backoff = 500 * time.Millisecond
+
+	cfg.Net.DialTimeout = 10 * time.Second
+	cfg.Net.ReadTimeout = 10 * time.Second
+	cfg.Net.WriteTimeout = 10 * time.Second
+
 	return cfg
 }
 
@@ -81,7 +91,6 @@ func NewWatermillRouter(log wm.LoggerAdapter) (*message.Router, error) {
 
 type RetryConfig struct {
 	MaxRetries      int
-	DLQTopic        string
 	Multiplier      float64
 	MaxInterval     time.Duration
 	InitialInterval time.Duration
@@ -229,6 +238,9 @@ func (r *Repository) IsDuplicate(ctx context.Context, key string) (bool, error) 
 }
 
 func NewDeduplicationMiddleware(cfg DeduplicationConfig) (message.HandlerMiddleware, error) {
+	if !cfg.Enabled {
+		return func(h message.HandlerFunc) message.HandlerFunc { return h }, nil
+	}
 	rep, err := NewRepository(cfg.NumCounters, cfg.MaxCost, cfg.BufferItems, cfg.CacheTTL)
 	if err != nil {
 		return nil, fmt.Errorf("create deduplication repository: %w", err)
