@@ -285,34 +285,70 @@ func (s *Storage) UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) er
 	return updateLinkLastChecked(ctx, q, linkURL.String())
 }
 
-func (s *Storage) runInTx(ctx context.Context, fn func(ctx context.Context, tx pgx.Tx, q *pg.Queries) error) (err error) {
-	s.log.DebugContext(ctx, "storage transaction begin")
-
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+func insertLinkMetaBatch(ctx context.Context, tx pgx.Tx, chatID, linkID int64, tags, filters []string) error {
+	if len(tags)+len(filters) == 0 {
+		return nil
 	}
-	defer func() {
-		if err != nil {
-			s.log.DebugContext(ctx, "storage transaction rollback", slog.Any("error", err))
-			if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
-				err = errors.Join(err, rollbackErr)
-			}
+	batch := &pgx.Batch{}
+	for _, tag := range tags {
+		batch.Queue("INSERT INTO link_tags (chat_id, link_id, tag) VALUES ($1, $2, $3)", chatID, linkID, tag)
+	}
+	for _, filter := range filters {
+		batch.Queue("INSERT INTO link_filters (chat_id, link_id, filter) VALUES ($1, $2, $3)", chatID, linkID, filter)
+	}
+
+	br := tx.SendBatch(ctx, batch)
+	defer func() { _ = br.Close() }()
+
+	for range tags {
+		if _, err := br.Exec(); err != nil {
+			return fmt.Errorf("insert link tag: %w", err)
 		}
-	}()
-
-	q := s.queries.WithTx(tx)
-
-	if err = fn(ctx, tx, q); err != nil {
-		return err
+	}
+	for range filters {
+		if _, err := br.Exec(); err != nil {
+			return fmt.Errorf("insert link filter: %w", err)
+		}
 	}
 
-	if err = tx.Commit(ctx); err != nil {
-		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	return nil
+}
+
+func (s *Storage) Publish(ctx context.Context, topic string, payload []byte) error {
+	q := s.getQueries(ctx)
+	if err := q.InsertOutboxEvent(ctx, pg.InsertOutboxEventParams{
+		Topic:   topic,
+		Payload: payload,
+	}); err != nil {
+		return wrapStorageInternal(err)
+	}
+	return nil
+}
+
+func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.Event, error) {
+	q := s.getQueries(ctx)
+	rows, err := q.FetchPendingOutboxEvents(ctx, int32(limit))
+	if err != nil {
+		return nil, wrapStorageInternal(err)
 	}
 
-	s.log.DebugContext(ctx, "storage transaction commit")
+	events := make([]outbox.Event, len(rows))
+	for i, r := range rows {
+		events[i] = outbox.Event{
+			ID:        r.ID,
+			Topic:     r.Topic,
+			Payload:   r.Payload,
+			CreatedAt: r.CreatedAt.Time,
+		}
+	}
+	return events, nil
+}
 
+func (s *Storage) MarkEventsProcessed(ctx context.Context, ids []int64) error {
+	q := s.getQueries(ctx)
+	if err := q.MarkOutboxEventsProcessed(ctx, ids); err != nil {
+		return wrapStorageInternal(err)
+	}
 	return nil
 }
 
@@ -395,69 +431,33 @@ func (s *Storage) mutateLinkTag(
 	return nil
 }
 
-func insertLinkMetaBatch(ctx context.Context, tx pgx.Tx, chatID, linkID int64, tags, filters []string) error {
-	if len(tags)+len(filters) == 0 {
-		return nil
-	}
-	batch := &pgx.Batch{}
-	for _, tag := range tags {
-		batch.Queue("INSERT INTO link_tags (chat_id, link_id, tag) VALUES ($1, $2, $3)", chatID, linkID, tag)
-	}
-	for _, filter := range filters {
-		batch.Queue("INSERT INTO link_filters (chat_id, link_id, filter) VALUES ($1, $2, $3)", chatID, linkID, filter)
-	}
+func (s *Storage) runInTx(ctx context.Context, fn func(ctx context.Context, tx pgx.Tx, q *pg.Queries) error) (err error) {
+	s.log.DebugContext(ctx, "storage transaction begin")
 
-	br := tx.SendBatch(ctx, batch)
-	defer func() { _ = br.Close() }()
-
-	for range tags {
-		if _, err := br.Exec(); err != nil {
-			return fmt.Errorf("insert link tag: %w", err)
-		}
-	}
-	for range filters {
-		if _, err := br.Exec(); err != nil {
-			return fmt.Errorf("insert link filter: %w", err)
-		}
-	}
-
-	return nil
-}
-
-func (s *Storage) Publish(ctx context.Context, topic string, payload []byte) error {
-	q := s.getQueries(ctx)
-	if err := q.InsertOutboxEvent(ctx, pg.InsertOutboxEventParams{
-		Topic:   topic,
-		Payload: payload,
-	}); err != nil {
-		return wrapStorageInternal(err)
-	}
-	return nil
-}
-
-func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error) {
-	q := s.getQueries(ctx)
-	rows, err := q.FetchPendingOutboxEvents(ctx, int32(limit))
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return nil, wrapStorageInternal(err)
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
 	}
-
-	events := make([]outbox.OutboxEvent, len(rows))
-	for i, r := range rows {
-		events[i] = outbox.OutboxEvent{
-			ID:        r.ID,
-			Topic:     r.Topic,
-			Payload:   r.Payload,
-			CreatedAt: r.CreatedAt.Time,
+	defer func() {
+		if err != nil {
+			s.log.DebugContext(ctx, "storage transaction rollback", slog.Any("error", err))
+			if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
+				err = errors.Join(err, rollbackErr)
+			}
 		}
-	}
-	return events, nil
-}
+	}()
 
-func (s *Storage) MarkEventsProcessed(ctx context.Context, ids []int64) error {
-	q := s.getQueries(ctx)
-	if err := q.MarkOutboxEventsProcessed(ctx, ids); err != nil {
-		return wrapStorageInternal(err)
+	q := s.queries.WithTx(tx)
+
+	if err = fn(ctx, tx, q); err != nil {
+		return err
 	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return fmt.Errorf("%w: %w", srgerror.ErrStorageInternal, err)
+	}
+
+	s.log.DebugContext(ctx, "storage transaction commit")
+
 	return nil
 }

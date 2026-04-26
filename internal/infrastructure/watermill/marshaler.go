@@ -3,6 +3,7 @@ package watermill
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 
 	"github.com/ThreeDotsLabs/watermill"
@@ -16,6 +17,8 @@ type AvroMarshaler struct {
 
 	schemaID int
 }
+
+const headerSize int = 5
 
 const linkUpdateEventName = "gitlab.education.tbank.ru.linktracker.LinkUpdateEvent"
 
@@ -44,7 +47,7 @@ func (m *AvroMarshaler) Marshal(v any) (*message.Message, error) {
 		return nil, NewNonRetryableError(fmt.Errorf("avro encode: %w", err))
 	}
 
-	encoded := make([]byte, 5+len(b))
+	encoded := make([]byte, headerSize+len(b))
 	encoded[0] = 0
 	binary.BigEndian.PutUint32(encoded[1:5], uint32(m.schemaID))
 	copy(encoded[5:], b)
@@ -60,7 +63,7 @@ func (m *AvroMarshaler) Marshal(v any) (*message.Message, error) {
 
 func (m *AvroMarshaler) Unmarshal(msg *message.Message, v any) error {
 	if len(msg.Payload) < 5 || msg.Payload[0] != 0 {
-		return NewNonRetryableError(fmt.Errorf("invalid message format: missing magic byte"))
+		return NewNonRetryableError(errors.New("invalid message format: missing magic byte"))
 	}
 
 	schemaID := int(binary.BigEndian.Uint32(msg.Payload[1:5]))

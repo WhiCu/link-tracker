@@ -270,7 +270,7 @@ func (s *Storage) RunInTransaction(ctx context.Context, fn func(ctx context.Cont
 }
 
 // FetchPendingEvents implements [service.OutboxStorage].
-func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error) {
+func (s *Storage) FetchPendingEvents(_ context.Context, limit int) ([]outbox.Event, error) {
 	s.outboxMu.RLock()
 	defer s.outboxMu.RUnlock()
 
@@ -285,9 +285,9 @@ func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.O
 		pending = pending[:limit]
 	}
 
-	result := make([]outbox.OutboxEvent, len(pending))
+	result := make([]outbox.Event, len(pending))
 	for i, ev := range pending {
-		result[i] = outbox.OutboxEvent{
+		result[i] = outbox.Event{
 			ID:        ev.ID,
 			Topic:     ev.Topic,
 			Payload:   ev.Payload,
@@ -298,7 +298,7 @@ func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.O
 }
 
 // MarkEventsProcessed implements [service.OutboxStorage].
-func (s *Storage) MarkEventsProcessed(ctx context.Context, ids []int64) error {
+func (s *Storage) MarkEventsProcessed(_ context.Context, ids []int64) error {
 	s.outboxMu.Lock()
 	defer s.outboxMu.Unlock()
 
@@ -317,7 +317,7 @@ func (s *Storage) MarkEventsProcessed(ctx context.Context, ids []int64) error {
 }
 
 // Publish implements [service.OutboxStorage].
-func (s *Storage) Publish(ctx context.Context, topic string, payload []byte) error {
+func (s *Storage) Publish(_ context.Context, topic string, payload []byte) error {
 	s.outboxMu.Lock()
 	defer s.outboxMu.Unlock()
 

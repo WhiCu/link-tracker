@@ -25,7 +25,7 @@ type Server struct {
 
 func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service Service) (*Server, error) {
 	if len(cfg.Brokers) == 0 {
-		return nil, fmt.Errorf("create kafka server: empty brokers list")
+		return nil, errors.New("create kafka server: empty brokers list")
 	}
 
 	h := &handlers{service: service, log: log}
@@ -54,7 +54,13 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 		return nil, fmt.Errorf("create deduplication middleware: %w", err)
 	}
 
-	retry := watermill.NewRetryMiddleware(logger, cfg.MaxRetries)
+	retry := watermill.NewRetryMiddleware(logger, watermill.RetryConfig{
+		MaxRetries:      cfg.Relay.MaxRetries,
+		Multiplier:      cfg.Relay.Multiplier,
+		MaxInterval:     cfg.Relay.MaxInterval,
+		InitialInterval: cfg.Relay.InitialInterval,
+		DLQTopic:        cfg.DLQTopic,
+	})
 
 	dlq, err := watermill.NewDLQMiddleware(
 		logger,

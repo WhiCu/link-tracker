@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/jackc/pgx/v5/stdlib" // registers the pgx driver for database/sql
 	"github.com/pressly/goose/v3"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -29,7 +29,7 @@ const (
 	AccessTypeORM      = "ORM"
 )
 
-type StorageBackend interface {
+type BaseBackend interface {
 	AddChat(ctx context.Context, chatID int64) error
 	RemoveChat(ctx context.Context, chatID int64) error
 	ChatExists(ctx context.Context, chatID int64) (bool, error)
@@ -45,13 +45,13 @@ type StorageBackend interface {
 type OutboxBackend interface {
 	RunInTransaction(ctx context.Context, fn func(ctx context.Context) error) error
 	Publish(ctx context.Context, topic string, payload []byte) error
-	FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error)
+	FetchPendingEvents(ctx context.Context, limit int) ([]outbox.Event, error)
 	MarkEventsProcessed(ctx context.Context, ids []int64) error
 	UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error
 }
 
 type Backend interface {
-	StorageBackend
+	BaseBackend
 	OutboxBackend
 }
 

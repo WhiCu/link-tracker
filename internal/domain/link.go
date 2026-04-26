@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"net/url"
 	"time"
 )
@@ -24,7 +25,7 @@ func NewLink(id int64, url url.URL, tags []string, filters []string, lastChecked
 	}
 	err := validate.Struct(link)
 	if err != nil {
-		return Link{}, err
+		return Link{}, fmt.Errorf("validate link: %w", err)
 	}
 	return link, nil
 }

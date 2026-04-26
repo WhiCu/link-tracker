@@ -35,13 +35,13 @@ func (s *SimpleUpdateStrategy) SendAndMarkChecked(ctx context.Context, updates [
 	return s.storage.UpdateLinkLastChecked(ctx, linkURL)
 }
 
-func (s *SimpleUpdateStrategy) Run(ctx context.Context) {}
+func (s *SimpleUpdateStrategy) Run(_ context.Context) {}
 
 type OutboxStorage interface {
 	RunInTransaction(ctx context.Context, fn func(ctx context.Context) error) error
 	Publish(ctx context.Context, topic string, payload []byte) error
 	UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) error
-	FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error)
+	FetchPendingEvents(ctx context.Context, limit int) ([]outbox.Event, error)
 	MarkEventsProcessed(ctx context.Context, ids []int64) error
 }
 

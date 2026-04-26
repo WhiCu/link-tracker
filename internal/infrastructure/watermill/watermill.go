@@ -56,7 +56,7 @@ func NewEventBus(
 	eventBus, err := cqrs.NewEventBusWithConfig(
 		publisher,
 		cqrs.EventBusConfig{
-			GeneratePublishTopic: func(params cqrs.GenerateEventPublishTopicParams) (string, error) {
+			GeneratePublishTopic: func(_ cqrs.GenerateEventPublishTopicParams) (string, error) {
 				return topic, nil
 			},
 			Marshaler: marshaler,
@@ -80,8 +80,11 @@ func NewWatermillRouter(log wm.LoggerAdapter) (*message.Router, error) {
 }
 
 type RetryConfig struct {
-	MaxRetries int
-	DLQTopic   string
+	MaxRetries      int
+	DLQTopic        string
+	Multiplier      float64
+	MaxInterval     time.Duration
+	InitialInterval time.Duration
 }
 
 type DeduplicationConfig struct {
@@ -109,7 +112,7 @@ func NewWatermillHandlers(
 	eventProcessor, err := cqrs.NewEventProcessorWithConfig(
 		router,
 		cqrs.EventProcessorConfig{
-			GenerateSubscribeTopic: func(params cqrs.EventProcessorGenerateSubscribeTopicParams) (string, error) {
+			GenerateSubscribeTopic: func(_ cqrs.EventProcessorGenerateSubscribeTopicParams) (string, error) {
 				return topic, nil
 			},
 			SubscriberConstructor: func(params cqrs.EventProcessorSubscriberConstructorParams) (message.Subscriber, error) {
@@ -152,12 +155,12 @@ func NewKafkaSubscriberFactory(logger wm.LoggerAdapter, brokers ...string) Subsc
 	}
 }
 
-func NewRetryMiddleware(log wm.LoggerAdapter, maxRetries int) message.HandlerMiddleware {
+func NewRetryMiddleware(log wm.LoggerAdapter, cfg RetryConfig) message.HandlerMiddleware {
 	return middleware.Retry{
-		MaxRetries:      maxRetries,
-		InitialInterval: 500 * time.Millisecond,
-		Multiplier:      2,
-		MaxInterval:     30 * time.Second,
+		MaxRetries:      cfg.MaxRetries,
+		InitialInterval: cfg.InitialInterval,
+		Multiplier:      cfg.Multiplier,
+		MaxInterval:     cfg.MaxInterval,
 		Logger:          log,
 		ShouldRetry: func(params middleware.RetryParams) bool {
 			var nonRetry *NonRetryableError
@@ -196,18 +199,6 @@ type Repository struct {
 	ttl   time.Duration
 }
 
-func (r *Repository) IsDuplicate(ctx context.Context, key string) (bool, error) {
-	_, err := r.cache.Get(ctx, key)
-	if err == nil {
-		return true, nil
-	}
-
-	if setErr := r.cache.Set(ctx, key, true, store.WithExpiration(r.ttl)); setErr != nil {
-		return false, fmt.Errorf("dedup set: %w", setErr)
-	}
-	return false, nil
-}
-
 func NewRepository(numCounters int64, maxCost int64, bufferItems int64, ttl time.Duration) (*Repository, error) {
 	ristrettoCache, err := ristretto.NewCache(&ristretto.Config[string, bool]{
 		NumCounters: numCounters,
@@ -223,6 +214,18 @@ func NewRepository(numCounters int64, maxCost int64, bufferItems int64, ttl time
 		cache: c,
 		ttl:   ttl,
 	}, nil
+}
+
+func (r *Repository) IsDuplicate(ctx context.Context, key string) (bool, error) {
+	_, err := r.cache.Get(ctx, key)
+	if err == nil {
+		return true, nil
+	}
+
+	if setErr := r.cache.Set(ctx, key, true, store.WithExpiration(r.ttl)); setErr != nil {
+		return false, fmt.Errorf("dedup set: %w", setErr)
+	}
+	return false, nil
 }
 
 func NewDeduplicationMiddleware(cfg DeduplicationConfig) (message.HandlerMiddleware, error) {

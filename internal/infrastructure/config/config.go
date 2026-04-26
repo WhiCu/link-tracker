@@ -23,9 +23,14 @@ type KafkaConfig struct {
 }
 
 type RelayConfig struct {
-	Interval time.Duration `yaml:"interval" env:"RELAY_INTERVAL" env-default:"10s"`
+	Interval  time.Duration `yaml:"interval" env:"RELAY_INTERVAL" env-default:"10s"`
+	BatchSize int           `yaml:"batch_size" env:"RELAY_BATCH_SIZE" env-default:"100"`
+	Timeout   time.Duration `yaml:"timeout" env:"RELAY_TIMEOUT" env-default:"5s"`
 
-	BatchSize int `yaml:"batch_size" env:"RELAY_BATCH_SIZE" env-default:"100"`
+	MaxRetries      int           `yaml:"max_retries" env:"RELAY_MAX_RETRIES" env-default:"5"`
+	Multiplier      float64       `yaml:"multiplier" env:"RELAY_MULTIPLIER" env-default:"2"`
+	MaxInterval     time.Duration `yaml:"max_interval" env:"RELAY_MAX_INTERVAL" env-default:"30s"`
+	InitialInterval time.Duration `yaml:"initial_interval" env:"RELAY_INITIAL_INTERVAL" env-default:"500ms"`
 }
 
 type DeduplicationConfig struct {

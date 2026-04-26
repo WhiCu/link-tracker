@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"net/url"
 )
 
@@ -21,7 +22,7 @@ func NewLinkUpdate(id int64, url url.URL, description string, tgChatIDs []int64)
 	}
 	err := validate.Struct(lu)
 	if err != nil {
-		return LinkUpdate{}, err
+		return LinkUpdate{}, fmt.Errorf("validate link update: %w", err)
 	}
 	return lu, nil
 }

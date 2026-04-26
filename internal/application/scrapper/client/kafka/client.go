@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -23,7 +24,7 @@ var _ service.Client = (*Client)(nil)
 
 func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger) (*Client, error) {
 	if len(cfg.Brokers) == 0 {
-		return nil, fmt.Errorf("create kafka client: empty brokers list")
+		return nil, errors.New("create kafka client: empty brokers list")
 	}
 
 	logger := watermill.NewWatermillLogger(log)

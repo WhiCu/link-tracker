@@ -10,7 +10,7 @@ import (
 type txKey struct{}
 
 func (s *Storage) RunInTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
-	return s.runInTx(ctx, func(ctx context.Context, tx pgx.Tx, q *pg.Queries) error {
+	return s.runInTx(ctx, func(ctx context.Context, tx pgx.Tx, _ *pg.Queries) error {
 		ctxWithTx := context.WithValue(ctx, txKey{}, tx)
 		return fn(ctxWithTx)
 	})

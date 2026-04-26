@@ -116,7 +116,7 @@ func (s *Storage) UpdateLinkLastChecked(ctx context.Context, linkURL url.URL) er
 }
 
 // FetchPendingEvents implements [service.OutboxStorage].
-func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error) {
+func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.Event, error) {
 	events, err := s.storage.FetchPendingEvents(ctx, limit)
 	if err != nil {
 		return nil, mapStorageError(err)

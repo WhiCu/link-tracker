@@ -320,16 +320,16 @@ func (s *Storage) Publish(ctx context.Context, topic string, payload []byte) err
 	return s.query.WithTx(db).publish(ctx, topic, payload)
 }
 
-func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.OutboxEvent, error) {
+func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.Event, error) {
 	s.log.DebugContext(ctx, "storage fetch pending events", slog.Int("limit", limit))
 	db := s.getDB(ctx)
 	rows, err := s.query.WithTx(db).fetchPendingEvents(ctx, limit)
 	if err != nil {
 		return nil, err
 	}
-	events := make([]outbox.OutboxEvent, len(rows))
+	events := make([]outbox.Event, len(rows))
 	for i, r := range rows {
-		events[i] = outbox.OutboxEvent{
+		events[i] = outbox.Event{
 			ID:        r.ID,
 			Topic:     r.Topic,
 			Payload:   r.Payload,
@@ -341,11 +341,7 @@ func (s *Storage) FetchPendingEvents(ctx context.Context, limit int) ([]outbox.O
 
 func (s *Storage) MarkEventsProcessed(ctx context.Context, ids []int64) error {
 	db := s.getDB(ctx)
-	_, err := db.NewUpdate().
-		TableExpr("outbox_events").
-		Set("processed_at = NOW()").
-		Where("id IN (?)", bun.List(ids)).
-		Exec(ctx)
+	err := s.query.WithTx(db).markEventsProcessed(ctx, ids)
 	return err
 }
 
