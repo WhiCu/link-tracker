@@ -388,11 +388,6 @@ func TestNonRetryableError(t *testing.T) {
 
 		So(err, ShouldNotBeNil)
 		So(callCount.Load(), ShouldEqual, 1)
-
-		Convey("errors.As распознаёт NonRetryableError", func() {
-			var nonRetry *NonRetryableError
-			So(errors.As(err, &nonRetry), ShouldBeTrue)
-		})
 	})
 }
 

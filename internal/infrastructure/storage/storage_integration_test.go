@@ -14,6 +14,7 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
+	mclient "github.com/moby/moby/client"
 	. "github.com/smartystreets/goconvey/convey"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -32,31 +33,29 @@ func TestDockerAvailable(t *testing.T) {
 			t.Skipf("docker unavailable: %v", r)
 		}
 	}()
+
 	ctx := t.Context()
 
 	provider, err := testcontainers.NewDockerProvider()
 	if err != nil {
-		t.Fatalf("docker provider: %v", err)
+		t.Skipf("docker provider: %v", err)
 	}
 	defer provider.Close()
 
 	client := provider.Client()
-
-	info, err := client.Info(ctx)
+	info, err := client.Info(ctx, mclient.InfoOptions{})
 	if err != nil {
 		t.Fatalf("docker info: %v", err)
 	}
-
 	host, err := provider.DaemonHost(ctx)
 	if err != nil {
 		t.Fatalf("daemon host: %v", err)
 	}
 
 	t.Logf("Docker host: %s", host)
-	t.Logf("Docker version: %s", info.ServerVersion)
-	t.Logf("OS: %s / %s", info.OSType, info.Architecture)
+	t.Logf("Docker version: %s", info.Info.ServerVersion)
+	t.Logf("OS: %s / %s", info.Info.OSType, info.Info.Architecture)
 }
-
 func TestSQLStorageContract(t *testing.T) {
 	runStorageContract(t, storage.AccessTypeSQL)
 }
