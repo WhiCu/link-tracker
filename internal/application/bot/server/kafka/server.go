@@ -59,7 +59,6 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 		Multiplier:      cfg.Relay.Multiplier,
 		MaxInterval:     cfg.Relay.MaxInterval,
 		InitialInterval: cfg.Relay.InitialInterval,
-		DLQTopic:        cfg.DLQTopic,
 	})
 
 	dlq, err := watermill.NewDLQMiddleware(
@@ -77,7 +76,7 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 		cfg.Topic,
 		watermill.NewKafkaSubscriberFactory(logger, cfg.Brokers...),
 		avroMarshaler,
-		dedup, retry, dlq,
+		dedup, dlq, retry,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create event processor: %w", err)
