@@ -20,6 +20,7 @@ import (
 	scrapperservergrpc "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/grpc"
 	scrapperservice "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service/mocks"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/cache"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	inmemory "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage/in-memory"
 	pkgclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
@@ -49,7 +50,7 @@ func setupScrapperGRPC(t *testing.T) *grpcScrapperTestEnv {
 		},
 		log.WithGroup("scrapper-service"), lc,
 		recorder, scrapperservice.NewSimpleUpdateStrategy(recorder, storageWrapper),
-		storageWrapper, storageWrapper, mockChecker,
+		storageWrapper, cache.NopLinksCache{}, storageWrapper, mockChecker,
 	)
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,51 @@
+{
+  "test_case": "no_cache",
+  "generated_at": "2026-05-02T22:53:24.074Z",
+  "config": {
+    "peak_vus": "16",
+    "ramp_duration": "1m",
+    "stage_duration": "5m",
+    "chat_count": 1000,
+    "links_per_chat": 100,
+    "total_links": 100000
+  },
+  "get_links": {
+    "operation": "GET /links",
+    "rps": 407.2,
+    "avg_ms": 2.2,
+    "p50_ms": 2,
+    "p99_ms": 6,
+    "status_200": 174413,
+    "status_500": "--",
+    "status_502": "--",
+    "status_504": "--",
+    "status_other": "--",
+    "checks_pass_rate": "100%"
+  },
+  "mutate_links": {
+    "operation": "POST /links + DELETE /links (write cycle)",
+    "rps": 4,
+    "avg_ms": 6.4,
+    "p50_ms": 5,
+    "p99_ms": 35.3,
+    "status_200": 174413,
+    "status_500": "--",
+    "status_502": "--",
+    "status_504": "--",
+    "status_other": "--",
+    "checks_pass_rate": "100%"
+  },
+  "top_http_codes": [
+    {
+      "code": "200",
+      "count": 174413
+    }
+  ],
+  "raw": {
+    "iterations": 172727,
+    "http_reqs": 174413,
+    "http_req_failed_rate": 0,
+    "vus_max": 16,
+    "test_duration_ms": 420028.2505
+  }
+}

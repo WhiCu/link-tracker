@@ -40,6 +40,15 @@ storage:
   conn_max_lifetime: "30s"
   conn_max_idle_time: "30s"
 
+cache:
+  enabled: true
+  addresses:
+    - "valkey-node-1:6379"
+    - "valkey-node-2:6379"
+    - "valkey-node-3:6379"
+  ttl: "1h"
+  key_prefix: "scrapper:links"
+
 di:
   start_timeout: "20s"
   stop_timeout: "30s"

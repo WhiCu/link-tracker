@@ -17,6 +17,13 @@ vars:
   KAFKA_COMPOSE_FILE: docker-compose.kafka.yaml
   PATH_MAIN_BOT: ./cmd/bot
   PATH_MAIN_SCRAPPER: ./cmd/scrapper
+  DOCKER_BOT_KAFKA_HTTP: docker/bot/kafka/Dockerfile.kafka.http
+  DOCKER_BOT_KAFKA_GRPC: docker/bot/kafka/Dockerfile.kafka.grpc
+  DOCKER_SCRAPPER_KAFKA_HTTP: docker/scrapper/kafka/Dockerfile.kafka.http
+  DOCKER_SCRAPPER_KAFKA_GRPC: docker/scrapper/kafka/Dockerfile.kafka.grpc
+  K6_DIR: "./tests/load/k6"
+  RESULTS_DIR: "./tests/load/k6/results"
+  BASE_URL: "http://localhost:8080"
 
 # ── Build ─────────────────────────────────────────────────────────────────────
 
@@ -59,12 +66,151 @@ tasks:
 
 # ── Test ──────────────────────────────────────────────────────────────────────
 
-  test:
-    desc: Run all tests with race detector and coverage
+# ── Load tests ────────────────────────────────────────────────────────────────
+ 
+  # Общие переменные для нагрузочных тестов.
+  # Можно переопределить при вызове: VUS=32 task test:load:no-cache
+  #
+  # Пример значений по умолчанию:
+  #   K6_DIR       — путь до папки с k6-скриптами
+  #   RESULTS_DIR  — куда складывать JSON-отчёты и HTML-дашборды
+ 
+  test:smoke:
+    desc: "Быстрая проверка работоспособности (1 VU, 1 итерация)"
+    vars:
+      BASE_URL: '{{.BASE_URL | default "http://localhost:8080"}}'
     cmds:
-      - go test -coverpkg='gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/...' --race -count=1 -coverprofile='{{.COVERAGE_FILE}}' ./...
-      - go tool cover -func='{{.COVERAGE_FILE}}'
+      - k6 run
+          -e BASE_URL={{.BASE_URL}}
+          ./tests/load/k6/smoke_test.js
+ 
+  test:load:seed:
+    desc: "Заполнить БД тестовыми данными (CHAT_COUNT чатов × LINKS_PER_CHAT ссылок)"
+    summary: |
+      Создаёт чаты и добавляет им ссылки через Scrapper API.
+      Идемпотентен — повторный запуск безопасен (409 игнорируется).
+ 
+      Переменные:
+        BASE_URL=http://localhost:8080   адрес Scrapper
+        CHAT_COUNT=1000                  кол-во чатов
+        LINKS_PER_CHAT=100               ссылок на чат
+        SEED_VUS=50                      параллельных VU для сида
+    vars:
+      BASE_URL:      '{{.BASE_URL      | default "http://localhost:8080"}}'
+      CHAT_COUNT:    '{{.CHAT_COUNT    | default "1000"}}'
+      LINKS_PER_CHAT: '{{.LINKS_PER_CHAT| default "100"}}'
+      SEED_VUS:      '{{.SEED_VUS      | default "50"}}'
+      RESULTS_DIR:   '{{.RESULTS_DIR   | default "tests/load/k6/results"}}'
+    env:
+      K6_WEB_DASHBOARD: "true"
+      K6_WEB_DASHBOARD_PORT: "5665"
+      K6_WEB_DASHBOARD_OPEN: "true"
+      K6_WEB_DASHBOARD_EXPORT: "{{.RESULTS_DIR}}/seed-dashboard.html"
+    cmds:
+      - k6 run
+          -e BASE_URL={{.BASE_URL}}
+          -e CHAT_COUNT={{.CHAT_COUNT}}
+          -e LINKS_PER_CHAT={{.LINKS_PER_CHAT}}
+          -e SEED_VUS={{.SEED_VUS}}
+          --out json={{.RESULTS_DIR}}/seed.json
+          ./tests/load/k6/seed.js
+ 
+  test:load:no-cache:
+    desc: "Нагрузочный тест без кэша (cache.enabled: false в конфиге Scrapper)"
+    summary: |
+      Запускает test.js с TEST_NAME=no_cache.
+      Отчёт: results/no_cache-summary.json + results/no_cache-dashboard.html
+ 
+      Перед запуском:
+        1. Установить cache.enabled: false в config/scrapper.yaml
+        2. Перезапустить scrapper: docker compose restart scrapper (или нужный профиль)
+        3. Убедиться что БД засеяна: task test:load:seed
+    vars:
+      BASE_URL:       '{{.BASE_URL       | default "http://localhost:8080"}}'
+      CHAT_COUNT:     '{{.CHAT_COUNT     | default "1000"}}'
+      LINKS_PER_CHAT: '{{.LINKS_PER_CHAT | default "100"}}'
+      VUS:            '{{.VUS            | default "16"}}'
+      RAMP_DURATION:  '{{.RAMP_DURATION  | default "1m"}}'
+      STAGE_DURATION: '{{.STAGE_DURATION | default "5m"}}'
+      RESULTS_DIR:    '{{.RESULTS_DIR    | default "tests/load/k6/results"}}'
+    env:
+      K6_WEB_DASHBOARD: "true"
+      K6_WEB_DASHBOARD_EXPORT: "{{.RESULTS_DIR}}/no_cache-dashboard.html"
+    cmds:
+      - k6 run
+          -e TEST_NAME=no_cache
+          -e BASE_URL={{.BASE_URL}}
+          -e CHAT_COUNT={{.CHAT_COUNT}}
+          -e LINKS_PER_CHAT={{.LINKS_PER_CHAT}}
+          -e VUS={{.VUS}}
+          -e RAMP_DURATION={{.RAMP_DURATION}}
+          -e STAGE_DURATION={{.STAGE_DURATION}}
+          --out json={{.RESULTS_DIR}}/no_cache.json
+          ./tests/load/k6/test.js
 
+  test:load:server-cache:
+    desc: "Нагрузочный тест с серверным кэшем Valkey (cache.enabled: true)"
+    summary: |
+      Запускает test.js с TEST_NAME=server_cache.
+      Отчёт: results/server_cache-summary.json + results/server_cache-dashboard.html
+
+      Перед запуском:
+        1. Установить cache.enabled: true в config/scrapper.yaml
+        2. Перезапустить scrapper
+        3. Убедиться что кластер Valkey запущен
+    vars:
+      BASE_URL:       '{{.BASE_URL       | default "http://localhost:8080"}}'
+      CHAT_COUNT:     '{{.CHAT_COUNT     | default "1000"}}'
+      LINKS_PER_CHAT: '{{.LINKS_PER_CHAT | default "100"}}'
+      VUS:            '{{.VUS            | default "16"}}'
+      RAMP_DURATION:  '{{.RAMP_DURATION  | default "1m"}}'
+      STAGE_DURATION: '{{.STAGE_DURATION | default "5m"}}'
+      RESULTS_DIR:    '{{.RESULTS_DIR    | default "tests/load/k6/results"}}'
+    env:
+      K6_WEB_DASHBOARD: "true"
+      K6_WEB_DASHBOARD_EXPORT: "{{.RESULTS_DIR}}/server_cache-dashboard.html"
+    cmds:
+      - k6 run
+          -e TEST_NAME=server_cache
+          -e BASE_URL={{.BASE_URL}}
+          -e CHAT_COUNT={{.CHAT_COUNT}}
+          -e LINKS_PER_CHAT={{.LINKS_PER_CHAT}}
+          -e VUS={{.VUS}}
+          -e RAMP_DURATION={{.RAMP_DURATION}}
+          -e STAGE_DURATION={{.STAGE_DURATION}}
+          --out json={{.RESULTS_DIR}}/server_cache.json
+          ./tests/load/k6/test.js
+
+  test:load:client-cache:
+    desc: "Нагрузочный тест с Client Side Caching — DoCache (cache.enabled: true)"
+    summary: |
+      Запускает test.js с TEST_NAME=client_cache.
+      Отчёт: results/client_cache-summary.json + results/client_cache-dashboard.html
+
+      Требует: cache.enabled: true и DoCache в ValkeyLinksCSC.GetLinks.
+      Client Side Caching включается автоматически на стороне приложения.
+    vars:
+      BASE_URL:       '{{.BASE_URL       | default "http://localhost:8080"}}'
+      CHAT_COUNT:     '{{.CHAT_COUNT     | default "1000"}}'
+      LINKS_PER_CHAT: '{{.LINKS_PER_CHAT | default "100"}}'
+      VUS:            '{{.VUS            | default "16"}}'
+      RAMP_DURATION:  '{{.RAMP_DURATION  | default "1m"}}'
+      STAGE_DURATION: '{{.STAGE_DURATION | default "5m"}}'
+      RESULTS_DIR:    '{{.RESULTS_DIR    | default "tests/load/k6/results"}}'
+    env:
+      K6_WEB_DASHBOARD: "true"
+      K6_WEB_DASHBOARD_EXPORT: "{{.RESULTS_DIR}}/client_cache-dashboard.html"
+    cmds:
+      - k6 run
+          -e TEST_NAME=client_cache
+          -e BASE_URL={{.BASE_URL}}
+          -e CHAT_COUNT={{.CHAT_COUNT}}
+          -e LINKS_PER_CHAT={{.LINKS_PER_CHAT}}
+          -e VUS={{.VUS}}
+          -e RAMP_DURATION={{.RAMP_DURATION}}
+          -e STAGE_DURATION={{.STAGE_DURATION}}
+          --out json={{.RESULTS_DIR}}/client_cache.json
+          ./tests/load/k6/test.js
 # ── Run ───────────────────────────────────────────────────────────────────────
 
   run:bot:
@@ -86,7 +232,21 @@ tasks:
     env:
       PATH_CONFIG: '{{.PATH_CONFIG_BOT}}'
     cmds:
+      - task: run:bot:kafka:http
+
+  run:bot:kafka:http:
+    desc: Run bot (Kafka mode, HTTP variant)
+    env:
+      PATH_CONFIG: '{{.PATH_CONFIG_BOT}}'
+    cmds:
       - go run {{.PATH_MAIN_BOT}}/main.go -kafka
+
+  run:bot:kafka:grpc:
+    desc: Run bot (Kafka mode, gRPC variant)
+    env:
+      PATH_CONFIG: '{{.PATH_CONFIG_BOT}}'
+    cmds:
+      - go run {{.PATH_MAIN_BOT}}/main.go -kafka -grpc
 
   run:scrapper:
     desc: Run scrapper (HTTP mode)
@@ -107,7 +267,21 @@ tasks:
     env:
       PATH_CONFIG: '{{.PATH_CONFIG_SCRAPPER}}'
     cmds:
+      - task: run:scrapper:kafka:http
+
+  run:scrapper:kafka:http:
+    desc: Run scrapper (Kafka mode, HTTP variant)
+    env:
+      PATH_CONFIG: '{{.PATH_CONFIG_SCRAPPER}}'
+    cmds:
       - go run {{.PATH_MAIN_SCRAPPER}}/main.go -kafka
+
+  run:scrapper:kafka:grpc:
+    desc: Run scrapper (Kafka mode, gRPC variant)
+    env:
+      PATH_CONFIG: '{{.PATH_CONFIG_SCRAPPER}}'
+    cmds:
+      - go run {{.PATH_MAIN_SCRAPPER}}/main.go -kafka -grpc
 
   air:
     desc: Run air (live reload)
@@ -156,14 +330,36 @@ tasks:
       - task: docker:build:scrapper:kafka
 
   docker:build:bot:kafka:
-    desc: Build bot Docker image (Kafka mode)
+    desc: Build bot Docker image (Kafka mode, all variant)
     cmds:
-      - docker build -t link-tracker-bot-kafka:latest -f docker/bot/Dockerfile.kafka .
+      - task: docker:build:bot:kafka:http
+      - task: docker:build:bot:kafka:grpc
+
+  docker:build:bot:kafka:http:
+    desc: Build bot Docker image (Kafka mode, HTTP variant)
+    cmds:
+      - docker build -t link-tracker-bot-kafka:latest -f {{.DOCKER_BOT_KAFKA_HTTP}} .
+
+  docker:build:bot:kafka:grpc:
+    desc: Build bot Docker image (Kafka mode, gRPC variant)
+    cmds:
+      - docker build -t link-tracker-bot-kafka-grpc:latest -f {{.DOCKER_BOT_KAFKA_GRPC}} .
 
   docker:build:scrapper:kafka:
-    desc: Build scrapper Docker image (Kafka mode)
+    desc: Build scrapper Docker image (Kafka mode, all variant)
     cmds:
-      - docker build -t link-tracker-scrapper-kafka:latest -f docker/scrapper/Dockerfile.kafka .
+      - task: docker:build:scrapper:kafka:http
+      - task: docker:build:scrapper:kafka:grpc
+
+  docker:build:scrapper:kafka:http:
+    desc: Build scrapper Docker image (Kafka mode, HTTP variant)
+    cmds:
+      - docker build -t link-tracker-scrapper-kafka:latest -f {{.DOCKER_SCRAPPER_KAFKA_HTTP}} .
+
+  docker:build:scrapper:kafka:grpc:
+    desc: Build scrapper Docker image (Kafka mode, gRPC variant)
+    cmds:
+      - docker build -t link-tracker-scrapper-kafka-grpc:latest -f {{.DOCKER_SCRAPPER_KAFKA_GRPC}} .
 
 # ── Docker: stack ─────────────────────────────────────────────────────────────
 
@@ -177,30 +373,40 @@ tasks:
     cmds:
       - docker compose --profile grpc up -d --wait
 
-  docker:up:kafka:
-    desc: Start full stack (Kafka mode)
+  docker:up:kafka:http:
+    desc: Start full stack (Kafka mode, HTTP variant)
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka up -d --wait
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka-http up -d --wait
+  
+  docker:up:kafka:grpc:
+    desc: Start full stack (Kafka mode, gRPC variant)
+    cmds:
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka-grpc up -d --wait
 
   docker:down:
     desc: Stop all containers
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka down
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc down
 
   docker:down:v:
     desc: Stop all containers and remove volumes
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka down -v
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc down -v
 
   docker:logs:
     desc: Follow logs for all running containers
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka logs -f
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc logs -f
   
   docker:logs:services:
     desc: Follow logs for all running containers
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka logs -f bot scrapper bot-grpc scrapper-grpc bot-kafka scrapper-kafka
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc logs -f bot scrapper bot-grpc scrapper-grpc bot-kafka-http scrapper-kafka-http bot-kafka-grpc scrapper-kafka-grpc
+  
+  docker:logs:services:scrapper:
+    desc: Follow logs for all running containers (только Scrapper)
+    cmds:
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc logs -f scrapper scrapper-grpc scrapper-kafka-http scrapper-kafka-grpc
 
 # ── Docker: database ──────────────────────────────────────────────────────────
 
@@ -257,9 +463,9 @@ tasks:
   docker:down:kafka:
     desc: Stop full stack (Kafka mode)
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka down
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka-http --profile kafka-grpc down
 
   docker:down:kafka:v:
     desc: Stop full stack (Kafka mode) and remove volumes
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka down -v
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka-http --profile kafka-grpc down -v
