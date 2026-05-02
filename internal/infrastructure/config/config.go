@@ -136,6 +136,17 @@ type ClientConfig struct {
 	Timeout   time.Duration `yaml:"timeout" env:"CLIENT_TIMEOUT" env-default:"10"`
 }
 
+type ValkeyCacheConfig struct {
+	Enabled bool `yaml:"enabled" env:"VALKEY_ENABLED" env-default:"true"`
+	CSC     bool `yaml:"csc" env:"VALKEY_CSC" env-default:"true"`
+
+	Addresses []string `yaml:"addresses" env:"VALKEY_ADDRESSES" env-default:""`
+
+	TTL time.Duration `yaml:"ttl" env:"VALKEY_TTL" env-default:"30s"`
+
+	KeyPrefix string `yaml:"key_prefix" env:"VALKEY_KEY_PREFIX" env-default:"scrapper:links"`
+}
+
 type BotConfig struct {
 	Kafka          KafkaConfig          `yaml:"kafka"`
 	TelegramServer TelegramServerConfig `yaml:"telegram_server"`
@@ -146,6 +157,7 @@ type BotConfig struct {
 type ScrapperConfig struct {
 	Kafka           KafkaConfig           `yaml:"kafka"`
 	ScrapperService ScrapperServiceConfig `yaml:"scrapper_service"`
+	Cache           ValkeyCacheConfig     `yaml:"cache"`
 	Logger          logconf.Config        `yaml:"logger"`
 	DI              DI                    `yaml:"di"`
 	Storage         StorageConfig         `yaml:"storage"`

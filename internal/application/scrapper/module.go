@@ -16,6 +16,7 @@ import (
 	grpcserver "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/grpc"
 	server "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
+	infcache "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/cache"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	infstorage "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage"
 	pkgclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
@@ -59,6 +60,43 @@ func provideLinkChecker(cfg config.ScrapperServiceConfig, log *slog.Logger) (*pk
 	loc := time.Local
 	httpClient := &http.Client{Timeout: cfg.Client.Timeout}
 	return pkgclient.NewClient(cfg.GitHub.Token, cfg.StackOverflow.Token, log, httpClient, loc), nil
+}
+
+func provideValkeyLinksCache(cfg config.ValkeyCacheConfig, log *slog.Logger, lc fx.Lifecycle) (service.LinksCache, error) {
+	if !cfg.Enabled {
+		log.Debug("links cache disabled")
+		return infcache.NopLinksCache{}, nil
+	}
+	if cfg.CSC {
+		cache, err := infcache.NewValkeyLinksCSC(cfg.KeyPrefix, cfg.TTL, cfg.Addresses...)
+		if err != nil {
+			return nil, fmt.Errorf("create valkey csc: %w", err)
+		}
+		log.Debug("links cache created with CSC", slog.Bool("enabled", cache != nil))
+
+		lc.Append(fx.Hook{
+			OnStop: func(_ context.Context) error {
+				cache.Close()
+				return nil
+			},
+		})
+
+		return cache, nil
+	}
+	cache, err := infcache.NewValkeyLinksCache(cfg.KeyPrefix, cfg.TTL, cfg.Addresses...)
+	if err != nil {
+		return nil, fmt.Errorf("create valkey cache: %w", err)
+	}
+	log.Debug("links cache created without CSC", slog.Bool("enabled", cache != nil))
+
+	lc.Append(fx.Hook{
+		OnStop: func(_ context.Context) error {
+			cache.Close()
+			return nil
+		},
+	})
+
+	return cache, nil
 }
 
 func clientModule(clientProvider any) fx.Option {
@@ -138,7 +176,9 @@ func serviceModule(serviceAs any) fx.Option {
 	return fx.Module(
 		"service",
 		logger.NewSubLogger("service"),
+		loadconf.NewSubConfig[config.ScrapperConfig, config.ValkeyCacheConfig](),
 		fx.Provide(
+			provideValkeyLinksCache,
 			fx.Annotate(
 				service.New,
 				fx.As(serviceAs),
@@ -169,4 +209,6 @@ var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New, 
 
 var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New, false)
 
-var KafkaModule = makeModule(provideKafkaClient, new(grpcserver.Service), grpcserver.New, true)
+var KafkaGRPCModule = makeModule(provideKafkaClient, new(grpcserver.Service), grpcserver.New, true)
+
+var KafkaHTTPModule = makeModule(provideKafkaClient, new(server.Service), server.New, true)
