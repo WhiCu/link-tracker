@@ -136,7 +136,7 @@ services:
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
     ports:
-      - "8080:8080"
+      - "8082:8080"
     depends_on:
       kafka-1: { condition: service_healthy }
       kafka-2: { condition: service_healthy }
