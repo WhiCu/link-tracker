@@ -108,4 +108,6 @@ var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New)
 
 var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New)
 
-var KafkaModule = makeKafkaModule(provideGRPCClient, new(kafkaserver.Service))
+var KafkaGRPCModule = makeKafkaModule(provideGRPCClient, new(kafkaserver.Service))
+
+var KafkaHTTPModule = makeKafkaModule(provideHTTPClient, new(kafkaserver.Service))
