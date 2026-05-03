@@ -24,8 +24,8 @@ func startValkey(t *testing.T) string {
 	}
 
 	t.Cleanup(func() {
-		if err := container.Terminate(context.Background()); err != nil {
-			t.Logf("warn: terminate valkey container: %v", err)
+		if terminateErr := container.Terminate(context.Background()); terminateErr != nil {
+			t.Logf("warn: terminate valkey container: %v", terminateErr)
 		}
 	})
 

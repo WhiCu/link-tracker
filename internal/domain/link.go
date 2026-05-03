@@ -10,11 +10,26 @@ import (
 
 // Link represents a tracked link belonging to a chat.
 type Link struct {
-	ID            int64 `validate:"gt=0"`
-	URL           url.URL
-	Tags          []string `validate:"omitempty,dive,required"`
-	Filters       []string `validate:"omitempty,dive,required"`
-	LastCheckedAt time.Time
+	ID            int64     `validate:"gt=0" json:"id"`
+	URL           url.URL   `validate:"required" json:"url"`
+	Tags          []string  `validate:"omitempty,dive,required" json:"tags"`
+	Filters       []string  `validate:"omitempty,dive,required" json:"filters"`
+	LastCheckedAt time.Time `json:"last_checked_at"`
+}
+
+func NewLink(id int64, url url.URL, tags []string, filters []string, lastCheckedAt time.Time) (Link, error) {
+	link := Link{
+		ID:            id,
+		URL:           url,
+		Tags:          tags,
+		Filters:       filters,
+		LastCheckedAt: lastCheckedAt,
+	}
+	err := validate.Struct(link)
+	if err != nil {
+		return Link{}, fmt.Errorf("validate link: %w", err)
+	}
+	return link, nil
 }
 
 func (l Link) MarshalJSON() ([]byte, error) {
@@ -58,67 +73,59 @@ func (l *Link) UnmarshalJSON(data []byte) error {
 	l.Filters = l.Filters[:0]
 	iter := jx.DecodeBytes(data)
 
-	return iter.Obj(func(d *jx.Decoder, key string) (err error) {
+	if err := iter.Obj(func(d *jx.Decoder, key string) (err error) {
 		switch key {
 		case "id":
 			l.ID, err = d.Int64()
-			return err
-		case "url":
-			s, err := d.Str()
 			if err != nil {
-				return err
+				return fmt.Errorf("decode id: %w", err)
 			}
-			u, err := url.Parse(s)
-			if err != nil {
-				return err
+			return nil
+		case "url":
+			s, sErr := d.Str()
+			if sErr != nil {
+				return fmt.Errorf("decode url: %w", sErr)
+			}
+			u, parseErr := url.Parse(s)
+			if parseErr != nil {
+				return fmt.Errorf("parse url: %w", parseErr)
 			}
 			l.URL = *u
+			return nil
 		case "tags":
 			return d.Arr(func(d *jx.Decoder) error {
-				s, err := d.Str()
-				if err != nil {
-					return err
+				s, sErr := d.Str()
+				if sErr != nil {
+					return fmt.Errorf("decode tag: %w", sErr)
 				}
 				l.Tags = append(l.Tags, s)
 				return nil
 			})
 		case "filters":
 			return d.Arr(func(d *jx.Decoder) error {
-				s, err := d.Str()
-				if err != nil {
-					return err
+				s, sErr := d.Str()
+				if sErr != nil {
+					return fmt.Errorf("decode filter: %w", sErr)
 				}
 				l.Filters = append(l.Filters, s)
 				return nil
 			})
 		case "last_checked_at":
-			s, err := d.Str()
-			if err != nil {
-				return err
+			s, sErr := d.Str()
+			if sErr != nil {
+				return fmt.Errorf("decode last_checked_at: %w", sErr)
 			}
 			l.LastCheckedAt, err = time.Parse(time.RFC3339, s)
 			if err != nil {
-				return err
+				return fmt.Errorf("parse time: %w", err)
 			}
 			return nil
 		}
-		return nil
-	})
-}
-
-func NewLink(id int64, url url.URL, tags []string, filters []string, lastCheckedAt time.Time) (Link, error) {
-	link := Link{
-		ID:            id,
-		URL:           url,
-		Tags:          tags,
-		Filters:       filters,
-		LastCheckedAt: lastCheckedAt,
+		return d.Skip()
+	}); err != nil {
+		return fmt.Errorf("unmarshal link: %w", err)
 	}
-	err := validate.Struct(link)
-	if err != nil {
-		return Link{}, fmt.Errorf("validate link: %w", err)
-	}
-	return link, nil
+	return nil
 }
 
 func (l *Link) UpdateLastCheckedAt(t time.Time) {

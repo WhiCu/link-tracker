@@ -68,16 +68,26 @@ func TestOutboxUpdateStrategy_SendAndMarkChecked(t *testing.T) {
 }
 
 func TestOutboxUpdateStrategy_Relay(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mockStorage := mocks.NewOutboxStorage(t)
-	mockClient := mocks.NewClient(t)
-	cfg := config.KafkaConfig{Relay: config.RelayConfig{Interval: time.Millisecond, BatchSize: 2}}
-	strategy, _ := NewOutboxUpdateStrategy(log, mockClient, mockStorage, cfg)
-
 	t.Run("processes only successful sends", func(t *testing.T) {
-		u1 := domain.LinkUpdate{ID: 1}
+		log := slog.New(slog.NewTextHandler(io.Discard, nil))
+		mockStorage := mocks.NewOutboxStorage(t)
+		mockClient := mocks.NewClient(t)
+		cfg := config.KafkaConfig{Relay: config.RelayConfig{Interval: time.Millisecond, BatchSize: 2}}
+		strategy, _ := NewOutboxUpdateStrategy(log, mockClient, mockStorage, cfg)
+
+		testURL := url.URL{Scheme: "https", Host: "github.com"}
+		testChats := []int64{123}
+
+		u1, err := domain.NewLinkUpdate(1, testURL, "update 1", testChats)
+		if err != nil {
+			t.Fatalf("failed to create link update 1: %v", err)
+		}
 		p1, _ := json.Marshal(u1)
-		u2 := domain.LinkUpdate{ID: 2}
+
+		u2, err := domain.NewLinkUpdate(2, testURL, "update 2", testChats)
+		if err != nil {
+			t.Fatalf("failed to create link update 2: %v", err)
+		}
 		p2, _ := json.Marshal(u2)
 
 		events := []outbox.Event{
@@ -87,12 +97,17 @@ func TestOutboxUpdateStrategy_Relay(t *testing.T) {
 
 		mockStorage.EXPECT().FetchPendingEvents(mock.Anything, 2).Return(events, nil).Once()
 
-		mockClient.EXPECT().SendUpdate(mock.Anything, u1).Return(nil).Once()
-		mockClient.EXPECT().SendUpdate(mock.Anything, u2).Return(errors.New("kafka down")).Once()
+		mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(u domain.LinkUpdate) bool {
+			return u.ID == 1
+		})).Return(nil).Once()
+
+		mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(u domain.LinkUpdate) bool {
+			return u.ID == 2
+		})).Return(errors.New("kafka down")).Once()
 
 		mockStorage.EXPECT().MarkEventsProcessed(mock.Anything, []int64{100}).Return(nil).Once()
 
-		err := strategy.relay(context.Background())
+		err = strategy.relay(context.Background())
 		assert.NoError(t, err)
 	})
 }

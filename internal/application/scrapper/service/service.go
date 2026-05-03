@@ -49,14 +49,6 @@ type Service struct {
 	log       *slog.Logger
 }
 
-func (s *Service) linksCache() LinksCache {
-	if s.cache == nil {
-		return cache.NopLinksCache{}
-	}
-
-	return s.cache
-}
-
 // RegisterChat implements [server.Service]
 func (s *Service) RegisterChat(ctx context.Context, chatID int64) error {
 	s.log.DebugContext(ctx, "registering chat", slog.Int64("chatID", chatID))
@@ -99,8 +91,8 @@ func (s *Service) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, er
 		return nil, fmt.Errorf("get links: %w", err)
 	}
 
-	if err := s.linksCache().SetLinks(ctx, chatID, links); err != nil {
-		s.log.WarnContext(ctx, "failed to set links cache", slog.Int64("chatID", chatID), slog.Any("error", err))
+	if cacheErr := s.linksCache().SetLinks(ctx, chatID, links); cacheErr != nil {
+		s.log.WarnContext(ctx, "failed to set links cache", slog.Int64("chatID", chatID), slog.Any("error", cacheErr))
 	}
 
 	s.log.InfoContext(ctx, "links retrieved",
@@ -146,8 +138,8 @@ func (s *Service) AddLink(ctx context.Context, chatID int64, link url.URL, tags,
 		slog.String("url", link.String()),
 	)
 
-	if err := s.linksCache().InvalidateLinks(ctx, chatID); err != nil {
-		s.log.WarnContext(ctx, "failed to invalidate links cache after add", slog.Int64("chatID", chatID), slog.Any("error", err))
+	if cacheErr := s.linksCache().InvalidateLinks(ctx, chatID); cacheErr != nil {
+		s.log.WarnContext(ctx, "failed to invalidate links cache after add", slog.Int64("chatID", chatID), slog.Any("error", cacheErr))
 	}
 
 	return added, nil
@@ -175,8 +167,8 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 		slog.String("url", link.String()),
 	)
 
-	if err := s.linksCache().InvalidateLinks(ctx, chatID); err != nil {
-		s.log.WarnContext(ctx, "failed to invalidate links cache after remove", slog.Int64("chatID", chatID), slog.Any("error", err))
+	if cacheErr := s.linksCache().InvalidateLinks(ctx, chatID); cacheErr != nil {
+		s.log.WarnContext(ctx, "failed to invalidate links cache after remove", slog.Int64("chatID", chatID), slog.Any("error", cacheErr))
 	}
 
 	return removed, nil
@@ -184,7 +176,16 @@ func (s *Service) RemoveLink(ctx context.Context, chatID int64, link url.URL) (*
 
 // AddLinkTag implements [server.Service]
 func (s *Service) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
-	s.log.DebugContext(ctx, "adding tag to link",
+	return s.modifyLinkTag(ctx, chatID, linkURL, tag, "adding tag to link", "tag added to link", "add link tag", s.storage.AddLinkTag)
+}
+
+// RemoveLinkTag implements [server.Service]
+func (s *Service) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
+	return s.modifyLinkTag(ctx, chatID, linkURL, tag, "removing tag from link", "tag removed from link", "remove link tag", s.storage.RemoveLinkTag)
+}
+
+func (s *Service) modifyLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string, debugMsg, infoMsg, errContext string, fn func(context.Context, int64, url.URL, string) error) error {
+	s.log.DebugContext(ctx, debugMsg,
 		slog.Int64("chatID", chatID),
 		slog.String("url", linkURL.String()),
 		slog.String("tag", tag),
@@ -194,50 +195,29 @@ func (s *Service) AddLinkTag(ctx context.Context, chatID int64, linkURL url.URL,
 		return err
 	}
 
-	if err := s.storage.AddLinkTag(ctx, chatID, cleanLink(linkURL), tag); err != nil {
-		return fmt.Errorf("add link tag: %w", err)
+	if err := fn(ctx, chatID, cleanLink(linkURL), tag); err != nil {
+		return fmt.Errorf("%s: %w", errContext, err)
 	}
 
-	s.log.InfoContext(ctx, "tag added to link",
+	s.log.InfoContext(ctx, infoMsg,
 		slog.Int64("chatID", chatID),
 		slog.String("url", linkURL.String()),
 		slog.String("tag", tag),
 	)
 
-	if err := s.linksCache().InvalidateLinks(ctx, chatID); err != nil {
-		s.log.WarnContext(ctx, "failed to invalidate links cache after add tag", slog.Int64("chatID", chatID), slog.Any("error", err))
+	if cacheErr := s.linksCache().InvalidateLinks(ctx, chatID); cacheErr != nil {
+		s.log.WarnContext(ctx, fmt.Sprintf("failed to invalidate links cache after %s", debugMsg), slog.Int64("chatID", chatID), slog.Any("error", cacheErr))
 	}
 
 	return nil
 }
 
-// RemoveLinkTag implements [server.Service]
-func (s *Service) RemoveLinkTag(ctx context.Context, chatID int64, linkURL url.URL, tag string) error {
-	s.log.DebugContext(ctx, "removing tag from link",
-		slog.Int64("chatID", chatID),
-		slog.String("url", linkURL.String()),
-		slog.String("tag", tag),
-	)
-
-	if err := s.requireChat(ctx, chatID); err != nil {
-		return err
+func (s *Service) linksCache() LinksCache {
+	if s.cache == nil {
+		return cache.NopLinksCache{}
 	}
 
-	if err := s.storage.RemoveLinkTag(ctx, chatID, cleanLink(linkURL), tag); err != nil {
-		return fmt.Errorf("remove link tag: %w", err)
-	}
-
-	s.log.InfoContext(ctx, "tag removed from link",
-		slog.Int64("chatID", chatID),
-		slog.String("url", linkURL.String()),
-		slog.String("tag", tag),
-	)
-
-	if err := s.linksCache().InvalidateLinks(ctx, chatID); err != nil {
-		s.log.WarnContext(ctx, "failed to invalidate links cache after remove tag", slog.Int64("chatID", chatID), slog.Any("error", err))
-	}
-
-	return nil
+	return s.cache
 }
 
 func (s *Service) requireChat(ctx context.Context, chatID int64) error {

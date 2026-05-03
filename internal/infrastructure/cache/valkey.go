@@ -39,25 +39,21 @@ func (c *ValkeyLinksCache) Close() {
 	c.client.Close()
 }
 
-func (c *ValkeyLinksCache) key(chatID int64) string {
-	return fmt.Sprintf("%s:%d", c.keyPrefix, chatID)
-}
-
 func (c *ValkeyLinksCache) GetLinks(ctx context.Context, chatID int64) ([]domain.Link, error) {
 	cmd := c.client.B().Get().Key(c.key(chatID)).Build()
 
 	resp := c.client.Do(ctx, cmd)
-	if err := resp.Error(); err != nil {
-		if valkey.IsValkeyNil(err) {
+	if respErr := resp.Error(); respErr != nil {
+		if valkey.IsValkeyNil(respErr) {
 			return nil, ErrCacheMiss
 		}
 
-		return nil, fmt.Errorf("valkey get: %w", err)
+		return nil, fmt.Errorf("valkey get: %w", respErr)
 	}
 
 	var links []domain.Link
-	if err := resp.DecodeJSON(&links); err != nil {
-		return nil, fmt.Errorf("decode cached links: %w", err)
+	if decodeErr := resp.DecodeJSON(&links); decodeErr != nil {
+		return nil, fmt.Errorf("decode cached links: %w", decodeErr)
 	}
 
 	return links, nil
@@ -68,14 +64,14 @@ func (c *ValkeyLinksCache) SetLinks(ctx context.Context, chatID int64, links []d
 		return nil
 	}
 
-	payload, err := json.Marshal(links)
-	if err != nil {
-		return fmt.Errorf("encode links for cache: %w", err)
+	payload, marshalErr := json.Marshal(links)
+	if marshalErr != nil {
+		return fmt.Errorf("encode links for cache: %w", marshalErr)
 	}
 
 	cmd := c.client.B().Set().Key(c.key(chatID)).Value(string(payload)).Ex(c.ttl).Build()
-	if err := c.client.Do(ctx, cmd).Error(); err != nil {
-		return fmt.Errorf("valkey set: %w", err)
+	if setErr := c.client.Do(ctx, cmd).Error(); setErr != nil {
+		return fmt.Errorf("valkey set: %w", setErr)
 	}
 
 	return nil
@@ -88,9 +84,13 @@ func (c *ValkeyLinksCache) InvalidateLinks(ctx context.Context, chatID int64) er
 
 	cmd := c.client.B().Del().Key(c.key(chatID)).Build()
 
-	if err := c.client.Do(ctx, cmd).Error(); err != nil {
-		return fmt.Errorf("valkey del: %w", err)
+	if delErr := c.client.Do(ctx, cmd).Error(); delErr != nil {
+		return fmt.Errorf("valkey del: %w", delErr)
 	}
 
 	return nil
+}
+
+func (c *ValkeyLinksCache) key(chatID int64) string {
+	return fmt.Sprintf("%s:%d", c.keyPrefix, chatID)
 }

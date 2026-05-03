@@ -122,13 +122,14 @@ func (s *OutboxUpdateStrategy) relay(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("fetch pending events: %w", err)
 	}
+	s.log.Debug("outbox relay: fetched events", slog.Int("count", len(events)))
 	if len(events) == 0 {
 		return nil
 	}
 
 	successIDs := make([]int64, 0, len(events))
-	var update domain.LinkUpdate
 	for _, e := range events {
+		var update domain.LinkUpdate
 		if unmarshalerr := json.Unmarshal(e.Payload, &update); unmarshalerr != nil {
 			s.log.Error("outbox: failed to unmarshal event, skipping",
 				slog.Int64("json", e.ID),
