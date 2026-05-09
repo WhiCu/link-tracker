@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -21,16 +22,20 @@ type resilientTransport struct {
 func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
 
 	cb := gobreaker.NewCircuitBreaker[*http.Response](gobreaker.Settings{
-		Name:        "bot-http",
-		MaxRequests: cfg.Resistant.CircuitBreaker.MaxRequests,
-		Interval:    cfg.Resistant.CircuitBreaker.Interval,
-		Timeout:     cfg.Resistant.CircuitBreaker.Timeout,
+		Name:         "bot-http",
+		MaxRequests:  cfg.Resistant.CircuitBreaker.MaxRequests,
+		Interval:     cfg.Resistant.CircuitBreaker.Interval,
+		Timeout:      cfg.Resistant.CircuitBreaker.Timeout,
+		BucketPeriod: cfg.Resistant.CircuitBreaker.BucketPeriod,
 		ReadyToTrip: func(counts gobreaker.Counts) bool {
 			if counts.Requests < cfg.Resistant.CircuitBreaker.MinRequests {
 				return false
 			}
 			failureRate := float64(counts.TotalFailures) / float64(counts.Requests)
 			return failureRate >= cfg.Resistant.CircuitBreaker.FailureRateThreshold
+		},
+		IsExcluded: func(err error) bool {
+			return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 		},
 	})
 
@@ -42,7 +47,7 @@ func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
 }
 
 func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Body != nil && req.GetBody == nil {
+	if req.Body != nil && req.Body != http.NoBody && req.GetBody == nil {
 		return nil, fmt.Errorf("retry requires GetBody to be set on request")
 	}
 
@@ -61,7 +66,8 @@ func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error
 			}
 
 			if resp != nil {
-				//TODO: надо найти заявление в документации, что соединение не будет возвращено в пул,
+				//TODO: надо найти заявление в документации,
+				// что соединение не будет возвращено в пул,
 				// если тело не прочитано до конца
 				_, _ = io.Copy(io.Discard, resp.Body)
 				_ = resp.Body.Close()

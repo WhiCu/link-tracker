@@ -28,6 +28,9 @@ func NewFallbackClient(primary, fallback service.Client, log *slog.Logger) *Fall
 func (c *FallbackClient) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
 	err := c.primary.SendUpdate(ctx, update)
 	if err == nil {
+		c.log.InfoContext(ctx, "update sent to primary transport successfully",
+			slog.Int64("linkID", update.ID),
+		)
 		return nil
 	}
 
@@ -38,8 +41,16 @@ func (c *FallbackClient) SendUpdate(ctx context.Context, update domain.LinkUpdat
 
 	fallbackErr := c.fallback.SendUpdate(ctx, update)
 	if fallbackErr != nil {
+		c.log.ErrorContext(ctx, "both primary and fallback transports failed",
+			slog.Int64("linkID", update.ID),
+			slog.String("primaryError", err.Error()),
+			slog.String("fallbackError", fallbackErr.Error()),
+		)
 		return fmt.Errorf("both primary and fallback transports failed: primary[%v], fallback[%v]", err, fallbackErr)
 	}
+	c.log.InfoContext(ctx, "update sent to fallback transport successfully",
+		slog.Int64("linkID", update.ID),
+	)
 
 	return nil
 }

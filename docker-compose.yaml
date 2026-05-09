@@ -227,7 +227,7 @@ services:
     environment:
       PATH_CONFIG: /src/config/scrapper.yaml
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      CLIENT_TARGET_URL: http://bot-kafka-http-http:8081
+      CLIENT_TARGET_URL: http://bot-kafka-http:8081
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       STACKOVERFLOW_TOKEN: ${STACKOVERFLOW_TOKEN:-}
       DB_HOST: postgres

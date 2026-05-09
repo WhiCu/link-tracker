@@ -161,6 +161,7 @@ type RetryConfig struct {
 type CircuitBreakerConfig struct {
 	MaxRequests          uint32        `yaml:"max_requests"           env:"CLIENT_CB_MAX_REQUESTS"           env-default:"3"`
 	Interval             time.Duration `yaml:"interval"               env:"CLIENT_CB_INTERVAL"               env-default:"60s"`
+	BucketPeriod         time.Duration `yaml:"bucket_period"          env:"CLIENT_CB_BUCKET_PERIOD"          env-default:"10s"`
 	Timeout              time.Duration `yaml:"timeout"                env:"CLIENT_CB_TIMEOUT"                env-default:"30s"`
 	FailureRateThreshold float64       `yaml:"failure_rate_threshold" env:"CLIENT_CB_FAILURE_RATE_THRESHOLD" env-default:"0.5"`
 	MinRequests          uint32        `yaml:"min_requests"           env:"CLIENT_CB_MIN_REQUESTS"           env-default:"5"`
