@@ -9,8 +9,9 @@ import (
 
 	loadconf "github.com/whicu-modules/config"
 	"github.com/whicu-modules/logger"
+	fallbackclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/fallback-client"
 	grpcclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/grpc"
-	client "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/http"
+	httpclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/http"
 	kafkaclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/kafka"
 	storclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage"
 	grpcserver "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/grpc"
@@ -19,12 +20,37 @@ import (
 	infcache "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/cache"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	infstorage "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/transport"
 	pkgclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
 	"go.uber.org/fx"
 )
 
-func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
-	c, err := client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+func provideFallbackHTTPClient(
+	ctx context.Context,
+	clientCfg config.ClientConfig,
+	kafkaCfg config.KafkaConfig,
+	log *slog.Logger,
+	lc fx.Lifecycle,
+) (service.Client, error) {
+	httpClient, err := provideHTTPClient(clientCfg, log)
+	if err != nil {
+		return nil, fmt.Errorf("create primary http client for fallback: %w", err)
+	}
+	kafkaCli, err := provideKafkaClient(ctx, kafkaCfg, log, lc)
+	if err != nil {
+		return nil, fmt.Errorf("create fallback kafka client: %w", err)
+	}
+
+	return fallbackclient.NewFallbackClient(httpClient, kafkaCli, log), nil
+}
+
+func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*httpclient.Client, error) {
+	client, err := transport.NewClient(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("create transport client: %w", err)
+	}
+
+	c, err := httpclient.New(log, client, cfg.TargetURL)
 	if err != nil {
 		return nil, fmt.Errorf("create http client: %w", err)
 	}
@@ -33,7 +59,12 @@ func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*client.Clien
 }
 
 func provideGRPCClient(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
-	c, err := grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	client, err := transport.NewClient(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("create transport client: %w", err)
+	}
+
+	c, err := grpcclient.New(log, client, cfg.TargetURL)
 	if err != nil {
 		return nil, fmt.Errorf("create grpc client: %w", err)
 	}
@@ -212,3 +243,5 @@ var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserv
 var KafkaGRPCModule = makeModule(provideKafkaClient, new(grpcserver.Service), grpcserver.New, true)
 
 var KafkaHTTPModule = makeModule(provideKafkaClient, new(server.Service), server.New, true)
+
+var FallbackHTTPModule = makeModule(provideFallbackHTTPClient, new(server.Service), server.New, true)

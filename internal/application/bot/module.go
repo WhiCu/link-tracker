@@ -3,8 +3,8 @@ package bot
 import (
 	"fmt"
 	"log/slog"
-	"net/http"
 
+	"github.com/samber/lo"
 	loadconf "github.com/whicu-modules/config"
 	"github.com/whicu-modules/logger"
 	grpcclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/client/grpc"
@@ -15,11 +15,18 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/server/tg"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/telegram"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/transport"
 	"go.uber.org/fx"
 )
 
 func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*client.Client, error) {
-	c, err := client.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	httpClient, err := transport.NewClient(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("create transport client: %w", err)
+	}
+
+	c, err := client.New(log, httpClient, cfg.TargetURL)
 	if err != nil {
 		return nil, fmt.Errorf("create http client: %w", err)
 	}
@@ -28,7 +35,12 @@ func provideHTTPClient(cfg config.ClientConfig, log *slog.Logger) (*client.Clien
 }
 
 func provideGRPCClient(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.Client, error) {
-	c, err := grpcclient.New(log, &http.Client{Timeout: cfg.Timeout}, cfg.TargetURL)
+	httpClient, err := transport.NewClient(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("create transport client: %w", err)
+	}
+
+	c, err := grpcclient.New(log, httpClient, cfg.TargetURL)
 	if err != nil {
 		return nil, fmt.Errorf("create grpc client: %w", err)
 	}
@@ -63,20 +75,23 @@ func serviceModule() fx.Option {
 	)
 }
 
-func tgBotModule(serverServiceAs any) fx.Option {
+func tgBotModule(serverServiceAs ...any) fx.Option {
 	return fx.Module(
 		"tg-bot",
 		logger.NewSubLogger("tg-bot"),
+		fx.Provide(tg.New),
 		fx.Provide(
-			fx.Annotate(
-				tg.New,
-				fx.As(serverServiceAs),
-			),
+			lo.Map(serverServiceAs, func(serviceAs any, _ int) any {
+				return fx.Annotate(
+					func(s *telegram.Bot) *telegram.Bot { return s },
+					fx.As(serviceAs),
+				)
+			})...,
 		),
 	)
 }
 
-func makeModule(clientProvider any, serverServiceAs any, serverProvider any) fx.Option {
+func makeModule(clientProvider any, serverProvider any, serverServiceAs any) fx.Option {
 	return fx.Module(
 		"bot",
 		logger.NewSubLogger("bot"),
@@ -104,10 +119,33 @@ func makeKafkaModule(clientProvider any, serverServiceAs any) fx.Option {
 	)
 }
 
-var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New)
+func makeKafkaCombinedModule(clientProvider any, serverProvider any, serverServiceAs any) fx.Option {
+	return fx.Module(
+		"bot-kafka-combined",
+		logger.NewSubLogger("bot-kafka-combined"),
+		loadconf.NewSubConfig[config.BotConfig, config.TelegramServerConfig](),
+		loadconf.NewSubConfig[config.TelegramServerConfig, config.ServerConfig](),
+		loadconf.NewSubConfig[config.BotConfig, config.KafkaConfig](),
 
-var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New)
+		clientModule(clientProvider),
+		serviceModule(),
+
+		tgBotModule(serverServiceAs, new(kafkaserver.Service)),
+
+		fx.Provide(serverProvider),
+		fx.Provide(kafkaserver.New),
+
+		fx.Invoke(New),
+		fx.Invoke(NewKafka),
+	)
+}
+
+var HTTPModule = makeModule(provideHTTPClient, server.New, new(server.Service))
+
+var GRPCModule = makeModule(provideGRPCClient, grpcserver.New, new(grpcserver.Service))
 
 var KafkaGRPCModule = makeKafkaModule(provideGRPCClient, new(kafkaserver.Service))
 
 var KafkaHTTPModule = makeKafkaModule(provideHTTPClient, new(kafkaserver.Service))
+
+var KafkaHTTPCombinedModule = makeKafkaCombinedModule(provideHTTPClient, server.New, new(server.Service))

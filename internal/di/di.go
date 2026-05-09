@@ -57,7 +57,7 @@ func BotApp(grpc bool, kafka bool) fx.Option {
 		case grpc:
 			serverModule = bot.KafkaGRPCModule
 		default:
-			serverModule = bot.KafkaHTTPModule
+			serverModule = bot.KafkaHTTPCombinedModule
 		}
 	} else {
 		switch {
@@ -81,7 +81,7 @@ func ScrapperApp(grpc bool, kafka bool) fx.Option {
 		case grpc:
 			serverModule = scrapper.KafkaGRPCModule
 		default:
-			serverModule = scrapper.KafkaHTTPModule
+			serverModule = scrapper.FallbackHTTPModule
 		}
 	} else {
 		switch {
