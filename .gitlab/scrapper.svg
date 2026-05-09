@@ -1,0 +1,683 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3029pt" height="1552pt" viewBox="0.00 0.00 3029.41 1551.57">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 1547.5668)">
+<title>%0</title>
+<polygon fill="#ffffff" stroke="transparent" points="-4,4 -4,-1547.5668 3025.4148,-1547.5668 3025.4148,4 -4,4"/>
+<g id="clust1" class="cluster">
+<title>cluster_0</title>
+<polygon fill="none" stroke="#000000" points="541.0803,-935.5668 541.0803,-1066.5668 672.9822,-1066.5668 672.9822,-935.5668 541.0803,-935.5668"/>
+<text text-anchor="middle" x="607.0313" y="-1049.9668" font-family="Times,serif" font-size="14.00" fill="#000000">go.uber.org/fx</text>
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_1</title>
+<polygon fill="none" stroke="#000000" points="2602.1832,-1100.5668 2602.1832,-1231.5668 2763.6398,-1231.5668 2763.6398,-1100.5668 2602.1832,-1100.5668"/>
+<text text-anchor="middle" x="2682.9115" y="-1214.9668" font-family="Times,serif" font-size="14.00" fill="#000000">go.uber.org/fx</text>
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_2</title>
+<polygon fill="none" stroke="#000000" points="2608.4055,-1317.5668 2608.4055,-1448.5668 2757.4175,-1448.5668 2757.4175,-1317.5668 2608.4055,-1317.5668"/>
+<text text-anchor="middle" x="2682.9115" y="-1431.9668" font-family="Times,serif" font-size="14.00" fill="#000000">go.uber.org/fx</text>
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_3</title>
+<polygon fill="none" stroke="#000000" points="242.5208,-573.5668 242.5208,-704.5668 450.8154,-704.5668 450.8154,-573.5668 242.5208,-573.5668"/>
+<text text-anchor="middle" x="346.6681" y="-687.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/config</text>
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_4</title>
+<polygon fill="none" stroke="#000000" points="8,-657.5668 8,-788.5668 222.5208,-788.5668 222.5208,-657.5668 8,-657.5668"/>
+<text text-anchor="middle" x="115.2604" y="-771.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/config</text>
+</g>
+<g id="clust6" class="cluster">
+<title>cluster_5</title>
+<polygon fill="none" stroke="#000000" points="852.996,-1058.5668 852.996,-1189.5668 1363.9092,-1189.5668 1363.9092,-1058.5668 852.996,-1058.5668"/>
+<text text-anchor="middle" x="1108.4526" y="-1172.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/di</text>
+</g>
+<g id="clust7" class="cluster">
+<title>cluster_6</title>
+<polygon fill="none" stroke="#000000" points="502.7695,-449.5668 502.7695,-634.5668 711.293,-634.5668 711.293,-449.5668 502.7695,-449.5668"/>
+<text text-anchor="middle" x="607.0313" y="-617.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/logger</text>
+</g>
+<g id="clust8" class="cluster">
+<title>cluster_7</title>
+<polygon fill="none" stroke="#000000" points="470.8154,-1251.5668 470.8154,-1382.5668 743.2471,-1382.5668 743.2471,-1251.5668 470.8154,-1251.5668"/>
+<text text-anchor="middle" x="607.0313" y="-1365.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/config</text>
+</g>
+<g id="clust9" class="cluster">
+<title>cluster_8</title>
+<polygon fill="none" stroke="#000000" points="1003.9191,-104.5668 1003.9191,-235.5668 1212.9861,-235.5668 1212.9861,-104.5668 1003.9191,-104.5668"/>
+<text text-anchor="middle" x="1108.4526" y="-218.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/config</text>
+</g>
+<g id="clust10" class="cluster">
+<title>cluster_9</title>
+<polygon fill="none" stroke="#000000" points="1004.3074,-1404.5668 1004.3074,-1535.5668 1212.5979,-1535.5668 1212.5979,-1404.5668 1004.3074,-1404.5668"/>
+<text text-anchor="middle" x="1108.4526" y="-1518.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/config</text>
+</g>
+<g id="clust11" class="cluster">
+<title>cluster_10</title>
+<polygon fill="none" stroke="#000000" points="502.5887,-657.5668 502.5887,-788.5668 711.4738,-788.5668 711.4738,-657.5668 502.5887,-657.5668"/>
+<text text-anchor="middle" x="607.0313" y="-771.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/config</text>
+</g>
+<g id="clust12" class="cluster">
+<title>cluster_11</title>
+<polygon fill="none" stroke="#000000" points="2343.4082,-805.5668 2343.4082,-936.5668 3021.4148,-936.5668 3021.4148,-805.5668 2343.4082,-805.5668"/>
+<text text-anchor="middle" x="2682.4115" y="-919.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http</text>
+</g>
+<g id="clust13" class="cluster">
+<title>cluster_12</title>
+<polygon fill="none" stroke="#000000" points="1003.9008,-919.5668 1003.9008,-1050.5668 1213.0045,-1050.5668 1213.0045,-919.5668 1003.9008,-919.5668"/>
+<text text-anchor="middle" x="1108.4526" y="-1033.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/config</text>
+</g>
+<g id="clust14" class="cluster">
+<title>cluster_13</title>
+<polygon fill="none" stroke="#000000" points="1708.1612,-663.5668 1708.1612,-794.5668 1852.9609,-794.5668 1852.9609,-663.5668 1708.1612,-663.5668"/>
+<text text-anchor="middle" x="1780.5611" y="-777.9668" font-family="Times,serif" font-size="14.00" fill="#000000">reflect</text>
+</g>
+<g id="clust15" class="cluster">
+<title>cluster_14</title>
+<polygon fill="none" stroke="#000000" points="798.3317,-611.5668 798.3317,-742.5668 1418.5736,-742.5668 1418.5736,-611.5668 798.3317,-611.5668"/>
+<text text-anchor="middle" x="1108.4526" y="-725.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage</text>
+</g>
+<g id="clust16" class="cluster">
+<title>cluster_15</title>
+<polygon fill="none" stroke="#000000" points="761.7918,-273.5668 761.7918,-404.5668 1455.1134,-404.5668 1455.1134,-273.5668 761.7918,-273.5668"/>
+<text text-anchor="middle" x="1108.4526" y="-387.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage</text>
+</g>
+<g id="clust17" class="cluster">
+<title>cluster_16</title>
+<polygon fill="none" stroke="#000000" points="1473.2705,-524.5668 1473.2705,-655.5668 2086.8516,-655.5668 2086.8516,-524.5668 1473.2705,-524.5668"/>
+<text text-anchor="middle" x="1780.0611" y="-638.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper</text>
+</g>
+<g id="clust18" class="cluster">
+<title>cluster_17</title>
+<polygon fill="none" stroke="#000000" points="1473.6582,-385.5668 1473.6582,-516.5668 2087.4639,-516.5668 2087.4639,-385.5668 1473.6582,-385.5668"/>
+<text text-anchor="middle" x="1780.5611" y="-499.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper</text>
+</g>
+<g id="clust19" class="cluster">
+<title>cluster_18</title>
+<polygon fill="none" stroke="#000000" points="1473.3016,-246.5668 1473.3016,-377.5668 2086.8205,-377.5668 2086.8205,-246.5668 1473.3016,-246.5668"/>
+<text text-anchor="middle" x="1780.0611" y="-360.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper</text>
+</g>
+<g id="clust20" class="cluster">
+<title>cluster_19</title>
+<polygon fill="none" stroke="#000000" points="1009.2471,-1197.5668 1009.2471,-1328.5668 1207.6582,-1328.5668 1207.6582,-1197.5668 1009.2471,-1197.5668"/>
+<text text-anchor="middle" x="1108.4526" y="-1311.9668" font-family="Times,serif" font-size="14.00" fill="#000000">reflect</text>
+</g>
+<g id="clust21" class="cluster">
+<title>cluster_20</title>
+<polygon fill="none" stroke="#000000" points="2106.4639,-246.5668 2106.4639,-377.5668 2324.1832,-377.5668 2324.1832,-246.5668 2106.4639,-246.5668"/>
+<text text-anchor="middle" x="2215.3236" y="-360.9668" font-family="Times,serif" font-size="14.00" fill="#000000">reflect</text>
+</g>
+<g id="clust22" class="cluster">
+<title>cluster_21</title>
+<polygon fill="none" stroke="#000000" points="482.0716,-796.5668 482.0716,-927.5668 731.9909,-927.5668 731.9909,-796.5668 482.0716,-796.5668"/>
+<text text-anchor="middle" x="607.0313" y="-910.9668" font-family="Times,serif" font-size="14.00" fill="#000000">github.com/whicu-modules/config</text>
+</g>
+<g id="clust23" class="cluster">
+<title>cluster_22</title>
+<polygon fill="none" stroke="#000000" points="801.5347,-750.5668 801.5347,-881.5668 1415.3705,-881.5668 1415.3705,-750.5668 801.5347,-750.5668"/>
+<text text-anchor="middle" x="1108.4526" y="-864.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper</text>
+</g>
+<g id="clust24" class="cluster">
+<title>cluster_23</title>
+<polygon fill="none" stroke="#000000" points="2141.3303,-805.5668 2141.3303,-936.5668 2289.3168,-936.5668 2289.3168,-805.5668 2141.3303,-805.5668"/>
+<text text-anchor="middle" x="2215.3236" y="-919.9668" font-family="Times,serif" font-size="14.00" fill="#000000">reflect</text>
+</g>
+<g id="clust25" class="cluster">
+<title>cluster_24</title>
+<polygon fill="none" stroke="#000000" points="852.1582,-442.5668 852.1582,-573.5668 1363.747,-573.5668 1363.747,-442.5668 852.1582,-442.5668"/>
+<text text-anchor="middle" x="1107.9526" y="-556.9668" font-family="Times,serif" font-size="14.00" fill="#000000">gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/di</text>
+</g>
+<!-- constructor_0 -->
+<g id="node1" class="node">
+<title>constructor_0</title>
+<text text-anchor="middle" x="607.0313" y="-1011.3668" font-family="Times,serif" font-size="14.00" fill="#000000">New.func1</text>
+</g>
+<!-- fx.Lifecycle -->
+<g id="node2" class="node">
+<title>fx.Lifecycle</title>
+<ellipse fill="none" stroke="#000000" cx="607.0313" cy="-961.5668" rx="57.9019" ry="18"/>
+<text text-anchor="middle" x="607.0313" y="-957.3668" font-family="Times,serif" font-size="14.00" fill="#000000">fx.Lifecycle</text>
+</g>
+<!-- constructor_1 -->
+<g id="node3" class="node">
+<title>constructor_1</title>
+<text text-anchor="middle" x="2682.9115" y="-1176.3668" font-family="Times,serif" font-size="14.00" fill="#000000">(*App).shutdowner-fm</text>
+</g>
+<!-- fx.Shutdowner -->
+<g id="node4" class="node">
+<title>fx.Shutdowner</title>
+<ellipse fill="none" stroke="#000000" cx="2682.9115" cy="-1126.5668" rx="68.3228" ry="18"/>
+<text text-anchor="middle" x="2682.9115" y="-1122.3668" font-family="Times,serif" font-size="14.00" fill="#000000">fx.Shutdowner</text>
+</g>
+<!-- constructor_2 -->
+<g id="node5" class="node">
+<title>constructor_2</title>
+<text text-anchor="middle" x="2682.9115" y="-1393.3668" font-family="Times,serif" font-size="14.00" fill="#000000">(*App).dotGraph-fm</text>
+</g>
+<!-- fx.DotGraph -->
+<g id="node6" class="node">
+<title>fx.DotGraph</title>
+<ellipse fill="none" stroke="#000000" cx="2682.9115" cy="-1343.5668" rx="60.2148" ry="18"/>
+<text text-anchor="middle" x="2682.9115" y="-1339.3668" font-family="Times,serif" font-size="14.00" fill="#000000">fx.DotGraph</text>
+</g>
+<!-- constructor_3 -->
+<g id="node7" class="node">
+<title>constructor_3</title>
+<text text-anchor="middle" x="346.6681" y="-649.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewSubConfig[...].func1</text>
+</g>
+<!-- config.ScrapperConfig -->
+<g id="node9" class="node">
+<title>config.ScrapperConfig</title>
+<ellipse fill="none" stroke="#000000" cx="115.2604" cy="-737.5668" rx="99.0214" ry="18"/>
+<text text-anchor="middle" x="115.2604" y="-733.3668" font-family="Times,serif" font-size="14.00" fill="#000000">config.ScrapperConfig</text>
+</g>
+<!-- constructor_3&#45;&gt;config.ScrapperConfig -->
+<g id="edge1" class="edge">
+<title>constructor_3-&gt;config.ScrapperConfig</title>
+<path fill="none" stroke="#000000" d="M242.5225,-703.039C235.8057,-705.7142 229.0999,-708.2505 222.5208,-710.5668 211.7338,-714.3645 200.1609,-717.8564 188.7514,-720.9794"/>
+<polygon fill="#000000" stroke="#000000" points="187.556,-717.6755 178.7908,-723.6272 189.3544,-724.4406 187.556,-717.6755"/>
+</g>
+<!-- config.Config -->
+<g id="node8" class="node">
+<title>config.Config</title>
+<ellipse fill="none" stroke="#000000" cx="346.6681" cy="-599.5668" rx="64.8909" ry="18"/>
+<text text-anchor="middle" x="346.6681" y="-595.3668" font-family="Times,serif" font-size="14.00" fill="#000000">config.Config</text>
+</g>
+<!-- constructor_4 -->
+<g id="node10" class="node">
+<title>constructor_4</title>
+<text text-anchor="middle" x="115.2604" y="-679.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewConfigModule[...].func1</text>
+</g>
+<!-- constructor_5 -->
+<g id="node11" class="node">
+<title>constructor_5</title>
+<text text-anchor="middle" x="1108.4526" y="-1134.3668" font-family="Times,serif" font-size="14.00" fill="#000000">globalContext</text>
+</g>
+<!-- constructor_5&#45;&gt;fx.Lifecycle -->
+<g id="edge2" class="edge">
+<title>constructor_5-&gt;fx.Lifecycle</title>
+<path fill="none" stroke="#000000" d="M852.9967,-1157.8738C819.1637,-1149.8157 787.3947,-1135.3916 761.7918,-1111.5668 721.3197,-1073.9053 781.429,-1028.5482 743.2471,-988.5668 725.6128,-970.1014 699.2558,-962.2933 674.4114,-959.485"/>
+<polygon fill="#000000" stroke="#000000" points="674.523,-955.9815 664.2553,-958.5942 673.9112,-962.9547 674.523,-955.9815"/>
+</g>
+<!-- context.Context -->
+<g id="node12" class="node">
+<title>context.Context</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-1084.5668" rx="72.4132" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-1080.3668" font-family="Times,serif" font-size="14.00" fill="#000000">context.Context</text>
+</g>
+<!-- constructor_6 -->
+<g id="node13" class="node">
+<title>constructor_6</title>
+<text text-anchor="middle" x="607.0313" y="-579.3668" font-family="Times,serif" font-size="14.00" fill="#000000">GetLogger</text>
+</g>
+<!-- constructor_6&#45;&gt;config.Config -->
+<g id="edge3" class="edge">
+<title>constructor_6-&gt;config.Config</title>
+<path fill="none" stroke="#000000" d="M502.772,-589.9738C475.1666,-591.6702 445.9404,-593.4662 420.3342,-595.0398"/>
+<polygon fill="#000000" stroke="#000000" points="420.0095,-591.553 410.243,-595.6599 420.4389,-598.5399 420.0095,-591.553"/>
+</g>
+<!-- *slog.Logger -->
+<g id="node14" class="node">
+<title>*slog.Logger</title>
+<ellipse fill="none" stroke="#000000" cx="607.0313" cy="-529.5668" rx="62.0244" ry="18"/>
+<text text-anchor="middle" x="607.0313" y="-525.3668" font-family="Times,serif" font-size="14.00" fill="#000000">*slog.Logger</text>
+</g>
+<!-- io.Closer -->
+<g id="node15" class="node">
+<title>io.Closer</title>
+<ellipse fill="none" stroke="#000000" cx="607.0313" cy="-475.5668" rx="46.3453" ry="18"/>
+<text text-anchor="middle" x="607.0313" y="-471.3668" font-family="Times,serif" font-size="14.00" fill="#000000">io.Closer</text>
+</g>
+<!-- constructor_7 -->
+<g id="node16" class="node">
+<title>constructor_7</title>
+<text text-anchor="middle" x="607.0313" y="-1327.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewSubConfig[...].func1</text>
+</g>
+<!-- constructor_7&#45;&gt;config.ScrapperConfig -->
+<g id="edge4" class="edge">
+<title>constructor_7-&gt;config.ScrapperConfig</title>
+<path fill="none" stroke="#000000" d="M470.8154,-1304.5668C264.9136,-1162.7353 153.9432,-858.7308 123.7912,-765.3953"/>
+<polygon fill="#000000" stroke="#000000" points="127.1076,-764.2744 120.7403,-755.8064 120.4371,-766.3969 127.1076,-764.2744"/>
+</g>
+<!-- config.ScrapperServiceConfig -->
+<g id="node17" class="node">
+<title>config.ScrapperServiceConfig</title>
+<ellipse fill="none" stroke="#000000" cx="607.0313" cy="-1277.5668" rx="128.432" ry="18"/>
+<text text-anchor="middle" x="607.0313" y="-1273.3668" font-family="Times,serif" font-size="14.00" fill="#000000">config.ScrapperServiceConfig</text>
+</g>
+<!-- constructor_8 -->
+<g id="node18" class="node">
+<title>constructor_8</title>
+<text text-anchor="middle" x="1108.4526" y="-180.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewSubConfig[...].func1</text>
+</g>
+<!-- constructor_8&#45;&gt;config.ScrapperConfig -->
+<g id="edge5" class="edge">
+<title>constructor_8-&gt;config.ScrapperConfig</title>
+<path fill="none" stroke="#000000" d="M1003.9235,-189.6218C933.6015,-195.7062 839.8388,-209.0996 761.7918,-238.5668 505.7469,-335.2381 390.6957,-339.4612 242.5208,-569.5668 208.2533,-622.782 264.8498,-663.5095 222.5208,-710.5668 218.1385,-715.4386 213.0186,-719.4914 207.4356,-722.8569"/>
+<polygon fill="#000000" stroke="#000000" points="205.5766,-719.8786 198.3206,-727.5988 208.8073,-726.0886 205.5766,-719.8786"/>
+</g>
+<!-- config.KafkaConfig -->
+<g id="node19" class="node">
+<title>config.KafkaConfig</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-130.5668" rx="88.567" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-126.3668" font-family="Times,serif" font-size="14.00" fill="#000000">config.KafkaConfig</text>
+</g>
+<!-- constructor_9 -->
+<g id="node20" class="node">
+<title>constructor_9</title>
+<text text-anchor="middle" x="1108.4526" y="-1480.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewSubConfig[...].func1</text>
+</g>
+<!-- constructor_9&#45;&gt;config.ScrapperServiceConfig -->
+<g id="edge6" class="edge">
+<title>constructor_9-&gt;config.ScrapperServiceConfig</title>
+<path fill="none" stroke="#000000" d="M1004.3074,-1508.0033C927.1174,-1518.7343 824.7832,-1517.9127 761.7918,-1457.5668 712.3292,-1410.1813 789.8308,-1354.7851 743.2471,-1304.5668 738.4551,-1299.4009 732.9819,-1295.0627 727.0455,-1291.4305"/>
+<polygon fill="#000000" stroke="#000000" points="728.5084,-1288.2435 718.0418,-1286.5998 725.1989,-1294.4118 728.5084,-1288.2435"/>
+</g>
+<!-- config.ServerConfig -->
+<g id="node21" class="node">
+<title>config.ServerConfig</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-1430.5668" rx="90.2907" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-1426.3668" font-family="Times,serif" font-size="14.00" fill="#000000">config.ServerConfig</text>
+</g>
+<!-- constructor_10 -->
+<g id="node22" class="node">
+<title>constructor_10</title>
+<text text-anchor="middle" x="607.0313" y="-733.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewSubConfig[...].func1</text>
+</g>
+<!-- constructor_10&#45;&gt;config.ScrapperConfig -->
+<g id="edge7" class="edge">
+<title>constructor_10-&gt;config.ScrapperConfig</title>
+<path fill="none" stroke="#000000" d="M502.5932,-737.5668C420.983,-737.5668 307.8709,-737.5668 224.9485,-737.5668"/>
+<polygon fill="#000000" stroke="#000000" points="224.7808,-734.0668 214.7808,-737.5668 224.7807,-741.0668 224.7808,-734.0668"/>
+</g>
+<!-- config.StorageConfig -->
+<g id="node23" class="node">
+<title>config.StorageConfig</title>
+<ellipse fill="none" stroke="#000000" cx="607.0313" cy="-683.5668" rx="94.3852" ry="18"/>
+<text text-anchor="middle" x="607.0313" y="-679.3668" font-family="Times,serif" font-size="14.00" fill="#000000">config.StorageConfig</text>
+</g>
+<!-- constructor_11 -->
+<g id="node24" class="node">
+<title>constructor_11</title>
+<text text-anchor="middle" x="2682.9115" y="-881.3668" font-family="Times,serif" font-size="14.00" fill="#000000">New</text>
+</g>
+<!-- constructor_11&#45;&gt;*slog.Logger -->
+<g id="edge9" class="edge">
+<title>constructor_11-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M2343.4082,-858.5668C2296.167,-808.9938 2361.319,-300.1006 2324.1832,-242.5668 2260.646,-144.1297 2201.0303,-155.3676 2087.4639,-126.5668 1801.8548,-54.1353 974.8877,102.9254 761.7918,-100.5668 729.4538,-131.4473 772.4139,-468.675 743.2471,-502.5668 727.2852,-521.1144 702.5675,-529.1987 678.5463,-532.2011"/>
+<polygon fill="#000000" stroke="#000000" points="677.9372,-528.7437 668.3216,-533.1924 678.6127,-535.711 677.9372,-528.7437"/>
+</g>
+<!-- constructor_11&#45;&gt;config.ServerConfig -->
+<g id="edge8" class="edge">
+<title>constructor_11-&gt;config.ServerConfig</title>
+<path fill="none" stroke="#000000" d="M2594.0003,-936.5626C2524.3082,-977.5418 2425.6912,-1037.7715 2343.4082,-1096.5668 2223.9175,-1181.9487 2222.2908,-1247.3446 2087.4639,-1305.5668 1786.0216,-1435.7384 1387.3074,-1441.0714 1205.8493,-1435.5227"/>
+<polygon fill="#000000" stroke="#000000" points="1205.9008,-1432.0226 1195.7928,-1435.1971 1205.6742,-1439.0189 1205.9008,-1432.0226"/>
+</g>
+<!-- server.Service -->
+<g id="node26" class="node">
+<title>server.Service</title>
+<ellipse fill="none" stroke="#000000" cx="2215.3236" cy="-885.5668" rx="65.9864" ry="18"/>
+<text text-anchor="middle" x="2215.3236" y="-881.3668" font-family="Times,serif" font-size="14.00" fill="#000000">server.Service</text>
+</g>
+<!-- constructor_11&#45;&gt;server.Service -->
+<g id="edge10" class="edge">
+<title>constructor_11-&gt;server.Service</title>
+<path fill="none" stroke="#000000" d="M2343.4102,-885.5668C2324.7784,-885.5668 2307.2811,-885.5668 2291.5613,-885.5668"/>
+<polygon fill="#000000" stroke="#000000" points="2291.5229,-882.0668 2281.5229,-885.5668 2291.5229,-889.0668 2291.5229,-882.0668"/>
+</g>
+<!-- *http.Server -->
+<g id="node25" class="node">
+<title>*http.Server</title>
+<ellipse fill="none" stroke="#000000" cx="2682.9115" cy="-831.5668" rx="58.5066" ry="18"/>
+<text text-anchor="middle" x="2682.9115" y="-827.3668" font-family="Times,serif" font-size="14.00" fill="#000000">*http.Server</text>
+</g>
+<!-- constructor_12 -->
+<g id="node27" class="node">
+<title>constructor_12</title>
+<text text-anchor="middle" x="1108.4526" y="-995.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewSubConfig[...].func1</text>
+</g>
+<!-- constructor_12&#45;&gt;config.ScrapperServiceConfig -->
+<g id="edge11" class="edge">
+<title>constructor_12-&gt;config.ScrapperServiceConfig</title>
+<path fill="none" stroke="#000000" d="M1003.9016,-995.2657C930.92,-997.0049 834.031,-1009.2031 761.7918,-1054.5668 741.9919,-1067.0004 659.888,-1194.1666 623.9752,-1250.7113"/>
+<polygon fill="#000000" stroke="#000000" points="620.8234,-1249.1463 618.4256,-1259.4663 626.7356,-1252.894 620.8234,-1249.1463"/>
+</g>
+<!-- config.ClientConfig -->
+<g id="node28" class="node">
+<title>config.ClientConfig</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-945.5668" rx="88.6037" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-941.3668" font-family="Times,serif" font-size="14.00" fill="#000000">config.ClientConfig</text>
+</g>
+<!-- constructor_13 -->
+<g id="node29" class="node">
+<title>constructor_13</title>
+<text text-anchor="middle" x="1780.5611" y="-739.3668" font-family="Times,serif" font-size="14.00" fill="#000000">makeFuncStub</text>
+</g>
+<!-- constructor_13&#45;&gt;fx.Lifecycle -->
+<g id="edge16" class="edge">
+<title>constructor_13-&gt;fx.Lifecycle</title>
+<path fill="none" stroke="#000000" d="M1708.1641,-784.43C1643.9162,-818.3965 1546.3552,-864.4597 1455.1134,-885.5668 1304.8656,-920.3237 905.1459,-858.7155 761.7918,-915.5668 751.6727,-919.5798 752.9803,-926.6919 743.2471,-931.5668 721.3688,-942.5243 695.5396,-949.5056 672.2869,-953.9425"/>
+<polygon fill="#000000" stroke="#000000" points="671.3845,-950.5481 662.1545,-955.7497 672.6137,-957.4394 671.3845,-950.5481"/>
+</g>
+<!-- constructor_13&#45;&gt;context.Context -->
+<g id="edge12" class="edge">
+<title>constructor_13-&gt;context.Context</title>
+<path fill="none" stroke="#000000" d="M1708.1639,-782.3074C1637.7475,-823.6928 1532.9205,-895.7821 1473.2705,-986.5668 1456.0934,-1012.7096 1479.0768,-1034.4605 1455.1134,-1054.5668 1375.8362,-1121.0834 1247.4268,-1112.0115 1171.1412,-1098.729"/>
+<polygon fill="#000000" stroke="#000000" points="1171.655,-1095.2651 1161.1903,-1096.9209 1170.4035,-1102.1523 1171.655,-1095.2651"/>
+</g>
+<!-- constructor_13&#45;&gt;*slog.Logger -->
+<g id="edge15" class="edge">
+<title>constructor_13-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M1708.1632,-760.9466C1637.7964,-773.0824 1533.0522,-777.7039 1473.2705,-716.5668 1429.9874,-672.3022 1500.294,-480.8927 1455.1134,-438.5668 1427.0036,-412.233 792.5858,-415.429 761.7918,-438.5668 738.1158,-456.3562 765.0721,-482.5496 743.2471,-502.5668 725.9901,-518.3942 702.2201,-526.0983 679.3632,-529.5647"/>
+<polygon fill="#000000" stroke="#000000" points="678.7817,-526.1103 669.3001,-530.8378 679.6603,-533.0549 678.7817,-526.1103"/>
+</g>
+<!-- constructor_13&#45;&gt;config.KafkaConfig -->
+<g id="edge14" class="edge">
+<title>constructor_13-&gt;config.KafkaConfig</title>
+<path fill="none" stroke="#000000" d="M1708.1661,-761.2828C1637.4649,-773.7929 1532.1628,-778.8011 1473.2705,-716.5668 1430.5569,-671.4291 1498.0502,-202.4922 1455.1134,-157.5668 1382.617,-81.7127 1248.7562,-96.4167 1170.2806,-113.6752"/>
+<polygon fill="#000000" stroke="#000000" points="1169.4978,-110.2638 1160.5245,-115.8968 1171.0521,-117.0891 1169.4978,-110.2638"/>
+</g>
+<!-- constructor_13&#45;&gt;config.ClientConfig -->
+<g id="edge13" class="edge">
+<title>constructor_13-&gt;config.ClientConfig</title>
+<path fill="none" stroke="#000000" d="M1708.165,-791.949C1644.4271,-831.8954 1547.6064,-886.2967 1455.1134,-913.5668 1373.888,-937.5148 1277.7336,-944.8344 1207.3218,-946.5539"/>
+<polygon fill="#000000" stroke="#000000" points="1207.049,-943.0587 1197.1248,-946.7682 1207.1962,-950.0572 1207.049,-943.0587"/>
+</g>
+<!-- service.Client -->
+<g id="node30" class="node">
+<title>service.Client</title>
+<ellipse fill="none" stroke="#000000" cx="1780.5611" cy="-689.5668" rx="64.2998" ry="18"/>
+<text text-anchor="middle" x="1780.5611" y="-685.3668" font-family="Times,serif" font-size="14.00" fill="#000000">service.Client</text>
+</g>
+<!-- constructor_14 -->
+<g id="node31" class="node">
+<title>constructor_14</title>
+<text text-anchor="middle" x="1108.4526" y="-687.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewStorage</text>
+</g>
+<!-- constructor_14&#45;&gt;fx.Lifecycle -->
+<g id="edge19" class="edge">
+<title>constructor_14-&gt;fx.Lifecycle</title>
+<path fill="none" stroke="#000000" d="M798.3363,-716.9562C785.0381,-725.1987 772.7247,-734.9872 761.7918,-746.5668 733.4272,-776.6092 770.7066,-900.6947 743.2471,-931.5668 726.2026,-950.7294 699.9474,-959.1712 675.0197,-962.483"/>
+<polygon fill="#000000" stroke="#000000" points="674.3903,-959.0303 664.8194,-963.5744 675.135,-965.9906 674.3903,-959.0303"/>
+</g>
+<!-- constructor_14&#45;&gt;*slog.Logger -->
+<g id="edge18" class="edge">
+<title>constructor_14-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M798.3335,-690.1396C785.2417,-683.1854 772.9521,-674.7415 761.7918,-664.5668 725.8015,-631.7547 777.2409,-591.443 743.2471,-556.5668 726.5352,-539.421 702.2896,-531.5149 678.8707,-528.2599"/>
+<polygon fill="#000000" stroke="#000000" points="679.2383,-524.7793 668.909,-527.1363 678.4537,-531.7352 679.2383,-524.7793"/>
+</g>
+<!-- constructor_14&#45;&gt;config.StorageConfig -->
+<g id="edge17" class="edge">
+<title>constructor_14-&gt;config.StorageConfig</title>
+<path fill="none" stroke="#000000" d="M798.3351,-686.6189C767.3707,-686.1249 737.6892,-685.6514 711.3313,-685.2308"/>
+<polygon fill="#000000" stroke="#000000" points="711.2982,-681.7299 701.2436,-685.0699 711.1864,-688.7291 711.2982,-681.7299"/>
+</g>
+<!-- storage.Backend -->
+<g id="node32" class="node">
+<title>storage.Backend</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-637.5668" rx="75.2421" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-633.3668" font-family="Times,serif" font-size="14.00" fill="#000000">storage.Backend</text>
+</g>
+<!-- constructor_15 -->
+<g id="node33" class="node">
+<title>constructor_15</title>
+<text text-anchor="middle" x="1108.4526" y="-349.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewStorage</text>
+</g>
+<!-- constructor_15&#45;&gt;*slog.Logger -->
+<g id="edge20" class="edge">
+<title>constructor_15-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M766.0848,-404.5627C764.635,-405.8721 763.2038,-407.2067 761.7918,-408.5668 731.1227,-438.1086 773.3443,-472.4425 743.2471,-502.5668 726.4742,-519.3546 702.461,-527.2242 679.2553,-530.5518"/>
+<polygon fill="#000000" stroke="#000000" points="678.5591,-527.1092 669.0323,-531.7449 679.3706,-534.062 678.5591,-527.1092"/>
+</g>
+<!-- constructor_15&#45;&gt;storage.Backend -->
+<g id="edge21" class="edge">
+<title>constructor_15-&gt;storage.Backend</title>
+<path fill="none" stroke="#000000" d="M1379.2255,-404.5655C1405.6402,-414.0517 1431.4025,-425.2804 1455.1134,-438.5668 1460.0699,-441.3441 1462.0063,-442.3224 1464.192,-447.5668 1470.5607,-462.8483 1470.5607,-581.2852 1464.192,-596.5668 1443.5766,-646.0323 1289.3952,-647.4684 1190.8927,-643.131"/>
+<polygon fill="#000000" stroke="#000000" points="1190.8055,-639.6232 1180.6525,-642.6507 1190.4775,-646.6155 1190.8055,-639.6232"/>
+</g>
+<!-- *storage.Storage -->
+<g id="node34" class="node">
+<title>*storage.Storage</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-299.5668" rx="75.8219" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-295.3668" font-family="Times,serif" font-size="14.00" fill="#000000">*storage.Storage</text>
+</g>
+<!-- constructor_16 -->
+<g id="node35" class="node">
+<title>constructor_16</title>
+<text text-anchor="middle" x="1780.5611" y="-600.3668" font-family="Times,serif" font-size="14.00" fill="#000000">storageModule.func1</text>
+</g>
+<!-- constructor_16&#45;&gt;*storage.Storage -->
+<g id="edge22" class="edge">
+<title>constructor_16-&gt;*storage.Storage</title>
+<path fill="none" stroke="#000000" d="M1473.2705,-577.5668C1434.0328,-537.719 1494.5481,-366.2196 1455.1134,-326.5668 1380.46,-251.5004 1245.3995,-266.613 1167.7328,-283.5775"/>
+<polygon fill="#000000" stroke="#000000" points="1166.6092,-280.2432 1157.6294,-285.8657 1168.1555,-287.0703 1166.6092,-280.2432"/>
+</g>
+<!-- service.Storage -->
+<g id="node36" class="node">
+<title>service.Storage</title>
+<ellipse fill="none" stroke="#000000" cx="1780.5611" cy="-550.5668" rx="70.0817" ry="18"/>
+<text text-anchor="middle" x="1780.5611" y="-546.3668" font-family="Times,serif" font-size="14.00" fill="#000000">service.Storage</text>
+</g>
+<!-- constructor_17 -->
+<g id="node37" class="node">
+<title>constructor_17</title>
+<text text-anchor="middle" x="1780.5611" y="-461.3668" font-family="Times,serif" font-size="14.00" fill="#000000">storageModule.func2</text>
+</g>
+<!-- constructor_17&#45;&gt;*storage.Storage -->
+<g id="edge23" class="edge">
+<title>constructor_17-&gt;*storage.Storage</title>
+<path fill="none" stroke="#000000" d="M1473.6615,-438.9288C1473.531,-438.8084 1473.4006,-438.6877 1473.2705,-438.5668 1436.3339,-404.2354 1492.2196,-360.7146 1455.1134,-326.5668 1378.0625,-255.6589 1246.2691,-268.447 1169.2944,-284.0641"/>
+<polygon fill="#000000" stroke="#000000" points="1168.331,-280.6902 1159.2678,-286.1774 1169.7747,-287.5397 1168.331,-280.6902"/>
+</g>
+<!-- service.SchedulerStorage -->
+<g id="node38" class="node">
+<title>service.SchedulerStorage</title>
+<ellipse fill="none" stroke="#000000" cx="1780.5611" cy="-411.5668" rx="108.8059" ry="18"/>
+<text text-anchor="middle" x="1780.5611" y="-407.3668" font-family="Times,serif" font-size="14.00" fill="#000000">service.SchedulerStorage</text>
+</g>
+<!-- constructor_18 -->
+<g id="node39" class="node">
+<title>constructor_18</title>
+<text text-anchor="middle" x="1780.5611" y="-322.3668" font-family="Times,serif" font-size="14.00" fill="#000000">storageModule.func3</text>
+</g>
+<!-- constructor_18&#45;&gt;*storage.Storage -->
+<g id="edge24" class="edge">
+<title>constructor_18-&gt;*storage.Storage</title>
+<path fill="none" stroke="#000000" d="M1473.3058,-314.2237C1370.8105,-310.1062 1264.7157,-305.8442 1193.536,-302.9847"/>
+<polygon fill="#000000" stroke="#000000" points="1193.3731,-299.4755 1183.2407,-302.5711 1193.0921,-306.4698 1193.3731,-299.4755"/>
+</g>
+<!-- service.OutboxStorage -->
+<g id="node40" class="node">
+<title>service.OutboxStorage</title>
+<ellipse fill="none" stroke="#000000" cx="1780.5611" cy="-272.5668" rx="99.0195" ry="18"/>
+<text text-anchor="middle" x="1780.5611" y="-268.3668" font-family="Times,serif" font-size="14.00" fill="#000000">service.OutboxStorage</text>
+</g>
+<!-- constructor_19 -->
+<g id="node41" class="node">
+<title>constructor_19</title>
+<text text-anchor="middle" x="1108.4526" y="-1273.3668" font-family="Times,serif" font-size="14.00" fill="#000000">makeFuncStub</text>
+</g>
+<!-- constructor_19&#45;&gt;*slog.Logger -->
+<g id="edge26" class="edge">
+<title>constructor_19-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M1009.2517,-1301.6303C930.4629,-1314.2264 823.5894,-1315.6001 761.7918,-1250.5668 708.6555,-1194.6481 792.9952,-615.5201 743.2471,-556.5668 727.3977,-537.7847 702.5724,-529.6793 678.4326,-526.726"/>
+<polygon fill="#000000" stroke="#000000" points="678.441,-523.2114 668.1571,-525.7596 677.7854,-530.1806 678.441,-523.2114"/>
+</g>
+<!-- constructor_19&#45;&gt;config.ScrapperServiceConfig -->
+<g id="edge25" class="edge">
+<title>constructor_19-&gt;config.ScrapperServiceConfig</title>
+<path fill="none" stroke="#000000" d="M1009.2507,-1277.5668C933.8743,-1277.5668 829.2624,-1277.5668 745.6197,-1277.5668"/>
+<polygon fill="#000000" stroke="#000000" points="745.3552,-1274.0668 735.3552,-1277.5668 745.3551,-1281.0668 745.3552,-1274.0668"/>
+</g>
+<!-- service.LinkChecker -->
+<g id="node42" class="node">
+<title>service.LinkChecker</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-1223.5668" rx="91.4116" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-1219.3668" font-family="Times,serif" font-size="14.00" fill="#000000">service.LinkChecker</text>
+</g>
+<!-- constructor_20 -->
+<g id="node43" class="node">
+<title>constructor_20</title>
+<text text-anchor="middle" x="2215.3236" y="-268.3668" font-family="Times,serif" font-size="14.00" fill="#000000">makeFuncStub</text>
+</g>
+<!-- constructor_20&#45;&gt;*slog.Logger -->
+<g id="edge27" class="edge">
+<title>constructor_20-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M2114.0697,-246.5688C2105.1175,-244.9517 2096.157,-243.5729 2087.4639,-242.5668 1816.2994,-211.1809 1746.1963,-237.39 1473.2705,-242.5668 1433.7226,-243.3169 790.3357,-242.1834 761.7918,-269.5668 724.3096,-305.5251 777.7795,-463.7669 743.2471,-502.5668 727.0485,-520.7671 702.4106,-528.8052 678.5212,-531.8682"/>
+<polygon fill="#000000" stroke="#000000" points="677.9547,-528.4075 668.3555,-532.8915 678.6558,-535.3723 677.9547,-528.4075"/>
+</g>
+<!-- constructor_20&#45;&gt;config.KafkaConfig -->
+<g id="edge30" class="edge">
+<title>constructor_20-&gt;config.KafkaConfig</title>
+<path fill="none" stroke="#000000" d="M2170.1193,-246.5698C2146.2984,-234.1228 2116.14,-220.28 2087.4639,-212.5668 1773.611,-128.1474 1384.5717,-123.97 1206.1618,-127.3518"/>
+<polygon fill="#000000" stroke="#000000" points="1205.9391,-123.8555 1196.0118,-127.5568 1206.0805,-130.8541 1205.9391,-123.8555"/>
+</g>
+<!-- constructor_20&#45;&gt;service.Client -->
+<g id="edge28" class="edge">
+<title>constructor_20-&gt;service.Client</title>
+<path fill="none" stroke="#000000" d="M2106.4639,-299.5668C2080.9608,-330.4544 2115.1474,-630.617 2087.4639,-659.5668 2024.0744,-725.8559 1908.0755,-716.8553 1838.274,-703.6487"/>
+<polygon fill="#000000" stroke="#000000" points="1838.8118,-700.1873 1828.3224,-701.6781 1837.452,-707.054 1838.8118,-700.1873"/>
+</g>
+<!-- constructor_20&#45;&gt;service.OutboxStorage -->
+<g id="edge29" class="edge">
+<title>constructor_20-&gt;service.OutboxStorage</title>
+<path fill="none" stroke="#000000" d="M2106.4677,-272.5668C2040.3971,-272.5668 1956.3357,-272.5668 1890.1352,-272.5668"/>
+<polygon fill="#000000" stroke="#000000" points="1890.0856,-269.0668 1880.0855,-272.5668 1890.0855,-276.0668 1890.0856,-269.0668"/>
+</g>
+<!-- service.UpdateStrategy -->
+<g id="node44" class="node">
+<title>service.UpdateStrategy</title>
+<ellipse fill="none" stroke="#000000" cx="2215.3236" cy="-326.5668" rx="100.7194" ry="18"/>
+<text text-anchor="middle" x="2215.3236" y="-322.3668" font-family="Times,serif" font-size="14.00" fill="#000000">service.UpdateStrategy</text>
+</g>
+<!-- constructor_21 -->
+<g id="node45" class="node">
+<title>constructor_21</title>
+<text text-anchor="middle" x="607.0313" y="-872.3668" font-family="Times,serif" font-size="14.00" fill="#000000">NewSubConfig[...].func1</text>
+</g>
+<!-- constructor_21&#45;&gt;config.ScrapperConfig -->
+<g id="edge31" class="edge">
+<title>constructor_21-&gt;config.ScrapperConfig</title>
+<path fill="none" stroke="#000000" d="M482.0765,-852.361C478.2739,-851.4446 474.5129,-850.5125 470.8154,-849.5668 363.0968,-822.0135 239.8258,-781.0005 170.3901,-757.0025"/>
+<polygon fill="#000000" stroke="#000000" points="171.1391,-753.5579 160.5443,-753.5889 168.846,-760.1717 171.1391,-753.5579"/>
+</g>
+<!-- config.ValkeyCacheConfig -->
+<g id="node46" class="node">
+<title>config.ValkeyCacheConfig</title>
+<ellipse fill="none" stroke="#000000" cx="607.0313" cy="-822.5668" rx="116.9194" ry="18"/>
+<text text-anchor="middle" x="607.0313" y="-818.3668" font-family="Times,serif" font-size="14.00" fill="#000000">config.ValkeyCacheConfig</text>
+</g>
+<!-- constructor_22 -->
+<g id="node47" class="node">
+<title>constructor_22</title>
+<text text-anchor="middle" x="1108.4526" y="-826.3668" font-family="Times,serif" font-size="14.00" fill="#000000">provideValkeyLinksCache</text>
+</g>
+<!-- constructor_22&#45;&gt;fx.Lifecycle -->
+<g id="edge34" class="edge">
+<title>constructor_22-&gt;fx.Lifecycle</title>
+<path fill="none" stroke="#000000" d="M801.5394,-860.2167C787.4695,-867.3718 774.1082,-875.7596 761.7918,-885.5668 744.5476,-899.2978 760.0757,-917.3294 743.2471,-931.5668 724.402,-947.51 698.9668,-955.513 675.1778,-959.3714"/>
+<polygon fill="#000000" stroke="#000000" points="674.5249,-955.9286 665.1073,-960.7822 675.4962,-962.8609 674.5249,-955.9286"/>
+</g>
+<!-- constructor_22&#45;&gt;*slog.Logger -->
+<g id="edge33" class="edge">
+<title>constructor_22-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M801.538,-832.845C787.0814,-825.1246 773.6752,-815.4833 761.7918,-803.5668 722.9246,-764.591 779.7494,-597.7656 743.2471,-556.5668 727.0894,-538.3302 702.4601,-530.2844 678.5661,-527.2254"/>
+<polygon fill="#000000" stroke="#000000" points="678.6973,-523.7211 668.3977,-526.2046 677.998,-530.6861 678.6973,-523.7211"/>
+</g>
+<!-- constructor_22&#45;&gt;config.ValkeyCacheConfig -->
+<g id="edge32" class="edge">
+<title>constructor_22-&gt;config.ValkeyCacheConfig</title>
+<path fill="none" stroke="#000000" d="M801.5376,-825.67C777.9402,-825.2935 755.0431,-824.9282 733.7421,-824.5884"/>
+<polygon fill="#000000" stroke="#000000" points="733.6438,-821.0865 723.5892,-824.4264 733.532,-828.0856 733.6438,-821.0865"/>
+</g>
+<!-- service.LinksCache -->
+<g id="node48" class="node">
+<title>service.LinksCache</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-776.5668" rx="86.8358" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-772.3668" font-family="Times,serif" font-size="14.00" fill="#000000">service.LinksCache</text>
+</g>
+<!-- constructor_23 -->
+<g id="node49" class="node">
+<title>constructor_23</title>
+<text text-anchor="middle" x="2215.3236" y="-827.3668" font-family="Times,serif" font-size="14.00" fill="#000000">makeFuncStub</text>
+</g>
+<!-- constructor_23&#45;&gt;fx.Lifecycle -->
+<g id="edge38" class="edge">
+<title>constructor_23-&gt;fx.Lifecycle</title>
+<path fill="none" stroke="#000000" d="M2141.3333,-836.8641C2128.0064,-841.1377 2115.4994,-847.9336 2106.4639,-858.5668 2072.6812,-898.3229 2118.8098,-1050.8623 2087.4639,-1092.5668 1906.8515,-1332.8645 1750.7885,-1278.344 1455.1134,-1332.5668 1379.3413,-1346.4623 817.7113,-1385.5528 761.7918,-1332.5668 734.0064,-1306.2389 768.3278,-1017.4829 743.2471,-988.5668 726.1638,-968.871 699.2054,-960.9975 673.7637,-958.4727"/>
+<polygon fill="#000000" stroke="#000000" points="673.9689,-954.9784 663.7389,-957.7348 673.455,-961.9595 673.9689,-954.9784"/>
+</g>
+<!-- constructor_23&#45;&gt;context.Context -->
+<g id="edge35" class="edge">
+<title>constructor_23-&gt;context.Context</title>
+<path fill="none" stroke="#000000" d="M2141.3349,-849.3979C2129.6426,-852.3654 2117.7056,-855.4833 2106.4639,-858.5668 1814.9207,-938.5345 1752.024,-997.6775 1455.1134,-1054.5668 1365.7663,-1071.686 1261.5767,-1079.0456 1190.9252,-1082.2039"/>
+<polygon fill="#000000" stroke="#000000" points="1190.5912,-1078.7149 1180.7503,-1082.64 1190.8911,-1085.7085 1190.5912,-1078.7149"/>
+</g>
+<!-- constructor_23&#45;&gt;*slog.Logger -->
+<g id="edge37" class="edge">
+<title>constructor_23-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M2141.3323,-828.5902C1954.1371,-821.0193 1476.276,-801.4246 1473.2705,-798.5668 1442.3733,-769.1869 1486.0282,-636.928 1455.1134,-607.5668 1399.2033,-554.4662 831.3794,-610.781 761.7918,-577.5668 750.5546,-572.2032 754.0433,-562.7704 743.2471,-556.5668 723.6697,-545.3174 700.1854,-538.6853 678.2731,-534.7977"/>
+<polygon fill="#000000" stroke="#000000" points="678.7649,-531.3319 668.3357,-533.198 677.6522,-538.2429 678.7649,-531.3319"/>
+</g>
+<!-- constructor_23&#45;&gt;config.ScrapperServiceConfig -->
+<g id="edge36" class="edge">
+<title>constructor_23-&gt;config.ScrapperServiceConfig</title>
+<path fill="none" stroke="#000000" d="M2141.3333,-836.5845C2127.9334,-840.8679 2115.3979,-847.7386 2106.4639,-858.5668 2054.7737,-921.2162 2140.1276,-1161.7332 2087.4639,-1223.5668 1991.4554,-1336.2925 882.0619,-1445.9371 761.7918,-1359.5668 740.8385,-1344.5194 762.6303,-1321.5889 743.2471,-1304.5668 737.5182,-1299.5357 731.126,-1295.3357 724.3218,-1291.8381"/>
+<polygon fill="#000000" stroke="#000000" points="725.3615,-1288.4651 714.8115,-1287.4919 722.452,-1294.8318 725.3615,-1288.4651"/>
+</g>
+<!-- constructor_23&#45;&gt;service.Client -->
+<g id="edge39" class="edge">
+<title>constructor_23-&gt;service.Client</title>
+<path fill="none" stroke="#000000" d="M2195.3168,-805.5692C2172.5218,-778.12 2132.5416,-736.1655 2087.4639,-716.5668 2011.9187,-683.7214 1916.1935,-680.6238 1851.9109,-683.3689"/>
+<polygon fill="#000000" stroke="#000000" points="1851.6904,-679.8753 1841.8718,-683.8559 1852.0297,-686.8671 1851.6904,-679.8753"/>
+</g>
+<!-- constructor_23&#45;&gt;service.Storage -->
+<g id="edge41" class="edge">
+<title>constructor_23-&gt;service.Storage</title>
+<path fill="none" stroke="#000000" d="M2210.8152,-805.5678C2200.0967,-752.4735 2167.7229,-632.0163 2087.4639,-577.5668 2016.6283,-529.5102 1914.4205,-530.9859 1847.7464,-538.8454"/>
+<polygon fill="#000000" stroke="#000000" points="1847.2533,-535.3797 1837.7683,-540.1004 1848.1269,-542.325 1847.2533,-535.3797"/>
+</g>
+<!-- constructor_23&#45;&gt;service.SchedulerStorage -->
+<g id="edge43" class="edge">
+<title>constructor_23-&gt;service.SchedulerStorage</title>
+<path fill="none" stroke="#000000" d="M2210.6848,-805.5687C2195.8687,-725.637 2147.1416,-486.0415 2087.4639,-438.5668 2023.8607,-387.9692 1927.6376,-387.9241 1859.9258,-396.2461"/>
+<polygon fill="#000000" stroke="#000000" points="1859.1891,-392.8128 1849.7315,-397.5881 1860.1029,-399.7529 1859.1891,-392.8128"/>
+</g>
+<!-- constructor_23&#45;&gt;service.LinkChecker -->
+<g id="edge44" class="edge">
+<title>constructor_23-&gt;service.LinkChecker</title>
+<path fill="none" stroke="#000000" d="M2141.335,-837.7016C2128.2114,-841.9382 2115.7821,-848.5066 2106.4639,-858.5668 2071.8571,-895.9291 2120.2673,-932.6114 2087.4639,-971.5668 1895.6049,-1199.4074 1746.3074,-1130.8989 1455.1134,-1193.5668 1373.6356,-1211.1016 1279.2944,-1218.4497 1209.619,-1221.498"/>
+<polygon fill="#000000" stroke="#000000" points="1209.3687,-1218.0053 1199.5225,-1221.9173 1209.6591,-1224.9993 1209.3687,-1218.0053"/>
+</g>
+<!-- constructor_23&#45;&gt;service.UpdateStrategy -->
+<g id="edge40" class="edge">
+<title>constructor_23-&gt;service.UpdateStrategy</title>
+<path fill="none" stroke="#000000" d="M2215.3236,-805.5679C2215.3236,-655.3397 2215.3236,-505.1115 2215.3236,-354.8833"/>
+<polygon fill="#000000" stroke="#000000" points="2218.8237,-354.8138 2215.3236,-344.8138 2211.8237,-354.8139 2218.8237,-354.8138"/>
+</g>
+<!-- constructor_23&#45;&gt;service.LinksCache -->
+<g id="edge42" class="edge">
+<title>constructor_23-&gt;service.LinksCache</title>
+<path fill="none" stroke="#000000" d="M2141.3322,-839.0394C1977.4265,-854.3248 1589.1058,-883.185 1473.2705,-826.5668 1461.5698,-820.8476 1466.6038,-809.6975 1455.1134,-803.5668 1372.8358,-759.6673 1263.6212,-758.9181 1189.9418,-765.2272"/>
+<polygon fill="#000000" stroke="#000000" points="1189.4253,-761.7598 1179.7877,-766.1605 1190.0661,-768.7304 1189.4253,-761.7598"/>
+</g>
+<!-- constructor_24 -->
+<g id="node50" class="node">
+<title>constructor_24</title>
+<text text-anchor="middle" x="1108.4526" y="-518.3668" font-family="Times,serif" font-size="14.00" fill="#000000">buildApp[...].func1</text>
+</g>
+<!-- constructor_24&#45;&gt;*slog.Logger -->
+<g id="edge45" class="edge">
+<title>constructor_24-&gt;*slog.Logger</title>
+<path fill="none" stroke="#000000" d="M852.1628,-526.1446C788.8374,-527.0287 725.9867,-527.9061 679.7819,-528.5511"/>
+<polygon fill="#000000" stroke="#000000" points="679.5425,-525.054 669.5924,-528.6934 679.6403,-532.0533 679.5425,-525.054"/>
+</g>
+<!-- fxevent.Logger -->
+<g id="node51" class="node">
+<title>fxevent.Logger</title>
+<ellipse fill="none" stroke="#000000" cx="1108.4526" cy="-468.5668" rx="70.0894" ry="18"/>
+<text text-anchor="middle" x="1108.4526" y="-464.3668" font-family="Times,serif" font-size="14.00" fill="#000000">fxevent.Logger</text>
+</g>
+</g>
+</svg>
