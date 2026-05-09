@@ -1,0 +1,45 @@
+package client
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+)
+
+type FallbackClient struct {
+	primary  service.Client
+	fallback service.Client
+	log      *slog.Logger
+}
+
+var _ service.Client = (*FallbackClient)(nil)
+
+func NewFallbackClient(primary, fallback service.Client, log *slog.Logger) *FallbackClient {
+	return &FallbackClient{
+		primary:  primary,
+		fallback: fallback,
+		log:      log,
+	}
+}
+
+func (c *FallbackClient) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+	err := c.primary.SendUpdate(ctx, update)
+	if err == nil {
+		return nil
+	}
+
+	c.log.WarnContext(ctx, "primary transport failed, switching to fallback",
+		slog.Int64("linkID", update.ID),
+		slog.String("error", err.Error()),
+	)
+
+	fallbackErr := c.fallback.SendUpdate(ctx, update)
+	if fallbackErr != nil {
+		return fmt.Errorf("both primary and fallback transports failed: primary[%v], fallback[%v]", err, fallbackErr)
+	}
+
+	return nil
+}

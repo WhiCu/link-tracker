@@ -19,7 +19,10 @@ type Client struct {
 var _ service.Client = (*Client)(nil)
 
 func New(log *slog.Logger, client *http.Client, target string) (*Client, error) {
-	bot, err := api.NewClient(target, api.WithClient(client))
+	bot, err := api.NewClient(
+		target,
+		api.WithClient(client),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("create bot client: %w", err)
 	}
