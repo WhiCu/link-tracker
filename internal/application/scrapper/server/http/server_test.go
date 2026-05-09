@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	. "github.com/smartystreets/goconvey/convey"
 	"github.com/stretchr/testify/mock"
@@ -21,7 +22,23 @@ import (
 
 func newTestServer(t *testing.T, svc *mocks.Service) *httptest.Server {
 	t.Helper()
-	srv, err := New(config.ServerConfig{}, logger.NewNOPSlog(), svc)
+	return newTestServerWithCfg(t, svc, config.ServerConfig{
+		Resistant: config.ServerResistantConfig{
+			RateLimit: config.RateLimitConfig{
+				RPS:         1000,
+				Burst:       1000,
+				TTL:         time.Minute,
+				NumCounters: 1000,
+				MaxCost:     1000,
+				BufferItems: 64,
+			},
+		},
+	})
+}
+
+func newTestServerWithCfg(t *testing.T, svc *mocks.Service, cfg config.ServerConfig) *httptest.Server {
+	t.Helper()
+	srv, err := New(cfg, logger.NewNOPSlog(), svc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +321,9 @@ func TestScrapperHTTPServer(t *testing.T) {
 
 		Convey("New", func() {
 			Convey("Создание сервера с конфигурацией", func() {
-				srv, err := New(config.ServerConfig{Host: "0.0.0.0", Port: "8081"}, logger.NewNOPSlog(), svc)
+				srv, err := New(
+					config.ServerConfig{Host: "0.0.0.0", Port: "8081", Resistant: config.ServerResistantConfig{RateLimit: config.RateLimitConfig{NumCounters: 1, MaxCost: 1, BufferItems: 1}}},
+					logger.NewNOPSlog(), svc)
 				So(err, ShouldBeNil)
 				So(srv, ShouldNotBeNil)
 				So(srv.Addr, ShouldEqual, "0.0.0.0:8081")
@@ -326,5 +345,43 @@ func TestScrapperHTTPServer(t *testing.T) {
 				So(result["exceptionMessage"], ShouldEqual, "validation error")
 			})
 		})
+	})
+}
+
+func TestRateLimit_TC31_ExceedLimitGets429(t *testing.T) {
+	Convey("Rate limiting TC-3.1", t, func() {
+		svc := mocks.NewService(t)
+		svc.EXPECT().GetLinks(mock.Anything, int64(1)).Return([]domain.Link{}, nil).Times(2)
+
+		server := newTestServerWithCfg(t, svc, config.ServerConfig{
+			Resistant: config.ServerResistantConfig{
+				RateLimit: config.RateLimitConfig{
+					RPS:         1,
+					Burst:       2,
+					TTL:         time.Minute,
+					NumCounters: 1000,
+					MaxCost:     1000,
+					BufferItems: 64,
+				},
+			},
+		})
+		t.Cleanup(server.Close)
+
+		okCount := 0
+		tooManyCount := 0
+
+		for range 5 {
+			resp := doGetLinks(t, server.URL, "1")
+			if resp.StatusCode == http.StatusOK {
+				okCount++
+			}
+			if resp.StatusCode == http.StatusTooManyRequests {
+				tooManyCount++
+			}
+			resp.Body.Close()
+		}
+
+		So(okCount, ShouldEqual, 2)
+		So(tooManyCount, ShouldEqual, 3)
 	})
 }

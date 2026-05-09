@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/go-faster/jx"
 	api "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/scrapper/http"
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -196,29 +195,27 @@ func (s *Server) LinksTagsDelete(ctx context.Context, req *api.RemoveLinkTagRequ
 
 // New creates an [*http.Server]
 func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Server, error) {
+	rateLimit, err := NewRateLimitMiddleware(cfg.Resistant.RateLimit)
+	if err != nil {
+		return nil, fmt.Errorf("create rate limit middleware: %w", err)
+	}
 	srv := &Server{log: log, service: service}
-	handler, err := api.NewServer(srv, api.WithErrorHandler(HandleError))
+	handler, err := api.NewServer(
+		srv,
+		api.WithErrorHandler(HandleError),
+		api.WithMiddleware(
+			rateLimit,
+		),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("create scrapper http server: %w", err)
 	}
 
 	return &http.Server{
-		Addr:    cfg.Host + ":" + cfg.Port,
-		Handler: handler,
+		Addr:         cfg.HostPort(),
+		Handler:      handler,
+		ReadTimeout:  cfg.ReadTimeout,
+		WriteTimeout: cfg.WriteTimeout,
+		IdleTimeout:  cfg.IdleTimeout,
 	}, nil
-}
-
-func HandleError(_ context.Context, w http.ResponseWriter, _ *http.Request, err error) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusBadRequest)
-
-	resp := api.ApiErrorResponse{}
-	resp.SetDescription(api.NewOptString("Некорректные параметры запроса"))
-	resp.SetCode(api.NewOptString("400"))
-	resp.SetExceptionName(api.NewOptString("ValidationError"))
-	resp.SetExceptionMessage(api.NewOptString(err.Error()))
-
-	enc := jx.GetEncoder()
-	resp.Encode(enc)
-	_, _ = w.Write(enc.Bytes())
 }
