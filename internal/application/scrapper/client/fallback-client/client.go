@@ -46,7 +46,7 @@ func (c *FallbackClient) SendUpdate(ctx context.Context, update domain.LinkUpdat
 			slog.String("primaryError", err.Error()),
 			slog.String("fallbackError", fallbackErr.Error()),
 		)
-		return fmt.Errorf("both primary and fallback transports failed: primary[%v], fallback[%v]", err, fallbackErr)
+		return fmt.Errorf("both primary and fallback transports failed: primary[%w], fallback[%w]", err, fallbackErr)
 	}
 	c.log.InfoContext(ctx, "update sent to fallback transport successfully",
 		slog.Int64("linkID", update.ID),

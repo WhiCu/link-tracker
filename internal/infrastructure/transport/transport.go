@@ -8,18 +8,21 @@ import (
 	"net/http"
 
 	retry "github.com/avast/retry-go/v4"
-	"github.com/samber/lo"
 	"github.com/sony/gobreaker/v2"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 )
 
 type resilientTransport struct {
+	base        http.RoundTripper
 	cb          *gobreaker.CircuitBreaker[*http.Response]
 	retryableFn func(statusCode int) bool
 	retryCfg    config.RetryConfig
 }
 
-func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
+func newResilientTransport(cfg config.ClientConfig, base http.RoundTripper) http.RoundTripper {
+	if base == nil {
+		base = http.DefaultTransport
+	}
 
 	cb := gobreaker.NewCircuitBreaker[*http.Response](gobreaker.Settings{
 		Name:         "bot-http",
@@ -28,6 +31,9 @@ func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
 		Timeout:      cfg.Resistant.CircuitBreaker.Timeout,
 		BucketPeriod: cfg.Resistant.CircuitBreaker.BucketPeriod,
 		ReadyToTrip: func(counts gobreaker.Counts) bool {
+			if counts.Requests == 0 {
+				return false
+			}
 			if counts.Requests < cfg.Resistant.CircuitBreaker.MinRequests {
 				return false
 			}
@@ -40,6 +46,7 @@ func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
 	})
 
 	return &resilientTransport{
+		base:        base,
 		cb:          cb,
 		retryableFn: retryableStatusCodes(cfg.Resistant.Retry.RetryableStatus),
 		retryCfg:    cfg.Resistant.Retry,
@@ -48,7 +55,7 @@ func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
 
 func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Body != nil && req.Body != http.NoBody && req.GetBody == nil {
-		return nil, fmt.Errorf("retry requires GetBody to be set on request")
+		return nil, errors.New("retry requires GetBody to be set on request")
 	}
 
 	var resp *http.Response
@@ -62,23 +69,22 @@ func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error
 				if err != nil {
 					return retry.Unrecoverable(fmt.Errorf("get body: %w", err))
 				}
+				if req.Body != nil {
+					err = req.Body.Close()
+					if err != nil {
+						return retry.Unrecoverable(fmt.Errorf("close body: %w", err))
+					}
+				}
 				req.Body = body
 			}
 
-			if resp != nil {
-				//TODO: надо найти заявление в документации,
-				// что соединение не будет возвращено в пул,
-				// если тело не прочитано до конца
-				_, _ = io.Copy(io.Discard, resp.Body)
-				_ = resp.Body.Close()
-				resp = nil
-			}
+			drainAndClose(resp)
 
 			var doErr error
 			resp, doErr = t.cb.Execute(func() (*http.Response, error) {
-				r, err := http.DefaultTransport.RoundTrip(req)
+				r, err := t.base.RoundTrip(req)
 				if err != nil {
-					return nil, err
+					return nil, fmt.Errorf("base round trip: %w", err)
 				}
 				if r.StatusCode >= http.StatusInternalServerError {
 					return r, fmt.Errorf("server error: %d", r.StatusCode)
@@ -86,7 +92,10 @@ func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error
 				return r, nil
 			})
 
-			return doErr
+			if doErr != nil {
+				return fmt.Errorf("circuit breaker execute: %w", doErr)
+			}
+			return nil
 		},
 		retry.Attempts(t.retryCfg.Attempts),
 		retry.Delay(t.retryCfg.Delay),
@@ -107,11 +116,24 @@ func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error
 		return resp, nil
 	}
 
-	return nil, retryErr
+	return nil, fmt.Errorf("retry round trip: %w", retryErr)
+}
+
+func drainAndClose(r *http.Response) {
+	if r == nil {
+		return
+	}
+	// TODO: найти официальное подтверждение в документации,
+	// что соединение не вернётся в пул без полного чтения тела.
+	_, _ = io.Copy(io.Discard, r.Body)
+	_ = r.Body.Close()
 }
 
 func retryableStatusCodes(codes []int) func(statusCode int) bool {
-	retryableSet := lo.SliceToMap(codes, func(code int) (int, struct{}) { return code, struct{}{} })
+	retryableSet := make(map[int]struct{}, len(codes))
+	for _, code := range codes {
+		retryableSet[code] = struct{}{}
+	}
 	return func(statusCode int) bool {
 		_, ok := retryableSet[statusCode]
 		return ok

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -27,9 +28,9 @@ func NewRateLimitMiddleware(cfg config.RateLimitConfig) (api.Middleware, error) 
 	}
 
 	return func(req middleware.Request, next middleware.Next) (middleware.Response, error) {
-		ip, err := IP(req.Raw)
-		if err != nil {
-			return middleware.Response{}, &InternalError{Err: err}
+		ip, ipErr := IP(req.Raw)
+		if ipErr != nil {
+			return middleware.Response{}, &InternalError{Err: ipErr}
 		}
 
 		limiter, found := cache.Get(ip)
@@ -39,7 +40,7 @@ func NewRateLimitMiddleware(cfg config.RateLimitConfig) (api.Middleware, error) 
 		}
 
 		if !limiter.Allow() {
-			return middleware.Response{}, &ErrTooManyRequests{}
+			return middleware.Response{}, &TooManyRequestsError{}
 		}
 
 		return next(req)
@@ -48,18 +49,24 @@ func NewRateLimitMiddleware(cfg config.RateLimitConfig) (api.Middleware, error) 
 
 func IP(r *http.Request) (string, error) {
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	return ip, err
+	if err != nil {
+		return "", fmt.Errorf("split host and port: %w", err)
+	}
+
+	return ip, nil
 }
 
 func HandleError(_ context.Context, w http.ResponseWriter, _ *http.Request, err error) {
 	w.Header().Set("Content-Type", "application/json")
 
 	var resp api.ApiErrorResponse
-	switch err.(type) {
-	case *ErrTooManyRequests:
+	var tooManyRequestsErr *TooManyRequestsError
+	var internalErr *InternalError
+	switch {
+	case errors.As(err, &tooManyRequestsErr):
 		w.WriteHeader(http.StatusTooManyRequests)
 		resp = TooManyRequestsResponse(err)
-	case *InternalError:
+	case errors.As(err, &internalErr):
 		w.WriteHeader(http.StatusInternalServerError)
 		resp = InternalServerErrorResponse(err)
 	default:
