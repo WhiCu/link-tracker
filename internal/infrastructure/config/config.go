@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"net"
 	"time"
 
@@ -97,23 +98,80 @@ type DI struct {
 }
 
 type ServerConfig struct {
-	Host         string        `yaml:"host" env:"SERVER_HOST" env-default:"0.0.0.0"`
-	Port         string        `yaml:"port" env:"SERVER_PORT" env-default:"8080"`
-	ReadTimeout  time.Duration `yaml:"read_timeout" env:"SERVER_READ_TIMEOUT" env-default:"10s"`
-	WriteTimeout time.Duration `yaml:"write_timeout" env:"SERVER_WRITE_TIMEOUT" env-default:"30s"`
-	IdleTimeout  time.Duration `yaml:"idle_timeout" env:"SERVER_IDLE_TIMEOUT" env-default:"30s"`
+	Host         string                `yaml:"host" env:"SERVER_HOST" env-default:"0.0.0.0"`
+	Port         string                `yaml:"port" env:"SERVER_PORT" env-default:"8080"`
+	ReadTimeout  time.Duration         `yaml:"read_timeout" env:"SERVER_READ_TIMEOUT" env-default:"10s"`
+	WriteTimeout time.Duration         `yaml:"write_timeout" env:"SERVER_WRITE_TIMEOUT" env-default:"30s"`
+	IdleTimeout  time.Duration         `yaml:"idle_timeout" env:"SERVER_IDLE_TIMEOUT" env-default:"30s"`
+	Resistant    ServerResistantConfig `yaml:"resistant"`
 }
 
 func (c ServerConfig) HostPort() string {
 	return net.JoinHostPort(c.Host, c.Port)
 }
 
+type ServerResistantConfig struct {
+	RateLimit RateLimitConfig `yaml:"rate_limit"`
+}
+
+type RateLimitConfig struct {
+	RPS         float64       `yaml:"rps"              env:"RATE_LIMIT_RPS"              env-default:"10"`
+	Burst       int           `yaml:"burst"            env:"RATE_LIMIT_BURST"            env-default:"20"`
+	TTL         time.Duration `yaml:"ttl"              env:"RATE_LIMIT_TTL"              env-default:"10m"`
+	NumCounters int64         `yaml:"num_counters" env:"RATE_LIMIT_NUM_COUNTERS" env-default:"10000"`
+	MaxCost     int64         `yaml:"max_cost"     env:"RATE_LIMIT_MAX_COST"     env-default:"1000"`
+	BufferItems int64         `yaml:"buffer_items" env:"RATE_LIMIT_BUFFER_ITEMS" env-default:"64"`
+}
+
+type ClientConfig struct {
+	TargetURL string                `yaml:"target_url" env:"CLIENT_TARGET_URL" env-required:"true"`
+	Timeout   time.Duration         `yaml:"timeout" env:"CLIENT_TIMEOUT" env-default:"10s"`
+	Resistant ClientResistantConfig `yaml:"resistant"`
+}
+
+type ClientResistantConfig struct {
+	Retry          RetryConfig          `yaml:"retry"`
+	CircuitBreaker CircuitBreakerConfig `yaml:"circuit_breaker"`
+}
+
+type RetryStrategy string
+
+const (
+	StrategyConstant    RetryStrategy = "constant"
+	StrategyExponential RetryStrategy = "exponential"
+)
+
+func (f *RetryStrategy) SetValue(s string) error {
+	switch s {
+	case string(StrategyConstant), string(StrategyExponential):
+		*f = RetryStrategy(s)
+		return nil
+	default:
+		return fmt.Errorf("invalid retry strategy: %s", s)
+	}
+}
+
+type RetryConfig struct {
+	Strategy        RetryStrategy `yaml:"strategy" env-default:"constant"` // constant, exponential
+	Attempts        uint          `yaml:"attempts"         env:"CLIENT_RETRY_ATTEMPTS"         env-default:"3"`
+	Delay           time.Duration `yaml:"delay"            env:"CLIENT_RETRY_DELAY"            env-default:"500ms"`
+	RetryableStatus []int         `yaml:"retryable_status" env:"CLIENT_RETRY_RETRYABLE_STATUS" env-default:"500,502,503,504"`
+}
+
+type CircuitBreakerConfig struct {
+	MaxRequests          uint32        `yaml:"max_requests"           env:"CLIENT_CB_MAX_REQUESTS"           env-default:"3"`
+	Interval             time.Duration `yaml:"interval"               env:"CLIENT_CB_INTERVAL"               env-default:"60s"`
+	Timeout              time.Duration `yaml:"timeout"                env:"CLIENT_CB_TIMEOUT"                env-default:"30s"`
+	FailureRateThreshold float64       `yaml:"failure_rate_threshold" env:"CLIENT_CB_FAILURE_RATE_THRESHOLD" env-default:"0.5"`
+	MinRequests          uint32        `yaml:"min_requests"           env:"CLIENT_CB_MIN_REQUESTS"           env-default:"5"`
+}
+
 type ScrapperServiceConfig struct {
 	Server        ServerConfig        `yaml:"server"`
+	Client        ClientConfig        `yaml:"client"`
 	Scheduler     SchedulerConfig     `yaml:"scheduler"`
 	GitHub        GitHubConfig        `yaml:"github"`
 	StackOverflow StackOverflowConfig `yaml:"stackoverflow"`
-	Client        ClientConfig        `yaml:"client"`
 }
 
 type SchedulerConfig struct {
@@ -129,11 +187,6 @@ type GitHubConfig struct {
 
 type StackOverflowConfig struct {
 	Token string `env:"STACKOVERFLOW_TOKEN" env-default:""`
-}
-
-type ClientConfig struct {
-	TargetURL string        `yaml:"target_url" env:"CLIENT_TARGET_URL" env-required:"true"`
-	Timeout   time.Duration `yaml:"timeout" env:"CLIENT_TIMEOUT" env-default:"10"`
 }
 
 type ValkeyCacheConfig struct {
