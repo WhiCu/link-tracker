@@ -542,3 +542,140 @@ func TestDLQMiddleware(t *testing.T) {
 		})
 	})
 }
+
+func TestInvalidMessageHandling(t *testing.T) {
+	env, ok := setupRedpanda(t)
+	if !ok {
+		return
+	}
+	defer env.cleanup()
+
+	Convey("TC-1.2: Invalid message format handling", t, func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+
+		mainTopic := "test-invalid-msg"
+		dlqTopic := "test-invalid-msg-dlq"
+		mainGroup := fmt.Sprintf("main-inv-%d", time.Now().UnixMilli())
+		dlqGroup := fmt.Sprintf("dlq-inv-%d", time.Now().UnixMilli())
+
+		// 1. DLQ Producer & Consumer
+		dlqProducerClient, err := NewClient(env.brokers, kgo.AllowAutoTopicCreation())
+		So(err, ShouldBeNil)
+		defer dlqProducerClient.Close()
+
+		dlqConsumerClient, err := NewClient(env.brokers,
+			kgo.ConsumerGroup(dlqGroup),
+			kgo.ConsumeTopics(dlqTopic),
+			kgo.AllowAutoTopicCreation(),
+		)
+		So(err, ShouldBeNil)
+		defer dlqConsumerClient.Close()
+
+		dlqReceived := make(chan *kgo.Record, 10)
+		dlqConsumer := NewConsumer(dlqConsumerClient, slog.Default(), func(ctx context.Context, r *kgo.Record) error {
+			dlqReceived <- r
+			return nil
+		})
+
+		dlqDone := make(chan struct{})
+		go func() {
+			defer close(dlqDone)
+			_ = dlqConsumer.Run(ctx)
+		}()
+		defer func() {
+			cancel()
+			<-dlqDone
+		}()
+
+		// 2. Main Consumer с Avro Codec + DLQ + Retry
+		codec, err := NewSerdeCodec(ctx, env.schemaRegistryURL, SchemaRawLinkUpdateEvent)
+		So(err, ShouldBeNil)
+
+		mainConsumerClient, err := NewClient(env.brokers,
+			kgo.ConsumerGroup(mainGroup),
+			kgo.ConsumeTopics(mainTopic),
+			kgo.AllowAutoTopicCreation(),
+		)
+		So(err, ShouldBeNil)
+		defer mainConsumerClient.Close()
+
+		var processCount atomic.Int64
+		validReceived := make(chan *kafkadomain.RawLinkUpdateEvent, 10)
+
+		// Тот самый хендлер, что используется в реальном server.go
+		handler := DLQ(dlqProducerClient, dlqTopic)(
+			Retry(RetryConfig{
+				MaxRetries:      2,
+				InitialInterval: 10 * time.Millisecond,
+				Multiplier:      1,
+				MaxInterval:     50 * time.Millisecond,
+			})(func(ctx context.Context, r *kgo.Record) error {
+				processCount.Add(1)
+				var event kafkadomain.RawLinkUpdateEvent
+				if err := codec.Decode(r.Value, &event); err != nil {
+					// Возвращаем NonRetryableError, чтобы избежать бесконечных ретраев мусора
+					return NewNonRetryableError(err)
+				}
+				validReceived <- &event
+				return nil
+			}),
+		)
+
+		mainConsumer := NewConsumer(mainConsumerClient, slog.Default(), handler)
+
+		mainDone := make(chan struct{})
+		go func() {
+			defer close(mainDone)
+			_ = mainConsumer.Run(ctx)
+		}()
+		defer func() {
+			cancel()
+			<-mainDone
+		}()
+
+		// 3. Сырой продюсер (без Avro) для отправки мусора
+		rawPubClient, err := NewClient(env.brokers, kgo.AllowAutoTopicCreation())
+		So(err, ShouldBeNil)
+		defer rawPubClient.Close()
+
+		Convey("invalid message is sent to DLQ, not retried excessively, and consumer stays alive", func() {
+			// Отправляем невалидный JSON вместо Avro
+			brokenRec := &kgo.Record{
+				Topic: mainTopic,
+				Value: []byte(`{"invalid": "json"}`),
+			}
+			So(rawPubClient.ProduceSync(ctx, brokenRec).FirstErr(), ShouldBeNil)
+
+			// Ожидаем, что сообщение попадет в DLQ
+			dlqMsgs, received := waitForMessages(dlqReceived, 1, 30*time.Second)
+			So(received, ShouldBeTrue)
+			So(dlqMsgs, ShouldHaveLength, 1)
+
+			// Проверяем, что ретраев НЕ было (вызвано 1 раз, а не 1 + 2 ретрая)
+			// Так как мы возвращали NonRetryableError
+			So(processCount.Load(), ShouldEqual, 1)
+
+			// Проверяем, что консьюмер не упал: отправляем валидное сообщение
+			validPubClient, err := NewClient(env.brokers, kgo.AllowAutoTopicCreation())
+			So(err, ShouldBeNil)
+			defer validPubClient.Close()
+
+			publisher := NewPublisher(validPubClient, codec)
+
+			validEvent := &kafkadomain.RawLinkUpdateEvent{
+				ID:          100,
+				URL:         "https://valid.url",
+				Description: "valid",
+				TgChatIds:   []int64{1},
+			}
+			So(publisher.Publish(ctx, mainTopic, nil, validEvent), ShouldBeNil)
+
+			// Консюмер должен успешно его обработать
+			validMsgs, validReceivedOk := waitForMessages(validReceived, 1, 30*time.Second)
+			So(validReceivedOk, ShouldBeTrue)
+			So(validMsgs, ShouldHaveLength, 1)
+			So(validMsgs[0].ID, ShouldEqual, 100)
+		})
+	})
+}
