@@ -39,7 +39,7 @@ func (_m *Service) EXPECT() *Service_Expecter {
 }
 
 // SendUpdate provides a mock function for the type Service
-func (_mock *Service) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+func (_mock *Service) SendUpdate(ctx context.Context, update domain.ProcessedLinkUpdate) error {
 	ret := _mock.Called(ctx, update)
 
 	if len(ret) == 0 {
@@ -47,7 +47,7 @@ func (_mock *Service) SendUpdate(ctx context.Context, update domain.LinkUpdate) 
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.LinkUpdate) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ProcessedLinkUpdate) error); ok {
 		r0 = returnFunc(ctx, update)
 	} else {
 		r0 = ret.Error(0)
@@ -62,20 +62,20 @@ type Service_SendUpdate_Call struct {
 
 // SendUpdate is a helper method to define mock.On call
 //   - ctx context.Context
-//   - update domain.LinkUpdate
+//   - update domain.ProcessedLinkUpdate
 func (_e *Service_Expecter) SendUpdate(ctx interface{}, update interface{}) *Service_SendUpdate_Call {
 	return &Service_SendUpdate_Call{Call: _e.mock.On("SendUpdate", ctx, update)}
 }
 
-func (_c *Service_SendUpdate_Call) Run(run func(ctx context.Context, update domain.LinkUpdate)) *Service_SendUpdate_Call {
+func (_c *Service_SendUpdate_Call) Run(run func(ctx context.Context, update domain.ProcessedLinkUpdate)) *Service_SendUpdate_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 domain.LinkUpdate
+		var arg1 domain.ProcessedLinkUpdate
 		if args[1] != nil {
-			arg1 = args[1].(domain.LinkUpdate)
+			arg1 = args[1].(domain.ProcessedLinkUpdate)
 		}
 		run(
 			arg0,
@@ -90,7 +90,7 @@ func (_c *Service_SendUpdate_Call) Return(err error) *Service_SendUpdate_Call {
 	return _c
 }
 
-func (_c *Service_SendUpdate_Call) RunAndReturn(run func(ctx context.Context, update domain.LinkUpdate) error) *Service_SendUpdate_Call {
+func (_c *Service_SendUpdate_Call) RunAndReturn(run func(ctx context.Context, update domain.ProcessedLinkUpdate) error) *Service_SendUpdate_Call {
 	_c.Call.Return(run)
 	return _c
 }

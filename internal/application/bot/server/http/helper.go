@@ -5,10 +5,11 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
-func apiLinkUpdateToDomain(req *api.LinkUpdate) domain.LinkUpdate {
-	return domain.LinkUpdate{
+func apiLinkUpdateToDomain(req *api.LinkUpdate) domain.ProcessedLinkUpdate {
+	return domain.ProcessedLinkUpdate{
 		ID:          req.ID.Or(0),
 		URL:         req.URL.Value,
+		Priority:    "HIGH",
 		Description: req.Description.Or(""),
 		TgChatIDs:   req.TgChatIds,
 	}

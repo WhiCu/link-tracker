@@ -13,7 +13,7 @@ import (
 )
 
 type Service interface {
-	SendUpdate(ctx context.Context, update domain.LinkUpdate) error
+	SendUpdate(ctx context.Context, update domain.ProcessedLinkUpdate) error
 }
 
 type Server struct {

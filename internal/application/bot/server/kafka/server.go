@@ -7,20 +7,21 @@ import (
 	"log/slog"
 	"net/url"
 
-	"github.com/ThreeDotsLabs/watermill/components/cqrs"
-	"github.com/ThreeDotsLabs/watermill/message"
+	"github.com/twmb/franz-go/pkg/kgo"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/watermill"
+	kafkadomain "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/kafka/domain"
+	franzgo "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/kafka/franz-go"
 )
 
 type Service interface {
-	SendUpdate(ctx context.Context, update domain.LinkUpdate) error
+	SendUpdate(ctx context.Context, update domain.ProcessedLinkUpdate) error
 }
 
 type Server struct {
-	log    *slog.Logger
-	router *message.Router
+	log       *slog.Logger
+	consumer  *franzgo.Consumer
+	dlqClient *kgo.Client
 }
 
 func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service Service) (*Server, error) {
@@ -28,21 +29,34 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 		return nil, errors.New("create kafka server: empty brokers list")
 	}
 
-	h := &handlers{service: service, log: log}
-
-	logger := watermill.NewWatermillLogger(log)
-
-	router, err := watermill.NewWatermillRouter(logger)
+	codec, err := franzgo.NewSerdeCodec(ctx, cfg.SchemaRegistryURL, franzgo.SchemaProcessedLinkUpdateEvent)
 	if err != nil {
-		return nil, fmt.Errorf("create watermill router: %w", err)
+		return nil, fmt.Errorf("create serde codec: %w", err)
 	}
 
-	avroMarshaler, err := watermill.NewAvroMarshaler(ctx, cfg.SchemaRegistryURL)
+	consumerClient, err := franzgo.NewClient(cfg.Brokers,
+		kgo.ConsumerGroup(cfg.ConsumerGroup),
+		kgo.ConsumeTopics(cfg.Topic),
+	)
 	if err != nil {
-		return nil, fmt.Errorf("create avro marshaler: %w", err)
+		return nil, fmt.Errorf("create consumer client: %w", err)
 	}
 
-	dedup, err := watermill.NewDeduplicationMiddleware(watermill.DeduplicationConfig{
+	dlqClient, err := franzgo.NewClient(cfg.Brokers)
+	if err != nil {
+		return nil, fmt.Errorf("create dlq client: %w", err)
+	}
+
+	handler := func(ctx context.Context, record *kgo.Record) error {
+		var event kafkadomain.ProcessedLinkUpdateEvent
+		if err := codec.Decode(record.Value, &event); err != nil {
+			log.Error("failed to decode record", slog.String("error", err.Error()))
+			return franzgo.NewNonRetryableError(err)
+		}
+		return handleLinkProcessedUpdate(ctx, &event, service, log)
+	}
+
+	dedup, err := franzgo.Deduplication(franzgo.DeduplicationConfig{
 		Enabled:     cfg.Deduplication.Enabled,
 		Timeout:     cfg.Deduplication.Timeout,
 		CacheTTL:    cfg.Deduplication.CacheTTL,
@@ -51,117 +65,85 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 		BufferItems: cfg.Deduplication.BufferItems,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("create deduplication middleware: %w", err)
+		return nil, fmt.Errorf("create dedup middleware: %w", err)
 	}
 
-	retry := watermill.NewRetryMiddleware(logger, watermill.RetryConfig{
+	retry := franzgo.Retry(franzgo.RetryConfig{
 		MaxRetries:      cfg.Relay.MaxRetries,
 		Multiplier:      cfg.Relay.Multiplier,
 		MaxInterval:     cfg.Relay.MaxInterval,
 		InitialInterval: cfg.Relay.InitialInterval,
 	})
 
-	dlq, err := watermill.NewDLQMiddleware(
-		logger,
-		cfg.DLQTopic,
-		cfg.Brokers...,
+	consumer := franzgo.NewConsumer(consumerClient, log, handler,
+		franzgo.Recoverer(log),
+		dedup,
+		franzgo.DLQ(dlqClient, cfg.DLQTopic),
+		retry,
 	)
-	if err != nil {
-		return nil, fmt.Errorf("create dlq middleware: %w", err)
-	}
 
-	eventProcessor, err := watermill.NewWatermillHandlers(
-		router,
-		logger,
-		cfg.Topic,
-		watermill.NewKafkaSubscriberFactory(logger, cfg.Brokers...),
-		avroMarshaler,
-		dedup, dlq, retry,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create event processor: %w", err)
-	}
-
-	if err = eventProcessor.AddHandlers(
-		cqrs.NewEventHandler("HandleLinkUpdate", h.handleLinkUpdate),
-	); err != nil {
-		return nil, fmt.Errorf("add event handlers: %w", err)
-	}
-
-	return &Server{log: log, router: router}, nil
+	return &Server{
+		log:       log,
+		consumer:  consumer,
+		dlqClient: dlqClient,
+	}, nil
 }
 
 func (s *Server) Run(ctx context.Context) error {
 	s.log.Info("kafka consumer starting")
-
-	if err := s.router.Run(ctx); err != nil {
-		return fmt.Errorf("run kafka router: %w", err)
+	if err := s.consumer.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		return fmt.Errorf("run kafka consumer: %w", err)
 	}
-
 	return nil
 }
 
 func (s *Server) Close() error {
-	if s.router == nil {
-		return nil
+	if s.dlqClient != nil {
+		s.dlqClient.Close()
 	}
-
-	if err := s.router.Close(); err != nil {
-		return fmt.Errorf("close router: %w", err)
-	}
-
-	return nil
+	return s.consumer.Close()
 }
 
-type handlers struct {
-	service Service
-	log     *slog.Logger
-}
-
-func (h *handlers) handleLinkUpdate(ctx context.Context, event *watermill.LinkUpdateEvent) error {
+func handleLinkProcessedUpdate(
+	ctx context.Context,
+	event *kafkadomain.ProcessedLinkUpdateEvent,
+	service Service,
+	log *slog.Logger,
+) error {
 	if event.URL == "" {
-		h.log.ErrorContext(ctx, "link update event has empty url, skipping",
+		log.ErrorContext(ctx, "link update event has empty url, skipping",
 			slog.Int64("link_id", event.ID),
 		)
-
-		return watermill.NewNonRetryableError(errors.New("link update event has empty url"))
+		return franzgo.NewNonRetryableError(errors.New("link update event has empty url"))
 	}
 
 	parsedURL, err := url.Parse(event.URL)
 	if err != nil {
-		h.log.ErrorContext(ctx, "failed to parse update url, skipping",
+		log.ErrorContext(ctx, "failed to parse update url, skipping",
 			slog.Int64("link_id", event.ID),
 			slog.String("url", event.URL),
 			slog.String("error", err.Error()),
 		)
-
-		return watermill.NewNonRetryableError(errors.New("failed to parse update url"))
+		return franzgo.NewNonRetryableError(errors.New("failed to parse update url"))
 	}
 
-	update, err := domain.NewLinkUpdate(
-		event.ID,
-		*parsedURL,
-		event.Description,
-		event.TgChatIds,
-	)
+	update, err := domain.NewProcessedLinkUpdate(event.ID, *parsedURL, event.Priority, event.Description, event.TgChatIds)
 	if err != nil {
-		h.log.ErrorContext(ctx, "invalid link update event data, skipping",
+		log.ErrorContext(ctx, "invalid link update event data, skipping",
 			slog.Int64("link_id", event.ID),
 			slog.String("url", event.URL),
 			slog.String("error", err.Error()),
 		)
-
-		return watermill.NewNonRetryableError(err)
+		return franzgo.NewNonRetryableError(err)
 	}
 
-	if err = h.service.SendUpdate(ctx, update); err != nil {
+	if err = service.SendUpdate(ctx, update); err != nil {
 		return fmt.Errorf("send update: %w", err)
 	}
 
-	h.log.InfoContext(ctx, "link update processed",
+	log.InfoContext(ctx, "link update processed",
 		slog.Int64("linkID", event.ID),
 		slog.Int("chats", len(event.TgChatIds)),
 	)
-
 	return nil
 }

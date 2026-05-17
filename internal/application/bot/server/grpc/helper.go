@@ -7,11 +7,12 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
-func protoLinkUpdateToDomain(update *botmodels.LinkUpdate) domain.LinkUpdate {
+func protoLinkUpdateToDomain(update *botmodels.LinkUpdate) domain.ProcessedLinkUpdate {
 	u, _ := url.Parse(update.GetUrl())
 
-	result := domain.LinkUpdate{
+	result := domain.ProcessedLinkUpdate{
 		ID:          update.GetId(),
+		Priority:    "HIGH",
 		Description: update.GetDescription(),
 		TgChatIDs:   update.GetTgChatIds(),
 	}

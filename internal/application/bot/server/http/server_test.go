@@ -96,9 +96,9 @@ func TestBotHTTPServer(t *testing.T) {
 			})
 
 			Convey("Конвертация apiLinkUpdateToDomain сохраняет поля", func() {
-				var captured domain.LinkUpdate
+				var captured domain.ProcessedLinkUpdate
 				svc.EXPECT().SendUpdate(mock.Anything, mock.Anything).
-					RunAndReturn(func(_ context.Context, upd domain.LinkUpdate) error {
+					RunAndReturn(func(_ context.Context, upd domain.ProcessedLinkUpdate) error {
 						captured = upd
 						return nil
 					})
