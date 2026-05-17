@@ -8,15 +8,45 @@ import (
 	logconf "github.com/whicu-modules/logger/config"
 )
 
+type AgentConfig struct {
+	AI            AIConfig       `yaml:"ai"`
+	Kafka         KafkaConfig    `yaml:"kafka"`
+	Filter        Filter         `yaml:"filtering"`
+	Summarization Summarization  `yaml:"summarization"`
+	Logger        logconf.Config `yaml:"logger"`
+	DI            DI             `yaml:"di"`
+}
+
+type AIConfig struct {
+	Enable     bool   `yaml:"enable" env:"AI_ENABLE" env-required:"true"`
+	Model      string `yaml:"model" env:"AI_MODEL" env-default:"llama3"`
+	ServerURL  string `yaml:"server_url" env:"AI_SERVER_URL" env-default:"http://127.0.0.1:11434"`
+	TimeoutSec int    `yaml:"timeout_sec" env:"AI_TIMEOUT_SEC" env-default:"120"`
+}
+
+type Filter struct {
+	StopURLs        []string `yaml:"stop_urls" env:"FILTER_STOP_URLS" env-default:""`
+	StopWords       []string `yaml:"stop-words" env:"FILTER_WORDS" env-default:""`
+	ExcludedAuthors []string `yaml:"excluded-authors" env:"FILTER_EXCLUDED_AUTHORS" env-default:""`
+	MinLength       int      `yaml:"min-length" env:"FILTER_MIN_LENGTH" env-default:"0"`
+}
+
+type Summarization struct {
+	Threshold int `yaml:"threshold" env:"SUMMARIZATION_THRESHOLD" env-default:"500"`
+}
+
 type KafkaConfig struct {
 	Brokers []string `yaml:"brokers" env:"KAFKA_BROKERS" env-required:"true"`
 
 	MaxRetries int `yaml:"max_retries" env:"KAFKA_MAX_RETRIES" env-default:"5"`
 
 	Topic    string `yaml:"topic" env:"KAFKA_TOPIC" env-default:"link-updates"`
+	SubTopic string `yaml:"sub_topic" env:"KAFKA_SUB_TOPIC" env-default:"link-updates-processed"`
 	DLQTopic string `yaml:"dlq_topic" env:"KAFKA_DLQ_TOPIC" env-default:"link-updates.dlq"`
 
 	SchemaRegistryURL string `yaml:"schema_registry_url" env:"KAFKA_SCHEMA_REGISTRY_URL" env-required:"true"`
+
+	ConsumerGroup string `yaml:"consumer_group" env:"KAFKA_CONSUMER_GROUP" env-default:"link-tracker-group"`
 
 	Relay RelayConfig `yaml:"relay"`
 
