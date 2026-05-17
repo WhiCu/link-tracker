@@ -25,10 +25,11 @@ func TestSimpleUpdateStrategy_SendAndMarkChecked(t *testing.T) {
 	strategy := NewSimpleUpdateStrategy(mockClient, mockStorage)
 
 	linkURL := url.URL{Scheme: "https", Host: "github.com"}
-	updates := []domain.LinkUpdate{{ID: 1}}
+	rawUpdate := domain.RawLinkUpdate{ID: 1, Author: "author"}
+	updates := []domain.RawLinkUpdate{rawUpdate}
 
 	t.Run("success", func(t *testing.T) {
-		mockClient.EXPECT().SendUpdate(ctx, updates[0]).Return(nil).Once()
+		mockClient.EXPECT().SendUpdate(ctx, rawUpdate).Return(nil).Once()
 		mockStorage.EXPECT().UpdateLinkLastChecked(ctx, linkURL).Return(nil).Once()
 
 		err := strategy.SendAndMarkChecked(ctx, updates, linkURL)
@@ -51,7 +52,8 @@ func TestOutboxUpdateStrategy_SendAndMarkChecked(t *testing.T) {
 
 	strategy, _ := NewOutboxUpdateStrategy(log, mockClient, mockStorage, cfg)
 	linkURL := url.URL{Scheme: "https", Host: "github.com"}
-	updates := []domain.LinkUpdate{{ID: 1}}
+	rawUpdate := domain.RawLinkUpdate{ID: 1, Author: "author"}
+	updates := []domain.RawLinkUpdate{rawUpdate}
 	payload, _ := json.Marshal(updates[0])
 
 	t.Run("success inside transaction", func(t *testing.T) {
@@ -78,15 +80,15 @@ func TestOutboxUpdateStrategy_Relay(t *testing.T) {
 		testURL := url.URL{Scheme: "https", Host: "github.com"}
 		testChats := []int64{123}
 
-		u1, err := domain.NewLinkUpdate(1, testURL, "update 1", testChats)
+		u1, err := domain.NewRawLinkUpdate(1, testURL, "author-1", "update 1", testChats)
 		if err != nil {
-			t.Fatalf("failed to create link update 1: %v", err)
+			t.Fatalf("failed to create raw link update 1: %v", err)
 		}
 		p1, _ := json.Marshal(u1)
 
-		u2, err := domain.NewLinkUpdate(2, testURL, "update 2", testChats)
+		u2, err := domain.NewRawLinkUpdate(2, testURL, "author-2", "update 2", testChats)
 		if err != nil {
-			t.Fatalf("failed to create link update 2: %v", err)
+			t.Fatalf("failed to create raw link update 2: %v", err)
 		}
 		p2, _ := json.Marshal(u2)
 
@@ -97,11 +99,11 @@ func TestOutboxUpdateStrategy_Relay(t *testing.T) {
 
 		mockStorage.EXPECT().FetchPendingEvents(mock.Anything, 2).Return(events, nil).Once()
 
-		mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(u domain.LinkUpdate) bool {
+		mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(u domain.RawLinkUpdate) bool {
 			return u.ID == 1
 		})).Return(nil).Once()
 
-		mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(u domain.LinkUpdate) bool {
+		mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(u domain.RawLinkUpdate) bool {
 			return u.ID == 2
 		})).Return(errors.New("kafka down")).Once()
 

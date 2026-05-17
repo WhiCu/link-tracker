@@ -6,18 +6,17 @@ import (
 	"fmt"
 	"log/slog"
 
-	watermillkafka "github.com/ThreeDotsLabs/watermill-kafka/v3/pkg/kafka"
-	"github.com/ThreeDotsLabs/watermill/components/cqrs"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/watermill"
+	kafkadomain "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/kafka/domain"
+	franzgo "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/kafka/franz-go"
 )
 
 type Client struct {
 	log       *slog.Logger
-	eventBus  *cqrs.EventBus
-	publisher *watermillkafka.Publisher
+	publisher *franzgo.Publisher
+	topic     string
 }
 
 var _ service.Client = (*Client)(nil)
@@ -27,66 +26,52 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger) (*Client
 		return nil, errors.New("create kafka client: empty brokers list")
 	}
 
-	logger := watermill.NewWatermillLogger(log)
-
-	publisher, err := watermill.NewKafkaPublisher(logger, cfg.Brokers...)
+	codec, err := franzgo.NewSerdeCodec(ctx, cfg.SchemaRegistryURL, franzgo.SchemaRawLinkUpdateEvent)
 	if err != nil {
-		return nil, fmt.Errorf("create kafka publisher: %w", err)
+		return nil, fmt.Errorf("create serde codec: %w", err)
 	}
 
-	avroMarshaler, err := watermill.NewAvroMarshaler(ctx, cfg.SchemaRegistryURL)
+	cl, err := franzgo.NewClient(cfg.Brokers)
 	if err != nil {
-		return nil, fmt.Errorf("create avro marshaler: %w", err)
+		return nil, fmt.Errorf("create franz-go client: %w", err)
 	}
 
-	eventBus, err := watermill.NewEventBus(
-		cfg.Topic,
-		publisher,
-		avroMarshaler,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create event bus: %w", err)
-	}
+	publisher := franzgo.NewPublisher(cl, codec)
 
 	return &Client{
 		log:       log,
-		eventBus:  eventBus,
 		publisher: publisher,
+		topic:     cfg.Topic,
 	}, nil
 }
 
 // SendUpdate implements [service.Client].
-func (c *Client) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+func (c *Client) SendUpdate(ctx context.Context, update domain.RawLinkUpdate) error {
 	c.log.DebugContext(ctx, "publishing update to kafka",
 		slog.Int64("linkID", update.ID),
 		slog.String("url", update.URL.String()),
 		slog.Int("chats", len(update.TgChatIDs)),
 	)
 
-	event := &watermill.LinkUpdateEvent{
+	event := &kafkadomain.RawLinkUpdateEvent{
 		ID:          update.ID,
 		URL:         update.URL.String(),
+		Author:      update.Author,
 		Description: update.Description,
 		TgChatIds:   update.TgChatIDs,
 	}
-	if err := c.eventBus.Publish(ctx, event); err != nil {
+
+	key := fmt.Appendf(nil, "%d", update.ID)
+	if err := c.publisher.Publish(ctx, c.topic, key, event); err != nil {
 		return fmt.Errorf("publish link update event: %w", err)
 	}
 
 	c.log.InfoContext(ctx, "update published to kafka",
 		slog.Int64("linkID", update.ID),
 	)
-
 	return nil
 }
 
 func (c *Client) Close() error {
-	if c.publisher == nil {
-		return nil
-	}
-	if err := c.publisher.Close(); err != nil {
-		return fmt.Errorf("close kafka publisher: %w", err)
-	}
-
-	return nil
+	return c.publisher.Close()
 }

@@ -80,7 +80,7 @@ func (_c *UpdateStrategy_Run_Call) RunAndReturn(run func(ctx context.Context)) *
 }
 
 // SendAndMarkChecked provides a mock function for the type UpdateStrategy
-func (_mock *UpdateStrategy) SendAndMarkChecked(ctx context.Context, updates []domain.LinkUpdate, linkURL url.URL) error {
+func (_mock *UpdateStrategy) SendAndMarkChecked(ctx context.Context, updates []domain.RawLinkUpdate, linkURL url.URL) error {
 	ret := _mock.Called(ctx, updates, linkURL)
 
 	if len(ret) == 0 {
@@ -88,7 +88,7 @@ func (_mock *UpdateStrategy) SendAndMarkChecked(ctx context.Context, updates []d
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []domain.LinkUpdate, url.URL) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []domain.RawLinkUpdate, url.URL) error); ok {
 		r0 = returnFunc(ctx, updates, linkURL)
 	} else {
 		r0 = ret.Error(0)
@@ -103,21 +103,21 @@ type UpdateStrategy_SendAndMarkChecked_Call struct {
 
 // SendAndMarkChecked is a helper method to define mock.On call
 //   - ctx context.Context
-//   - updates []domain.LinkUpdate
+//   - updates []domain.RawLinkUpdate
 //   - linkURL url.URL
 func (_e *UpdateStrategy_Expecter) SendAndMarkChecked(ctx interface{}, updates interface{}, linkURL interface{}) *UpdateStrategy_SendAndMarkChecked_Call {
 	return &UpdateStrategy_SendAndMarkChecked_Call{Call: _e.mock.On("SendAndMarkChecked", ctx, updates, linkURL)}
 }
 
-func (_c *UpdateStrategy_SendAndMarkChecked_Call) Run(run func(ctx context.Context, updates []domain.LinkUpdate, linkURL url.URL)) *UpdateStrategy_SendAndMarkChecked_Call {
+func (_c *UpdateStrategy_SendAndMarkChecked_Call) Run(run func(ctx context.Context, updates []domain.RawLinkUpdate, linkURL url.URL)) *UpdateStrategy_SendAndMarkChecked_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 []domain.LinkUpdate
+		var arg1 []domain.RawLinkUpdate
 		if args[1] != nil {
-			arg1 = args[1].([]domain.LinkUpdate)
+			arg1 = args[1].([]domain.RawLinkUpdate)
 		}
 		var arg2 url.URL
 		if args[2] != nil {
@@ -137,7 +137,7 @@ func (_c *UpdateStrategy_SendAndMarkChecked_Call) Return(err error) *UpdateStrat
 	return _c
 }
 
-func (_c *UpdateStrategy_SendAndMarkChecked_Call) RunAndReturn(run func(ctx context.Context, updates []domain.LinkUpdate, linkURL url.URL) error) *UpdateStrategy_SendAndMarkChecked_Call {
+func (_c *UpdateStrategy_SendAndMarkChecked_Call) RunAndReturn(run func(ctx context.Context, updates []domain.RawLinkUpdate, linkURL url.URL) error) *UpdateStrategy_SendAndMarkChecked_Call {
 	_c.Call.Return(run)
 	return _c
 }

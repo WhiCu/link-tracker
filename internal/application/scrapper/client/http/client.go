@@ -34,14 +34,14 @@ func New(log *slog.Logger, client *http.Client, target string) (*Client, error) 
 }
 
 // SendUpdate implements [service.Client]
-func (c *Client) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+func (c *Client) SendUpdate(ctx context.Context, update domain.RawLinkUpdate) error {
 	c.log.DebugContext(ctx, "sending update to bot",
 		slog.Int64("linkID", update.ID),
 		slog.String("url", update.URL.String()),
 		slog.Int("chats", len(update.TgChatIDs)),
 	)
 
-	req := domainLinkUpdateToAPI(update)
+	req := domainRawLinkUpdateToAPI(update)
 
 	res, err := c.bot.UpdatesPost(ctx, &req)
 	if err != nil {
@@ -61,7 +61,7 @@ func (c *Client) SendUpdate(ctx context.Context, update domain.LinkUpdate) error
 	}
 }
 
-func domainLinkUpdateToAPI(l domain.LinkUpdate) api.LinkUpdate {
+func domainRawLinkUpdateToAPI(l domain.RawLinkUpdate) api.LinkUpdate {
 	return api.LinkUpdate{
 		ID:          api.NewOptInt64(l.ID),
 		URL:         api.NewOptURI(l.URL),

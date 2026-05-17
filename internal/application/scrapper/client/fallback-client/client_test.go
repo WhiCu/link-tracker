@@ -15,14 +15,14 @@ type fakeClient struct {
 	err   error
 }
 
-func (f *fakeClient) SendUpdate(_ context.Context, _ domain.LinkUpdate) error {
+func (f *fakeClient) SendUpdate(_ context.Context, _ domain.RawLinkUpdate) error {
 	f.calls++
 	return f.err
 }
 
 func TestFallbackClient_TC51(t *testing.T) {
 	Convey("Fallback transport TC-5.1", t, func() {
-		update := domain.LinkUpdate{ID: 1}
+		update := domain.RawLinkUpdate{ID: 1}
 
 		Convey("Primary fails, fallback succeeds", func() {
 			primary := &fakeClient{err: errors.New("primary http unavailable")}

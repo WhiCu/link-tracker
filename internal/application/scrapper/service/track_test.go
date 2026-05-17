@@ -58,6 +58,7 @@ func TestSchedulerTask(t *testing.T) {
 				Updated:   true,
 				UpdatedAt: time.Now(),
 				Updates: []client.Update{{
+					Author:      "author1",
 					Description: "New commit",
 				}},
 			}
@@ -69,9 +70,9 @@ func TestSchedulerTask(t *testing.T) {
 			checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).Return(checkResult, nil)
 			store.EXPECT().UpdateLinkLastChecked(mock.Anything, *githubURL).Return(nil)
 
-			var capturedUpdates []domain.LinkUpdate
+			var capturedUpdates []domain.RawLinkUpdate
 			mockClient.EXPECT().SendUpdate(mock.Anything, mock.Anything).
-				RunAndReturn(func(_ context.Context, update domain.LinkUpdate) error {
+				RunAndReturn(func(_ context.Context, update domain.RawLinkUpdate) error {
 					capturedUpdates = append(capturedUpdates, update)
 					return nil
 				})
@@ -116,7 +117,7 @@ func TestSchedulerTask(t *testing.T) {
 					})
 				checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).
 					Return(nil, context.DeadlineExceeded)
-				mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(update domain.LinkUpdate) bool {
+				mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(update domain.RawLinkUpdate) bool {
 					return len(update.TgChatIDs) == 1 &&
 						update.TgChatIDs[0] == 1 &&
 						strings.Contains(update.Description, "github\\.com/user/repo")
@@ -138,7 +139,7 @@ func TestSchedulerTask(t *testing.T) {
 					})
 				checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).
 					Return(nil, errors.New("HTTP 403 Forbidden"))
-				mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(update domain.LinkUpdate) bool {
+				mockClient.EXPECT().SendUpdate(mock.Anything, mock.MatchedBy(func(update domain.RawLinkUpdate) bool {
 					return len(update.TgChatIDs) == 1 &&
 						update.TgChatIDs[0] == 1 &&
 						strings.Contains(update.Description, "github\\.com/user/repo")
@@ -163,6 +164,7 @@ func TestSchedulerTask(t *testing.T) {
 				Updated:   true,
 				UpdatedAt: updateTime,
 				Updates: []client.Update{{
+					Author:      "author1",
 					Description: "Update",
 				}},
 			}
@@ -174,9 +176,9 @@ func TestSchedulerTask(t *testing.T) {
 			checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).Return(checkResult, nil)
 			store.EXPECT().UpdateLinkLastChecked(mock.Anything, *githubURL).Return(nil)
 
-			var capturedUpdates []domain.LinkUpdate
+			var capturedUpdates []domain.RawLinkUpdate
 			mockClient.EXPECT().SendUpdate(mock.Anything, mock.Anything).
-				RunAndReturn(func(_ context.Context, update domain.LinkUpdate) error {
+				RunAndReturn(func(_ context.Context, update domain.RawLinkUpdate) error {
 					capturedUpdates = append(capturedUpdates, update)
 					return nil
 				})
@@ -195,8 +197,8 @@ func TestSchedulerTask(t *testing.T) {
 				Updated:   true,
 				UpdatedAt: time.Now(),
 				Updates: []client.Update{
-					{Description: "Update #1"},
-					{Description: "Update #2"},
+					{Author: "author1", Description: "Update #1"},
+					{Author: "author2", Description: "Update #2"},
 				},
 			}
 
@@ -207,9 +209,9 @@ func TestSchedulerTask(t *testing.T) {
 			checker.EXPECT().CheckForUpdates(mock.Anything, *githubURL, mock.Anything).Return(checkResult, nil)
 			store.EXPECT().UpdateLinkLastChecked(mock.Anything, *githubURL).Return(nil)
 
-			var capturedUpdates []domain.LinkUpdate
+			var capturedUpdates []domain.RawLinkUpdate
 			mockClient.EXPECT().SendUpdate(mock.Anything, mock.Anything).
-				RunAndReturn(func(_ context.Context, update domain.LinkUpdate) error {
+				RunAndReturn(func(_ context.Context, update domain.RawLinkUpdate) error {
 					capturedUpdates = append(capturedUpdates, update)
 					return nil
 				})

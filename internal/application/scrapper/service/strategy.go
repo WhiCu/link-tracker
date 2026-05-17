@@ -26,7 +26,7 @@ func NewSimpleUpdateStrategy(client Client, storage SchedulerStorage) *SimpleUpd
 	}
 }
 
-func (s *SimpleUpdateStrategy) SendAndMarkChecked(ctx context.Context, updates []domain.LinkUpdate, linkURL url.URL) error {
+func (s *SimpleUpdateStrategy) SendAndMarkChecked(ctx context.Context, updates []domain.RawLinkUpdate, linkURL url.URL) error {
 	for _, u := range updates {
 		if err := s.client.SendUpdate(ctx, u); err != nil {
 			return fmt.Errorf("failed to send update: %w", err)
@@ -76,7 +76,7 @@ func NewOutboxUpdateStrategy(
 	}, nil
 }
 
-func (s *OutboxUpdateStrategy) SendAndMarkChecked(ctx context.Context, updates []domain.LinkUpdate, linkURL url.URL) error {
+func (s *OutboxUpdateStrategy) SendAndMarkChecked(ctx context.Context, updates []domain.RawLinkUpdate, linkURL url.URL) error {
 	if err := s.storage.RunInTransaction(ctx, func(ctx context.Context) error {
 		s.log.Debug("outbox strategy: publishing updates", slog.Int("count", len(updates)), slog.String("link", linkURL.String()))
 		for _, u := range updates {
@@ -129,10 +129,11 @@ func (s *OutboxUpdateStrategy) relay(ctx context.Context) error {
 
 	successIDs := make([]int64, 0, len(events))
 	for _, e := range events {
-		var update domain.LinkUpdate
+		var update domain.RawLinkUpdate
 		if unmarshalerr := json.Unmarshal(e.Payload, &update); unmarshalerr != nil {
 			s.log.Error("outbox: failed to unmarshal event, skipping",
 				slog.Int64("json", e.ID),
+				slog.String("payload", string(e.Payload)),
 				slog.Any("error", unmarshalerr),
 			)
 			continue

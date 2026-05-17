@@ -22,7 +22,7 @@ func IsHostSupported(host string) bool {
 }
 
 type UpdateStrategy interface {
-	SendAndMarkChecked(ctx context.Context, updates []domain.LinkUpdate, linkURL url.URL) error
+	SendAndMarkChecked(ctx context.Context, updates []domain.RawLinkUpdate, linkURL url.URL) error
 	Run(ctx context.Context)
 }
 

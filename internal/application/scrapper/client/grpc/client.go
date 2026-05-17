@@ -34,7 +34,7 @@ func New(log *slog.Logger, client *http.Client, target string) (*Client, error) 
 	}, nil
 }
 
-func (c *Client) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+func (c *Client) SendUpdate(ctx context.Context, update domain.RawLinkUpdate) error {
 	c.log.DebugContext(ctx, "sending update to bot",
 		slog.Int64("linkID", update.ID),
 		slog.String("url", update.URL.String()),

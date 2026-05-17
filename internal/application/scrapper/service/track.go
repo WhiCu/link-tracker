@@ -98,11 +98,19 @@ func (s *Scheduler) sendFailedReports(ctx context.Context, failedByChat map[int6
 			continue
 		}
 
-		report := domain.LinkUpdate{
-			ID:          reportID.id,
-			URL:         *reportURL,
-			Description: buildFailedLinksReport(lo.Map(uniqueLinks, func(l failedLink, _ int) string { return l.url })),
-			TgChatIDs:   []int64{chatID},
+		report, err := domain.NewRawLinkUpdate(
+			reportID.id,
+			*reportURL,
+			"unknown",
+			buildFailedLinksReport(lo.Map(uniqueLinks, func(l failedLink, _ int) string { return l.url })),
+			[]int64{chatID},
+		)
+		if err != nil {
+			s.log.Error("scheduler: failed to create failed links report update",
+				slog.Int64("chat_id", chatID),
+				slog.Any("error", err),
+			)
+			continue
 		}
 
 		if sendErr := s.client.SendUpdate(ctx, report); sendErr != nil {
@@ -175,14 +183,23 @@ func (s *Scheduler) processTracked(ctx context.Context, t *tracked) (failedChatI
 		return nil
 	}
 
-	updates := make([]domain.LinkUpdate, 0, len(result.Updates))
+	updates := make([]domain.RawLinkUpdate, 0, len(result.Updates))
 	for _, checkerUpdate := range result.Updates {
-		updates = append(updates, domain.LinkUpdate{
-			ID:          t.link.ID,
-			URL:         t.link.URL,
-			Description: checkerUpdate.Description,
-			TgChatIDs:   chatIDsToNotify,
-		})
+		update, err := domain.NewRawLinkUpdate(
+			t.link.ID,
+			t.link.URL,
+			checkerUpdate.Author,
+			checkerUpdate.Description,
+			chatIDsToNotify,
+		)
+		if err != nil {
+			s.log.Error("scheduler: failed to create link update",
+				slog.String("url", t.link.URL.String()),
+				slog.Any("error", err),
+			)
+			continue
+		}
+		updates = append(updates, update)
 	}
 
 	if senderr := s.strategy.SendAndMarkChecked(ctx, updates, t.link.URL); senderr != nil {

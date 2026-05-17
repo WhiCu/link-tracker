@@ -25,7 +25,7 @@ func NewFallbackClient(primary, fallback service.Client, log *slog.Logger) *Fall
 	}
 }
 
-func (c *FallbackClient) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+func (c *FallbackClient) SendUpdate(ctx context.Context, update domain.RawLinkUpdate) error {
 	err := c.primary.SendUpdate(ctx, update)
 	if err == nil {
 		c.log.InfoContext(ctx, "update sent to primary transport successfully",

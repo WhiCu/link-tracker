@@ -17,7 +17,7 @@ import (
 )
 
 type Client interface {
-	SendUpdate(ctx context.Context, update domain.LinkUpdate) error
+	SendUpdate(ctx context.Context, update domain.RawLinkUpdate) error
 }
 
 type Storage interface {
