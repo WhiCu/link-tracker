@@ -103,7 +103,8 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link-updates --partitions 3 --replication-factor 3 --config min.insync.replicas=2 --config retention.ms=86400000 &&
+        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link-raw-updates --partitions 3 --replication-factor 3 --config min.insync.replicas=2 --config retention.ms=86400000 &&
+        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link-processed-updates --partitions 3 --replication-factor 3 --config min.insync.replicas=2 --config retention.ms=86400000 &&
         kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link-updates.dlq --partitions 1 --replication-factor 3 --config retention.ms=604800000 &&
         echo 'Topics created successfully'
     networks:

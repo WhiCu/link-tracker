@@ -67,14 +67,7 @@ tasks:
 # ── Test ──────────────────────────────────────────────────────────────────────
 
 # ── Load tests ────────────────────────────────────────────────────────────────
- 
-  # Общие переменные для нагрузочных тестов.
-  # Можно переопределить при вызове: VUS=32 task test:load:no-cache
-  #
-  # Пример значений по умолчанию:
-  #   K6_DIR       — путь до папки с k6-скриптами
-  #   RESULTS_DIR  — куда складывать JSON-отчёты и HTML-дашборды
- 
+
   test:smoke:
     desc: "Быстрая проверка работоспособности (1 VU, 1 итерация)"
     vars:
@@ -83,18 +76,9 @@ tasks:
       - k6 run
           -e BASE_URL={{.BASE_URL}}
           ./tests/load/k6/smoke_test.js
- 
+
   test:load:seed:
     desc: "Заполнить БД тестовыми данными (CHAT_COUNT чатов × LINKS_PER_CHAT ссылок)"
-    summary: |
-      Создаёт чаты и добавляет им ссылки через Scrapper API.
-      Идемпотентен — повторный запуск безопасен (409 игнорируется).
- 
-      Переменные:
-        BASE_URL=http://localhost:8080   адрес Scrapper
-        CHAT_COUNT=1000                  кол-во чатов
-        LINKS_PER_CHAT=100               ссылок на чат
-        SEED_VUS=50                      параллельных VU для сида
     vars:
       BASE_URL:      '{{.BASE_URL      | default "http://localhost:8080"}}'
       CHAT_COUNT:    '{{.CHAT_COUNT    | default "1000"}}'
@@ -114,17 +98,9 @@ tasks:
           -e SEED_VUS={{.SEED_VUS}}
           --out json={{.RESULTS_DIR}}/seed.json
           ./tests/load/k6/seed.js
- 
+
   test:load:no-cache:
     desc: "Нагрузочный тест без кэша (cache.enabled: false в конфиге Scrapper)"
-    summary: |
-      Запускает test.js с TEST_NAME=no_cache.
-      Отчёт: results/no_cache-summary.json + results/no_cache-dashboard.html
- 
-      Перед запуском:
-        1. Установить cache.enabled: false в config/scrapper.yaml
-        2. Перезапустить scrapper: docker compose restart scrapper (или нужный профиль)
-        3. Убедиться что БД засеяна: task test:load:seed
     vars:
       BASE_URL:       '{{.BASE_URL       | default "http://localhost:8080"}}'
       CHAT_COUNT:     '{{.CHAT_COUNT     | default "1000"}}'
@@ -150,14 +126,6 @@ tasks:
 
   test:load:server-cache:
     desc: "Нагрузочный тест с серверным кэшем Valkey (cache.enabled: true)"
-    summary: |
-      Запускает test.js с TEST_NAME=server_cache.
-      Отчёт: results/server_cache-summary.json + results/server_cache-dashboard.html
-
-      Перед запуском:
-        1. Установить cache.enabled: true в config/scrapper.yaml
-        2. Перезапустить scrapper
-        3. Убедиться что кластер Valkey запущен
     vars:
       BASE_URL:       '{{.BASE_URL       | default "http://localhost:8080"}}'
       CHAT_COUNT:     '{{.CHAT_COUNT     | default "1000"}}'
@@ -183,12 +151,6 @@ tasks:
 
   test:load:client-cache:
     desc: "Нагрузочный тест с Client Side Caching — DoCache (cache.enabled: true)"
-    summary: |
-      Запускает test.js с TEST_NAME=client_cache.
-      Отчёт: results/client_cache-summary.json + results/client_cache-dashboard.html
-
-      Требует: cache.enabled: true и DoCache в ValkeyLinksCSC.GetLinks.
-      Client Side Caching включается автоматически на стороне приложения.
     vars:
       BASE_URL:       '{{.BASE_URL       | default "http://localhost:8080"}}'
       CHAT_COUNT:     '{{.CHAT_COUNT     | default "1000"}}'
@@ -322,12 +284,18 @@ tasks:
     desc: Build scrapper Docker image (gRPC mode)
     cmds:
       - docker build -t link-tracker-scrapper-grpc:latest -f docker/scrapper/Dockerfile.grpc .
+  
+  docker:build:agent:
+    desc: Build agent Docker image
+    cmds:
+      - docker build -t link-tracker-agent:latest -f docker/agent/Dockerfile .
 
   docker:build:kafka:
     desc: Build all Docker images (Kafka mode)
     cmds:
       - task: docker:build:bot:kafka
       - task: docker:build:scrapper:kafka
+      - task: docker:build:agent
 
   docker:build:bot:kafka:
     desc: Build bot Docker image (Kafka mode, all variant)
@@ -401,7 +369,7 @@ tasks:
   docker:logs:services:
     desc: Follow logs for all running containers
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc logs -f bot scrapper bot-grpc scrapper-grpc bot-kafka-http scrapper-kafka-http bot-kafka-grpc scrapper-kafka-grpc
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc logs -f bot scrapper bot-grpc scrapper-grpc bot-kafka-http scrapper-kafka-http bot-kafka-grpc scrapper-kafka-grpc agent
   
   docker:logs:services:scrapper:
     desc: Follow logs for all running containers (только Scrapper)

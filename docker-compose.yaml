@@ -326,6 +326,42 @@ services:
     restart: unless-stopped
     networks:
       - link-tracker
+  
+  agent:
+    build:
+      context: .
+      dockerfile: docker/agent/Dockerfile
+    image: link-tracker-agent:latest
+    container_name: agent
+    profiles: [kafka-grpc]
+    environment:
+      PATH_CONFIG: /src/config/agent.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      KAFKA_BROKERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
+      KAFKA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      AI_SERVER_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - config/.env
+    depends_on:
+      scrapper-kafka-grpc:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - link-tracker
 
   # ── gRPC mode ────────────────────────────────────────────────────────────
   bot-grpc:
