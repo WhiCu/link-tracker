@@ -25,7 +25,7 @@ func NewLink(id int64, url url.URL, tags []string, filters []string, lastChecked
 		Filters:       filters,
 		LastCheckedAt: lastCheckedAt,
 	}
-	err := validate.Struct(link)
+	err := Validate.Struct(link)
 	if err != nil {
 		return Link{}, fmt.Errorf("validate link: %w", err)
 	}
@@ -80,7 +80,6 @@ func (l *Link) UnmarshalJSON(data []byte) error {
 			if err != nil {
 				return fmt.Errorf("decode id: %w", err)
 			}
-			return nil
 		case "url":
 			s, sErr := d.Str()
 			if sErr != nil {
@@ -91,7 +90,6 @@ func (l *Link) UnmarshalJSON(data []byte) error {
 				return fmt.Errorf("parse url: %w", parseErr)
 			}
 			l.URL = *u
-			return nil
 		case "tags":
 			return d.Arr(func(d *jx.Decoder) error {
 				s, sErr := d.Str()
@@ -119,9 +117,10 @@ func (l *Link) UnmarshalJSON(data []byte) error {
 			if err != nil {
 				return fmt.Errorf("parse time: %w", err)
 			}
-			return nil
+		default:
+			return d.Skip()
 		}
-		return d.Skip()
+		return nil
 	}); err != nil {
 		return fmt.Errorf("unmarshal link: %w", err)
 	}

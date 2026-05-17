@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -13,13 +14,13 @@ import (
 func TestLinkUpdate_MarshalUnmarshal(t *testing.T) {
 	testURL := url.URL{Scheme: "https", Host: "github.com"}
 
-	original, err := domain.NewLinkUpdate(1, testURL, "update 1", []int64{123})
+	original, err := domain.NewLink(1, testURL, []string{"tag1", "tag2"}, []string{"flag1"}, time.Time{})
 	require.NoError(t, err)
 
 	data, err := json.Marshal(original)
 	require.NoError(t, err)
 
-	var decoded domain.LinkUpdate
+	var decoded domain.Link
 	err = json.Unmarshal(data, &decoded)
 	require.NoError(t, err)
 

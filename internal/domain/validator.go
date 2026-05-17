@@ -2,4 +2,4 @@ package domain
 
 import "github.com/go-playground/validator/v10"
 
-var validate = validator.New(validator.WithRequiredStructEnabled())
+var Validate = validator.New(validator.WithRequiredStructEnabled())
