@@ -14,7 +14,7 @@ telegram_server:
     timeout: 10s
 
 kafka:
-  topic: "link-updates"
+  topic: "link-processed-updates"
   dlq_topic: "link-updates.dlq"
   max_retries: 5
 

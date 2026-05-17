@@ -28,3 +28,7 @@ filtering:
   min-length: 20
 summarization:
     threshold: 500
+
+ai:
+  enable: true
+  model: "llama3.2:3b"

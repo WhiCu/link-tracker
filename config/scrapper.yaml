@@ -16,7 +16,7 @@ scrapper_service:
     timeout: 10s
 
 kafka:
-  topic: "link-updates"
+  topic: "link-raw-updates"
   dlq_topic: "link-updates.dlq"
   max_retries: 5
 
