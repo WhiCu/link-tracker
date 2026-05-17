@@ -250,8 +250,3 @@ config/                 - конфигурационные файлы
 | Основных баллов (с AI API) | **65** | ✅ |
 | Кросс-ревью кода (дополнительные баллы) | 10 | - |
 | Максимальное количество баллов | **75** | - |
-
-docker create --name tmp link-tracker-agent:latest
-docker cp tmp:/src/bin/agent /tmp/agent
-file /tmp/agent
-docker rm tmp
