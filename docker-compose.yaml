@@ -259,8 +259,8 @@ services:
     build:
       context: .
       dockerfile: docker/bot/kafka/Dockerfile.kafka.grpc
-    image: link-tracker-bot-kafka-grpc:latest
-    container_name: link-tracker-bot-kafka-grpc
+    image: bot-kafka-grpc:latest
+    container_name: bot-kafka-grpc
     profiles: [kafka-grpc]
     environment:
       PATH_CONFIG: /src/config/bot.yaml
@@ -294,8 +294,8 @@ services:
     build:
       context: .
       dockerfile: docker/scrapper/kafka/Dockerfile.kafka.grpc
-    image: link-tracker-scrapper-kafka-grpc:latest
-    container_name: link-tracker-scrapper-kafka-grpc
+    image: scrapper-kafka-grpc:latest
+    container_name: scrapper-kafka-grpc
     profiles: [kafka-grpc]
     environment:
       PATH_CONFIG: /src/config/scrapper.yaml

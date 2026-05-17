@@ -311,7 +311,7 @@ tasks:
   docker:build:bot:kafka:grpc:
     desc: Build bot Docker image (Kafka mode, gRPC variant)
     cmds:
-      - docker build -t link-tracker-bot-kafka-grpc:latest -f {{.DOCKER_BOT_KAFKA_GRPC}} .
+      - docker build -t bot-kafka-grpc:latest -f {{.DOCKER_BOT_KAFKA_GRPC}} .
 
   docker:build:scrapper:kafka:
     desc: Build scrapper Docker image (Kafka mode, all variant)
@@ -327,7 +327,7 @@ tasks:
   docker:build:scrapper:kafka:grpc:
     desc: Build scrapper Docker image (Kafka mode, gRPC variant)
     cmds:
-      - docker build -t link-tracker-scrapper-kafka-grpc:latest -f {{.DOCKER_SCRAPPER_KAFKA_GRPC}} .
+      - docker build -t scrapper-kafka-grpc:latest -f {{.DOCKER_SCRAPPER_KAFKA_GRPC}} .
 
 # ── Docker: stack ─────────────────────────────────────────────────────────────
 
