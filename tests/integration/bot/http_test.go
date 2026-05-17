@@ -21,20 +21,20 @@ import (
 
 type updateRecorder struct {
 	mu      sync.Mutex
-	updates []domain.LinkUpdate
+	updates []domain.ProcessedLinkUpdate
 }
 
-func (r *updateRecorder) SendUpdate(_ context.Context, update domain.LinkUpdate) error {
+func (r *updateRecorder) SendUpdate(_ context.Context, update domain.ProcessedLinkUpdate) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.updates = append(r.updates, update)
 	return nil
 }
 
-func (r *updateRecorder) getUpdates() []domain.LinkUpdate {
+func (r *updateRecorder) getUpdates() []domain.ProcessedLinkUpdate {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	result := make([]domain.LinkUpdate, len(r.updates))
+	result := make([]domain.ProcessedLinkUpdate, len(r.updates))
 	copy(result, r.updates)
 	return result
 }

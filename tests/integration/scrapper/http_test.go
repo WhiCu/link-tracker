@@ -64,10 +64,10 @@ func (l *testLifecycle) stop(ctx context.Context) error {
 
 type updateRecorder struct {
 	mu      sync.Mutex
-	updates []domain.LinkUpdate
+	updates []domain.RawLinkUpdate
 }
 
-func (r *updateRecorder) SendUpdate(_ context.Context, update domain.LinkUpdate) error {
+func (r *updateRecorder) SendUpdate(_ context.Context, update domain.RawLinkUpdate) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.updates = append(r.updates, update)
@@ -91,11 +91,26 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 	mockChecker.On("CheckForUpdates", mock.Anything, mock.Anything, mock.Anything).
 		Return(&pkgclient.CheckResult{Updated: false}, nil).Maybe()
 
+	// 1. Выносим общую конфигурацию сервера с рабочим рэйт-лимитером
+	serverCfg := config.ServerConfig{
+		Host: "127.0.0.1",
+		Resistant: config.ServerResistantConfig{
+			RateLimit: config.RateLimitConfig{
+				NumCounters: 1,
+				Burst:       1,
+				RPS:         1,
+				MaxCost:     1,
+				BufferItems: 1,
+			},
+		},
+	}
+
 	lc := &testLifecycle{}
 	svc, err := scrapperservice.New(
 		t.Context(),
 		config.ScrapperServiceConfig{
 			Scheduler: config.SchedulerConfig{Interval: time.Hour, ClientTimeout: 10 * time.Second},
+			Server:    serverCfg, // 2. Передаем её в сервис
 		},
 		log.WithGroup("scrapper-service"), lc,
 		recorder, scrapperservice.NewSimpleUpdateStrategy(recorder, storageWrapper),
@@ -105,8 +120,9 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 		t.Fatal(err)
 	}
 
+	// 3. Передаем ТУ ЖЕ конфигурацию в HTTP-сервер
 	srv, err := scrapperserverhttp.New(
-		config.ServerConfig{Host: "127.0.0.1"}, log.WithGroup("scrapper-server"), svc,
+		serverCfg, log.WithGroup("scrapper-server"), svc,
 	)
 	if err != nil {
 		t.Fatal(err)
