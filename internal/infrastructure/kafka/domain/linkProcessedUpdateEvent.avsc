@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "ProcessedLinkUpdateEvent",
+  "namespace": "gitlab.education.tbank.ru.linktracker",
+  "fields": [
+    {"name": "id",          "type": "long",   "doc": "ID ссылки"},
+    {"name": "url",         "type": "string", "doc": "URL ссылки"},
+    {"name": "priority",    "type": "string", "doc": "Приоритет"},
+    {"name": "description", "type": "string", "doc": "Описание изменений"},
+    {"name": "tgChatIds",   "type": {"type": "array", "items": "long"}, "doc": "ID чатов"}
+  ]
+}

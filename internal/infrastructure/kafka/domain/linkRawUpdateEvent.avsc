@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "RawLinkUpdateEvent",
+  "namespace": "gitlab.education.tbank.ru.linktracker",
+  "fields": [
+    {"name": "id",          "type": "long",   "doc": "ID ссылки"},
+    {"name": "url",         "type": "string", "doc": "URL ссылки"},
+    {"name": "author",      "type": "string", "doc": "Автор обновления"},
+    {"name": "description", "type": "string", "doc": "Описание изменений"},
+    {"name": "tgChatIds",   "type": {"type": "array", "items": "long"}, "doc": "ID чатов"}
+  ]
+}
