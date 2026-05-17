@@ -13,6 +13,7 @@ import (
 	tg "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/markdown"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/workerpool"
 )
 
@@ -102,10 +103,11 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 	return bot, nil
 }
 
-func (b *Bot) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+func (b *Bot) SendUpdate(ctx context.Context, update domain.ProcessedLinkUpdate) error {
 
 	for _, chatID := range update.TgChatIDs {
-		msg := tg.NewMessage(chatID, update.Description)
+		text := markdown.MarkdownV2Replacer(update.Description)
+		msg := tg.NewMessage(chatID, text)
 		msg.ParseMode = tg.ModeMarkdownV2
 		if _, err := b.Send(msg); err != nil {
 			b.log.ErrorContext(ctx, "failed to send update",
@@ -235,6 +237,7 @@ func (b *Bot) unregisterChat(message Message, send Send) error {
 }
 
 func (b *Bot) send(id int64, text string) error {
+	text = markdown.MarkdownV2Replacer(text)
 	return b.sendWithCmd(nil)(id, text)
 }
 
