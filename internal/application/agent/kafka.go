@@ -25,7 +25,7 @@ func NewKafka(serverCtx context.Context, log *slog.Logger, lc fx.Lifecycle, serv
 			serverErr := server.Close()
 
 			if serverErr != nil {
-				return fmt.Errorf("close ai kafka resources: server=%v", serverErr)
+				return fmt.Errorf("close ai kafka resources: %w", serverErr)
 			}
 
 			log.Info("AI kafka consumer stopped")

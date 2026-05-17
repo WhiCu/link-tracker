@@ -17,9 +17,9 @@ func NewPublisher(client *kgo.Client, codec *SerdeCodec) *Publisher {
 }
 
 func (p *Publisher) Publish(ctx context.Context, topic string, key []byte, event any) error {
-	data, err := p.codec.Encode(event)
-	if err != nil {
-		return fmt.Errorf("encode event: %w", err)
+	data, encodeErr := p.codec.Encode(event)
+	if encodeErr != nil {
+		return fmt.Errorf("encode event: %w", encodeErr)
 	}
 
 	rec := &kgo.Record{
@@ -28,8 +28,8 @@ func (p *Publisher) Publish(ctx context.Context, topic string, key []byte, event
 		Value: data,
 	}
 
-	if err := p.client.ProduceSync(ctx, rec).FirstErr(); err != nil {
-		return fmt.Errorf("produce to kafka: %w", err)
+	if produceErr := p.client.ProduceSync(ctx, rec).FirstErr(); produceErr != nil {
+		return fmt.Errorf("produce to kafka: %w", produceErr)
 	}
 
 	return nil

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/agent/server"
@@ -34,5 +35,8 @@ func (s *Service) SendUpdate(ctx context.Context, update domain.RawLinkUpdate) e
 	s.log.DebugContext(ctx, "sending raw update to client",
 		slog.Int64("linkID", update.ID),
 	)
-	return s.strategy.SendUpdate(ctx, update)
+	if stratErr := s.strategy.SendUpdate(ctx, update); stratErr != nil {
+		return fmt.Errorf("send update: %w", stratErr)
+	}
+	return nil
 }

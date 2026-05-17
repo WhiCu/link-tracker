@@ -47,8 +47,8 @@ func (s *SimpleUpdateStrategy) SendUpdate(ctx context.Context, rawUpdate domain.
 	if !ok {
 		return nil
 	}
-	if err := s.client.SendUpdate(ctx, processedUpdate); err != nil {
-		return fmt.Errorf("failed to send update: %w", err)
+	if sendErr := s.client.SendUpdate(ctx, processedUpdate); sendErr != nil {
+		return fmt.Errorf("failed to send update: %w", sendErr)
 	}
 	return nil
 }
@@ -77,10 +77,10 @@ func (s *SimpleUpdateStrategy) processUpdate(ctx context.Context, rawUpdate doma
 	// FR-5: суммаризация длинных обновлений
 	if len(desc) > s.settings.Threshold {
 		s.log.Debug("Update description is long, summarizing...")
-		summarized, err := s.summarizer.Summarize(ctx, desc)
-		if err != nil {
-			s.log.Error("Failed to summarize update, using original description", "error", err)
-			return domain.ProcessedLinkUpdate{}, false, err
+		summarized, summarizeErr := s.summarizer.Summarize(ctx, desc)
+		if summarizeErr != nil {
+			s.log.Error("Failed to summarize update, using original description", "error", summarizeErr)
+			return domain.ProcessedLinkUpdate{}, false, fmt.Errorf("summarize update: %w", summarizeErr)
 		}
 		desc = summarized
 

@@ -177,7 +177,7 @@ internal/
   application/bot/      - бизнес-логика бота, Telegram-хендлеры
   application/scrapper/ - бизнес-логика скраппера, планировщик
   di/                   - dependency injection (uber/fx)
-  domain/               - доменные модели (Link, LinkUpdate)
+  domain/               - доменные модели (Link, RawLinkUpdate)
   infrastructure/       - конфигурация, логирование, хранилище
 api/                    - OpenAPI-спецификации, proto-файлы, сгенерированный код
 pkg/client/             - клиенты GitHub и Stack Overflow

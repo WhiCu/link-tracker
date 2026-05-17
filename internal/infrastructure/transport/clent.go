@@ -9,6 +9,6 @@ import (
 func NewClient(cfg config.ClientConfig) (*http.Client, error) {
 	return &http.Client{
 		Timeout:   cfg.Timeout,
-		Transport: newResilientTransport(cfg, nil),
+		Transport: newResilientTransport(cfg),
 	}, nil
 }

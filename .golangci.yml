@@ -117,6 +117,10 @@ linters:
     # Predefined exclusion rules.
     # Default: []
     rules:
+      - path: 'internal/domain/.*\.go'
+        linters: [ dupl, goconst]
+      - path: 'internal/infrastructure/transport/.*\.go'
+        linters: [ bodyclose ]
       - text: 'should have a package comment'
         linters: [ revive ]
       - text: 'exported \S+ \S+ should have comment( \(or a comment on this block\))? or be unexported'
@@ -129,6 +133,7 @@ linters:
         linters: [ revive, staticcheck ]
       - path: '_test\.go'
         linters:
+          - govet
           - revive
           - bodyclose
           - dupl

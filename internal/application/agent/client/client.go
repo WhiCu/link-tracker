@@ -74,5 +74,8 @@ func (c *Client) SendUpdate(ctx context.Context, update domain.ProcessedLinkUpda
 }
 
 func (c *Client) Close() error {
-	return c.publisher.Close()
+	if closeErr := c.publisher.Close(); closeErr != nil {
+		return fmt.Errorf("close publisher: %w", closeErr)
+	}
+	return nil
 }

@@ -185,21 +185,21 @@ func (s *Scheduler) processTracked(ctx context.Context, t *tracked) (failedChatI
 
 	updates := make([]domain.RawLinkUpdate, 0, len(result.Updates))
 	for _, checkerUpdate := range result.Updates {
-		update, err := domain.NewRawLinkUpdate(
+		newUpdate, createErr := domain.NewRawLinkUpdate(
 			t.link.ID,
 			t.link.URL,
 			checkerUpdate.Author,
 			checkerUpdate.Description,
 			chatIDsToNotify,
 		)
-		if err != nil {
+		if createErr != nil {
 			s.log.Error("scheduler: failed to create link update",
 				slog.String("url", t.link.URL.String()),
-				slog.Any("error", err),
+				slog.Any("error", createErr),
 			)
 			continue
 		}
-		updates = append(updates, update)
+		updates = append(updates, newUpdate)
 	}
 
 	if senderr := s.strategy.SendAndMarkChecked(ctx, updates, t.link.URL); senderr != nil {

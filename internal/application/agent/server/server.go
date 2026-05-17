@@ -48,13 +48,13 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 
 	handler := func(ctx context.Context, record *kgo.Record) error {
 		var event kafkadomain.RawLinkUpdateEvent
-		if err := codec.Decode(record.Value, &event); err != nil {
-			log.Error("failed to decode record", slog.String("error", err.Error()))
-			return franzgo.NewNonRetryableError(err)
+		if decodeErr := codec.Decode(record.Value, &event); decodeErr != nil {
+			log.Error("failed to decode record", slog.String("error", decodeErr.Error()))
+			return franzgo.NewNonRetryableError(decodeErr)
 		}
 
-		parsedURL, err := url.Parse(event.URL)
-		if err != nil || event.URL == "" {
+		parsedURL, parseErr := url.Parse(event.URL)
+		if parseErr != nil || event.URL == "" {
 			log.Error("invalid url in raw update, skipping",
 				slog.Int64("link_id", event.ID),
 				slog.String("url", event.URL),
@@ -62,16 +62,16 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 			return franzgo.NewNonRetryableError(errors.New("invalid url"))
 		}
 
-		rawUpdate, err := domain.NewRawLinkUpdate(
+		rawUpdate, domainErr := domain.NewRawLinkUpdate(
 			event.ID,
 			*parsedURL,
 			event.Author,
 			event.Description,
 			event.TgChatIds,
 		)
-		if err != nil {
-			log.Error("failed to create RawLinkUpdate from event", slog.String("error", err.Error()))
-			return franzgo.NewNonRetryableError(err)
+		if domainErr != nil {
+			log.Error("failed to create RawLinkUpdate from event", slog.String("error", domainErr.Error()))
+			return franzgo.NewNonRetryableError(domainErr)
 		}
 
 		return service.SendUpdate(ctx, rawUpdate)

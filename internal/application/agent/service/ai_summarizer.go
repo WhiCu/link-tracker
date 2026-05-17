@@ -8,6 +8,10 @@ import (
 	"github.com/firebase/genkit/go/genkit"
 )
 
+const (
+	aiTemperature = 0.3
+)
+
 // AISummarizer использует Ollama через Genkit для суммаризации.
 type AISummarizer struct {
 	g         *genkit.Genkit
@@ -44,7 +48,7 @@ func (s *AISummarizer) Summarize(ctx context.Context, text string) (string, erro
 		ai.WithModel(s.model),
 		ai.WithMessages(systemPrompt, userPrompt),
 		ai.WithConfig(&ai.GenerationCommonConfig{
-			Temperature: 0.3,
+			Temperature: aiTemperature,
 		}),
 	)
 	if err != nil {

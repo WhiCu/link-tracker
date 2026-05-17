@@ -100,7 +100,7 @@ func DLQ(client *kgo.Client, dlqTopic string) Middleware {
 			}
 
 			if produceErr := client.ProduceSync(ctx, dlqRec).FirstErr(); produceErr != nil {
-				return fmt.Errorf("original: %w; dlq produce: %v", err, produceErr)
+				return fmt.Errorf("original: %w; dlq produce: %w", err, produceErr)
 			}
 
 			return nil
@@ -146,8 +146,8 @@ func Deduplication(cfg DeduplicationConfig) (Middleware, error) {
 				return nil
 			}
 
-			if err := next(ctx, r); err != nil {
-				return err
+			if nextErr := next(ctx, r); nextErr != nil {
+				return nextErr
 			}
 
 			cache.cache.SetWithTTL(key, true, 1, cache.ttl)

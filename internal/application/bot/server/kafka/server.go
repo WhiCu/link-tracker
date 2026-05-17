@@ -49,9 +49,9 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 
 	handler := func(ctx context.Context, record *kgo.Record) error {
 		var event kafkadomain.ProcessedLinkUpdateEvent
-		if err := codec.Decode(record.Value, &event); err != nil {
-			log.Error("failed to decode record", slog.String("error", err.Error()))
-			return franzgo.NewNonRetryableError(err)
+		if decodeErr := codec.Decode(record.Value, &event); decodeErr != nil {
+			log.Error("failed to decode record", slog.String("error", decodeErr.Error()))
+			return franzgo.NewNonRetryableError(decodeErr)
 		}
 		return handleLinkProcessedUpdate(ctx, &event, service, log)
 	}
@@ -101,7 +101,10 @@ func (s *Server) Close() error {
 	if s.dlqClient != nil {
 		s.dlqClient.Close()
 	}
-	return s.consumer.Close()
+	if consumerCloseErr := s.consumer.Close(); consumerCloseErr != nil {
+		return fmt.Errorf("close consumer: %w", consumerCloseErr)
+	}
+	return nil
 }
 
 func handleLinkProcessedUpdate(
@@ -114,7 +117,7 @@ func handleLinkProcessedUpdate(
 		log.ErrorContext(ctx, "link update event has empty url, skipping",
 			slog.Int64("link_id", event.ID),
 		)
-		return franzgo.NewNonRetryableError(errors.New("link update event has empty url"))
+		return fmt.Errorf("new non retryable error: %w", franzgo.NewNonRetryableError(errors.New("link update event has empty url")))
 	}
 
 	parsedURL, err := url.Parse(event.URL)
@@ -124,7 +127,7 @@ func handleLinkProcessedUpdate(
 			slog.String("url", event.URL),
 			slog.String("error", err.Error()),
 		)
-		return franzgo.NewNonRetryableError(errors.New("failed to parse update url"))
+		return fmt.Errorf("new non retryable error: %w", franzgo.NewNonRetryableError(errors.New("failed to parse update url")))
 	}
 
 	update, err := domain.NewProcessedLinkUpdate(event.ID, *parsedURL, event.Priority, event.Description, event.TgChatIds)
@@ -134,7 +137,7 @@ func handleLinkProcessedUpdate(
 			slog.String("url", event.URL),
 			slog.String("error", err.Error()),
 		)
-		return franzgo.NewNonRetryableError(err)
+		return fmt.Errorf("new non retryable error: %w", franzgo.NewNonRetryableError(err))
 	}
 
 	if err = service.SendUpdate(ctx, update); err != nil {

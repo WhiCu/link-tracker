@@ -38,7 +38,7 @@ func TestResilientTransport(t *testing.T) {
 			}))
 			defer server.Close()
 
-			transport := newResilientTransport(cfg, nil)
+			transport := newResilientTransport(cfg)
 			client := &http.Client{Transport: transport}
 
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
@@ -66,7 +66,7 @@ func TestResilientTransport(t *testing.T) {
 			}))
 			defer server.Close()
 
-			transport := newResilientTransport(cfg, nil)
+			transport := newResilientTransport(cfg)
 			client := &http.Client{Transport: transport}
 
 			req, _ := http.NewRequest(http.MethodGet, server.URL, nil)
@@ -86,7 +86,7 @@ func TestResilientTransport(t *testing.T) {
 			}))
 			defer server.Close()
 
-			transport := newResilientTransport(cfg, nil)
+			transport := newResilientTransport(cfg)
 			client := &http.Client{Transport: transport}
 
 			req, _ := http.NewRequest(http.MethodGet, server.URL, nil)
@@ -114,7 +114,7 @@ func TestResilientTransport(t *testing.T) {
 			}))
 			defer server.Close()
 
-			transport := newResilientTransport(cfg, nil)
+			transport := newResilientTransport(cfg)
 			client := &http.Client{Transport: transport}
 
 			req, _ := http.NewRequest(http.MethodGet, server.URL, nil)
@@ -140,7 +140,7 @@ func TestResilientTransport(t *testing.T) {
 			}))
 			defer server.Close()
 
-			transport := newResilientTransport(cfg, nil)
+			transport := newResilientTransport(cfg)
 			timeout := 10 * time.Millisecond
 			client := &http.Client{Transport: transport, Timeout: timeout}
 			req, _ := http.NewRequest(http.MethodGet, server.URL, nil)
@@ -183,7 +183,7 @@ func TestResilientTransport(t *testing.T) {
 			}))
 			defer server.Close()
 
-			transport := newResilientTransport(cfg, nil)
+			transport := newResilientTransport(cfg)
 			client := &http.Client{Transport: transport}
 			req, _ := http.NewRequest(http.MethodGet, server.URL, nil)
 
@@ -222,7 +222,7 @@ func TestResilientTransport(t *testing.T) {
 			}))
 			defer server.Close()
 
-			transport := newResilientTransport(cfg, nil)
+			transport := newResilientTransport(cfg)
 			client := &http.Client{Transport: transport}
 			req, _ := http.NewRequest(http.MethodGet, server.URL, nil)
 

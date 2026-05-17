@@ -2,6 +2,7 @@ package franzgo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/hamba/avro/v2"
@@ -18,7 +19,7 @@ func NewSerdeCodec(
 	registrations ...SchemaRegistration,
 ) (*SerdeCodec, error) {
 	if schemaRegistryURL == "" {
-		return nil, fmt.Errorf("create serde codec: empty schema registry URL")
+		return nil, errors.New("create serde codec: empty schema registry URL")
 	}
 
 	rcl, err := sr.NewClient(sr.URLs(schemaRegistryURL))

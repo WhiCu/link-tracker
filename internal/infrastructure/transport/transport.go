@@ -19,10 +19,8 @@ type resilientTransport struct {
 	retryCfg    config.RetryConfig
 }
 
-func newResilientTransport(cfg config.ClientConfig, base http.RoundTripper) http.RoundTripper {
-	if base == nil {
-		base = http.DefaultTransport
-	}
+func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
+	base := http.DefaultTransport
 
 	cb := gobreaker.NewCircuitBreaker[*http.Response](gobreaker.Settings{
 		Name:         "bot-http",
@@ -64,18 +62,8 @@ func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error
 		func() error {
 			// Это создаёт новую копию тела практически в любом случае
 			// https://cs.opensource.google/go/go/+/refs/tags/go1.26.3:src/net/http/request.go;l=923
-			if req.GetBody != nil {
-				body, err := req.GetBody()
-				if err != nil {
-					return retry.Unrecoverable(fmt.Errorf("get body: %w", err))
-				}
-				if req.Body != nil {
-					err = req.Body.Close()
-					if err != nil {
-						return retry.Unrecoverable(fmt.Errorf("close body: %w", err))
-					}
-				}
-				req.Body = body
+			if err := t.refreshRequestBody(req); err != nil {
+				return retry.Unrecoverable(err)
 			}
 
 			drainAndClose(resp)
@@ -117,6 +105,26 @@ func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error
 	}
 
 	return nil, fmt.Errorf("retry round trip: %w", retryErr)
+}
+
+func (t *resilientTransport) refreshRequestBody(req *http.Request) error {
+	if req.GetBody == nil {
+		return nil
+	}
+
+	body, err := req.GetBody()
+	if err != nil {
+		return fmt.Errorf("get body: %w", err)
+	}
+
+	if req.Body != nil {
+		if err = req.Body.Close(); err != nil {
+			return fmt.Errorf("close body: %w", err)
+		}
+	}
+
+	req.Body = body
+	return nil
 }
 
 func drainAndClose(r *http.Response) {
