@@ -14,6 +14,7 @@ import (
 )
 
 type Update struct {
+	Author      string
 	Description string
 }
 
@@ -59,7 +60,7 @@ func GitHubActivitiesToUpdates(activities github.Activities, loc *time.Location)
 	var updates []Update
 
 	for _, a := range activities {
-		updates = append(updates, Update{Description: formatActivityDescription(
+		updates = append(updates, Update{Author: a.OwnerName, Description: formatActivityDescription(
 			"🔔⬜️⬛️ *New GitHub Activity*",
 			a.Title,
 			a.ActivityType,
@@ -89,6 +90,7 @@ func (c *Client) checkStackOverflow(ctx context.Context, link url.URL, since tim
 	return &CheckResult{
 		Updated:   true,
 		UpdatedAt: activities.LastActivityTime(),
+		Preview:   "",
 		Updates:   StackOverflowActivitiesToUpdates(activities, c.local),
 	}, nil
 }
@@ -97,7 +99,7 @@ func StackOverflowActivitiesToUpdates(activities stackoverflow.Activities, loc *
 	var updates []Update
 
 	for _, a := range activities {
-		updates = append(updates, Update{Description: formatActivityDescription(
+		updates = append(updates, Update{Author: a.OwnerName, Description: formatActivityDescription(
 			"🔔🟧⬛️ *New Stack Overflow activity:*",
 			a.QuestionTitle,
 			a.ActivityType,
