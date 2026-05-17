@@ -8,6 +8,7 @@ import (
 	loadconf "github.com/whicu-modules/config"
 	"github.com/whicu-modules/logger"
 	logconf "github.com/whicu-modules/logger/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/agent"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
@@ -95,4 +96,8 @@ func ScrapperApp(grpc bool, kafka bool) fx.Option {
 	return buildApp[config.ScrapperConfig](
 		serverModule,
 	)
+}
+
+func AgentApp() fx.Option {
+	return buildApp[config.AgentConfig](agent.KafkaServerModule)
 }
