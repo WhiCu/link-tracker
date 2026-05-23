@@ -8,9 +8,7 @@ import (
 )
 
 const (
-	previewLength  = 200
-	continueString = "\n...ToBeContinued"
-	dividerLength  = 10
+	dividerLength = 10
 )
 
 type Activity struct {
@@ -51,19 +49,10 @@ func NewActivity(
 		QuestionTitle: questionTitle,
 		OwnerName:     ownerName,
 		ActivityType:  activityType,
-		Preview:       firstN(description, previewLength),
+		Preview:       description,
 		Timestamp:     timestamp,
 		HTMLURL:       link,
 	}
-}
-
-func firstN(value string, n int) string {
-	r := []rune(strings.TrimSpace(value))
-	if len(r) <= n {
-		return value
-	}
-
-	return fmt.Sprintf("%s%s", string(r[:n-len(continueString)]), continueString)
 }
 
 func (as *Activities) String() string {

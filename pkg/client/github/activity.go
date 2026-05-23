@@ -9,9 +9,7 @@ import (
 )
 
 const (
-	previewLength  = 200
-	continueString = "\n...ToBeContinued"
-	dividerLength  = 10
+	dividerLength = 10
 )
 
 type Activity struct {
@@ -46,7 +44,7 @@ func NewActivity(id int, title, ownerName, activityType, description, url string
 		OwnerName:    ownerName,
 		HTMLURL:      url,
 		Title:        title,
-		Preview:      firstN(description, previewLength),
+		Preview:      description,
 	}
 }
 
@@ -100,13 +98,4 @@ func (as *Activities) String() string {
 	}
 
 	return sb.String()
-}
-
-func firstN(value string, n int) string {
-	r := []rune(strings.TrimSpace(value))
-	if len(r) <= n {
-		return value
-	}
-
-	return fmt.Sprintf("%s%s", string(r[:n-len(continueString)]), continueString)
 }
