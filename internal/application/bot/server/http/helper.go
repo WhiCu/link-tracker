@@ -9,7 +9,7 @@ func apiLinkUpdateToDomain(req *api.LinkUpdate) domain.ProcessedLinkUpdate {
 	return domain.ProcessedLinkUpdate{
 		ID:          req.ID.Or(0),
 		URL:         req.URL.Value,
-		Priority:    "HIGH",
+		Priority:    domain.HighPriority,
 		Description: req.Description.Or(""),
 		TgChatIDs:   req.TgChatIds,
 	}

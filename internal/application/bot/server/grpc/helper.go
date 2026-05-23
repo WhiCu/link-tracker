@@ -12,7 +12,7 @@ func protoLinkUpdateToDomain(update *botmodels.LinkUpdate) domain.ProcessedLinkU
 
 	result := domain.ProcessedLinkUpdate{
 		ID:          update.GetId(),
-		Priority:    "HIGH",
+		Priority:    domain.HighPriority,
 		Description: update.GetDescription(),
 		TgChatIDs:   update.GetTgChatIds(),
 	}

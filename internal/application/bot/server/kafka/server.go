@@ -130,7 +130,17 @@ func handleLinkProcessedUpdate(
 		return fmt.Errorf("new non retryable error: %w", franzgo.NewNonRetryableError(errors.New("failed to parse update url")))
 	}
 
-	update, err := domain.NewProcessedLinkUpdate(event.ID, *parsedURL, event.Priority, event.Description, event.TgChatIds)
+	priority, err := domain.FromString(event.Priority)
+	if err != nil {
+		log.ErrorContext(ctx, "invalid priority value, skipping",
+			slog.Int64("link_id", event.ID),
+			slog.String("priority", event.Priority),
+			slog.String("error", err.Error()),
+		)
+		return fmt.Errorf("new non retryable error: %w", franzgo.NewNonRetryableError(errors.New("invalid priority value")))
+	}
+
+	update, err := domain.NewProcessedLinkUpdate(event.ID, *parsedURL, priority, event.Description, event.TgChatIds)
 	if err != nil {
 		log.ErrorContext(ctx, "invalid link update event data, skipping",
 			slog.Int64("link_id", event.ID),
