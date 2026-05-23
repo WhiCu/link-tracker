@@ -13,7 +13,6 @@ const (
 	aiTemperature = 0.3
 )
 
-// AISummarizer использует Ollama через Genkit для суммаризации.
 type AISummarizer struct {
 	g         *genkit.Genkit
 	model     ai.Model
