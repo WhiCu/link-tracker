@@ -9,10 +9,6 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
-type Client interface {
-	SendUpdate(ctx context.Context, update domain.ProcessedLinkUpdate) error
-}
-
 type Strategy interface {
 	SendUpdate(ctx context.Context, update domain.RawLinkUpdate) error
 }
