@@ -17,6 +17,7 @@ type resilientTransport struct {
 	cb          *gobreaker.CircuitBreaker[*http.Response]
 	retryableFn func(statusCode int) bool
 	retryCfg    config.RetryConfig
+	delayType   retry.DelayTypeFunc
 }
 
 func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
@@ -43,11 +44,17 @@ func newResilientTransport(cfg config.ClientConfig) http.RoundTripper {
 		},
 	})
 
+	var delayType retry.DelayTypeFunc = retry.FixedDelay
+	if cfg.Resistant.Retry.Strategy == "exponential" {
+		delayType = retry.BackOffDelay
+	}
+
 	return &resilientTransport{
 		base:        base,
 		cb:          cb,
 		retryableFn: retryableStatusCodes(cfg.Resistant.Retry.RetryableStatus),
 		retryCfg:    cfg.Resistant.Retry,
+		delayType:   delayType,
 	}
 }
 
@@ -87,7 +94,7 @@ func (t *resilientTransport) RoundTrip(req *http.Request) (*http.Response, error
 		},
 		retry.Attempts(t.retryCfg.Attempts),
 		retry.Delay(t.retryCfg.Delay),
-		retry.DelayType(retry.FixedDelay),
+		retry.DelayType(t.delayType),
 		retry.Context(req.Context()),
 		retry.RetryIf(func(err error) bool {
 			if errors.Is(err, gobreaker.ErrOpenState) || errors.Is(err, gobreaker.ErrTooManyRequests) {
