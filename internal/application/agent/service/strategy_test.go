@@ -42,8 +42,8 @@ func validRawUpdate(author, desc string) domain.RawLinkUpdate {
 	}
 }
 
-func newStrategyWithStub(client Client, settings config.FilterConfig, threshold int) (*SimpleUpdateStrategy, *Grouper) {
-	summarizer := NewStubSummarizer(threshold)
+func newStrategyWithStub(client Client, settings config.FilterConfig) (*SimpleUpdateStrategy, *Grouper) {
+	summarizer := NewStubSummarizer(testThreshold)
 	prioritizer := NewPrioritizer(config.PrioritizationConfig{
 		HighKeywords: []string{"critical"},
 		LowKeywords:  []string{"minor"},
@@ -62,7 +62,7 @@ func TestSimpleUpdateStrategy_Filtering(t *testing.T) {
 
 		Convey("TC-2.1: by stop-words (case insensitive)", func() {
 			mockClient := mocks.NewClient(t)
-			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings(), testThreshold)
+			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings())
 
 			update := validRawUpdate("good-user", "This is a perfectly valid SpAm message here")
 			mockClient.On("SendUpdate", mock.Anything, mock.Anything).Maybe().Return(nil)
@@ -76,7 +76,7 @@ func TestSimpleUpdateStrategy_Filtering(t *testing.T) {
 
 		Convey("TC-2.2: by excluded author", func() {
 			mockClient := mocks.NewClient(t)
-			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings(), testThreshold)
+			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings())
 
 			update := validRawUpdate("bot-user", "This is a perfectly valid message here")
 			mockClient.On("SendUpdate", mock.Anything, mock.Anything).Maybe().Return(nil)
@@ -90,7 +90,7 @@ func TestSimpleUpdateStrategy_Filtering(t *testing.T) {
 
 		Convey("TC-2.3: by min length", func() {
 			mockClient := mocks.NewClient(t)
-			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings(), testThreshold)
+			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings())
 
 			update := validRawUpdate("good-user", "Short msg!")
 			mockClient.On("SendUpdate", mock.Anything, mock.Anything).Maybe().Return(nil)
@@ -104,7 +104,7 @@ func TestSimpleUpdateStrategy_Filtering(t *testing.T) {
 
 		Convey("TC-2.4: valid update passes filters", func() {
 			mockClient := mocks.NewClient(t)
-			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings(), testThreshold)
+			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings())
 
 			desc := "This is a perfectly valid message here"
 			update := validRawUpdate("good-user", desc)
@@ -131,7 +131,7 @@ func TestSimpleUpdateStrategy_Summarization(t *testing.T) {
 
 		Convey("TC-3.1: summarization of long text", func() {
 			mockClient := mocks.NewClient(t)
-			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings(), testThreshold)
+			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings())
 
 			longDesc := strings.Repeat("a", 51)
 			update := validRawUpdate("good-user", longDesc)
@@ -153,7 +153,7 @@ func TestSimpleUpdateStrategy_Summarization(t *testing.T) {
 
 		Convey("TC-3.2: short text passes without changes", func() {
 			mockClient := mocks.NewClient(t)
-			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings(), testThreshold)
+			strategy, grouper := newStrategyWithStub(mockClient, defaultSettings())
 
 			shortDesc := strings.Repeat("b", 50)
 			update := validRawUpdate("good-user", shortDesc)

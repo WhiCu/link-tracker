@@ -112,8 +112,7 @@ func provideGrouper(
 			return nil
 		},
 		OnStop: func(_ context.Context) error {
-			g.Stop()
-			return nil
+			return g.Stop()
 		},
 	})
 	return g, nil

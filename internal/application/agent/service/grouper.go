@@ -15,10 +15,16 @@ import (
 
 const defaultFlushTimeout = 2 * time.Minute
 
+const (
+	lowPriorityWeight    = 1
+	mediumPriorityWeight = 2
+	highPriorityWeight   = 3
+)
+
 var priorityWeight = map[domain.Priority]int{
-	domain.LowPriority:    1,
-	domain.MediumPriority: 2,
-	domain.HighPriority:   3,
+	domain.LowPriority:    lowPriorityWeight,
+	domain.MediumPriority: mediumPriorityWeight,
+	domain.HighPriority:   highPriorityWeight,
 }
 
 type Client interface {
@@ -35,8 +41,6 @@ type Grouper struct {
 	prioritizer Prioritizer
 
 	scheduler gocron.Scheduler
-
-	cfg config.GroupingConfig
 
 	buffer map[int64][]domain.RawLinkUpdate
 	mu     sync.Mutex
@@ -113,8 +117,8 @@ func (g *Grouper) Flush(ctx context.Context) {
 				return
 			}
 
-			if err := g.client.SendUpdate(chatCtx, p); err != nil {
-				g.log.Error("failed to send update", slog.Int64("chatID", chatID), slog.Any("error", err))
+			if sendErr := g.client.SendUpdate(chatCtx, p); sendErr != nil {
+				g.log.Error("failed to send update", slog.Int64("chatID", chatID), slog.Any("error", sendErr))
 			}
 		})
 	}

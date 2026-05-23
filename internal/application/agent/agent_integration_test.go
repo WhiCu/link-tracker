@@ -222,7 +222,7 @@ func startAgentApp(t *testing.T, ctx context.Context, cfg config.AgentConfig) *f
 		fx.Provide(
 			func() context.Context { return ctx },
 			func() config.AgentConfig { return cfg },
-			func() *slog.Logger { return slog.Default() },
+			slog.Default,
 		),
 		KafkaServerModule,
 	)

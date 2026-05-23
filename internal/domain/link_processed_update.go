@@ -9,11 +9,13 @@ import (
 )
 
 func init() {
-	Validate.RegisterValidation("priority_level", func(fl validator.FieldLevel) bool {
+	if err := Validate.RegisterValidation("priority_level", func(fl validator.FieldLevel) bool {
 		level := fl.Field().String()
 		_, exists := validPriorityTypes[level]
 		return exists
-	})
+	}); err != nil {
+		panic(fmt.Errorf("register priority validation: %w", err))
+	}
 }
 
 type Priority struct {
@@ -142,9 +144,9 @@ func (lu *ProcessedLinkUpdate) UnmarshalJSON(data []byte) error {
 			}
 			lu.URL = *u
 		case "priority":
-			raw, err := d.Raw()
-			if err != nil {
-				return fmt.Errorf("decode priority raw: %w", err)
+			raw, rawErr := d.Raw()
+			if rawErr != nil {
+				return fmt.Errorf("decode priority raw: %w", rawErr)
 			}
 			return lu.Priority.UnmarshalJSON(raw)
 		case "description":
