@@ -9,12 +9,14 @@ import (
 )
 
 type AgentConfig struct {
-	AI            AIConfig       `yaml:"ai"`
-	Kafka         KafkaConfig    `yaml:"kafka"`
-	Filter        Filter         `yaml:"filtering"`
-	Summarization Summarization  `yaml:"summarization"`
-	Logger        logconf.Config `yaml:"logger"`
-	DI            DI             `yaml:"di"`
+	AI             AIConfig             `yaml:"ai"`
+	Kafka          KafkaConfig          `yaml:"kafka"`
+	Filter         FilterConfig         `yaml:"filtering"`
+	Summarization  SummarizationConfig  `yaml:"summarization"`
+	Prioritization PrioritizationConfig `yaml:"prioritization"`
+	Grouping       GroupingConfig       `yaml:"grouping"`
+	Logger         logconf.Config       `yaml:"logger"`
+	DI             DI                   `yaml:"di"`
 }
 
 type AIConfig struct {
@@ -24,15 +26,24 @@ type AIConfig struct {
 	TimeoutSec int    `yaml:"timeout_sec" env:"AI_TIMEOUT_SEC" env-default:"120"`
 }
 
-type Filter struct {
+type FilterConfig struct {
 	StopURLs        []string `yaml:"stop_urls" env:"FILTER_STOP_URLS" env-default:""`
 	StopWords       []string `yaml:"stop-words" env:"FILTER_WORDS" env-default:""`
 	ExcludedAuthors []string `yaml:"excluded-authors" env:"FILTER_EXCLUDED_AUTHORS" env-default:""`
 	MinLength       int      `yaml:"min-length" env:"FILTER_MIN_LENGTH" env-default:"0"`
 }
 
-type Summarization struct {
+type SummarizationConfig struct {
 	Threshold int `yaml:"threshold" env:"SUMMARIZATION_THRESHOLD" env-default:"500"`
+}
+
+type PrioritizationConfig struct {
+	HighKeywords []string `yaml:"high-keywords"`
+	LowKeywords  []string `yaml:"low-keywords"`
+}
+
+type GroupingConfig struct {
+	WindowMs int `yaml:"window-ms"`
 }
 
 type KafkaConfig struct {

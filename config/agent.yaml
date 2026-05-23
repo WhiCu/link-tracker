@@ -29,6 +29,20 @@ filtering:
 summarization:
     threshold: 500
 
+prioritization:
+  high-keywords:
+    - critical
+    - urgent
+    - breaking
+    - security
+  low-keywords:
+    - minor
+    - typo
+    - chore
+    - docs
+grouping:
+  window-ms: 30000
+
 ai:
   enable: true
   model: "llama3.2:3b"
