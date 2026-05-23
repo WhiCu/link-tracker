@@ -41,12 +41,14 @@ func (c *Consumer) Run(ctx context.Context) error {
 
 	for {
 		fetches := c.client.PollFetches(ctx)
+		c.log.Debug("polling kafka fetches")
 
 		if ctx.Err() != nil {
 			c.log.Info("stopping kafka consumer", "reason", ctx.Err())
 			return nil
 		}
 		if fetches.IsClientClosed() {
+			c.log.Info("kafka consumer client closed")
 			return nil
 		}
 
@@ -59,6 +61,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 		})
 
 		fetches.EachRecord(func(record *kgo.Record) {
+			c.log.Debug("processing kafka record")
 			if err := c.handler(ctx, record); err != nil {
 				c.log.Error("failed to process record after all retries",
 					slog.String("topic", record.Topic),
@@ -68,6 +71,8 @@ func (c *Consumer) Run(ctx context.Context) error {
 				)
 			}
 		})
+
+		c.log.Debug("finished processing kafka fetches")
 	}
 }
 

@@ -137,9 +137,12 @@ func Deduplication(cfg DeduplicationConfig) (Middleware, error) {
 
 	return func(next Handler) Handler {
 		return func(ctx context.Context, r *kgo.Record) error {
-			key := string(r.Key)
-			if key == "" {
-				key = fmt.Sprintf("%s:%d:%d", r.Topic, r.Partition, r.Offset)
+			key := fmt.Sprintf("%s:%d:%d", r.Topic, r.Partition, r.Offset)
+			for _, header := range r.Headers {
+				if header.Key == "uuid" {
+					key = string(header.Value)
+					break
+				}
 			}
 
 			if _, found := cache.cache.Get(key); found {

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	mclient "github.com/moby/moby/client"
 	. "github.com/smartystreets/goconvey/convey"
 	"github.com/testcontainers/testcontainers-go"
@@ -300,16 +301,22 @@ func TestDeduplicationMiddleware(t *testing.T) {
 		})
 
 		Convey("first message is processed", func() {
-			r := &kgo.Record{Key: []byte("key-1"), Value: []byte("payload")}
+			r := &kgo.Record{
+				Key:     []byte("key-1"),
+				Value:   []byte("payload"),
+				Headers: []kgo.RecordHeader{{Key: "uuid", Value: []byte(uuid.New().String())}},
+			}
 			err := handler(context.Background(), r)
 			So(err, ShouldBeNil)
 			So(callCount.Load(), ShouldEqual, 1)
 		})
 
-		Convey("duplicate message (same Key) is dropped", func() {
+		Convey("duplicate message (same UUID) is dropped", func() {
 			key := []byte("key-2")
-			r1 := &kgo.Record{Key: key, Value: []byte("payload1")}
-			r2 := &kgo.Record{Key: key, Value: []byte("payload2")}
+			sameUUID := uuid.New().String()
+
+			r1 := &kgo.Record{Key: key, Value: []byte("payload1"), Headers: []kgo.RecordHeader{{Key: "uuid", Value: []byte(sameUUID)}}}
+			r2 := &kgo.Record{Key: key, Value: []byte("payload2"), Headers: []kgo.RecordHeader{{Key: "uuid", Value: []byte(sameUUID)}}}
 
 			err := handler(context.Background(), r1)
 			So(err, ShouldBeNil)
@@ -322,9 +329,10 @@ func TestDeduplicationMiddleware(t *testing.T) {
 			So(callCount.Load(), ShouldEqual, 1)
 		})
 
-		Convey("different Keys are both processed", func() {
-			r1 := &kgo.Record{Key: []byte("key-3"), Value: []byte("payload")}
-			r2 := &kgo.Record{Key: []byte("key-4"), Value: []byte("payload")}
+		Convey("different UUIDs for same Key are both processed", func() {
+			key := []byte("key-3")
+			r1 := &kgo.Record{Key: key, Value: []byte("payload1"), Headers: []kgo.RecordHeader{{Key: "uuid", Value: []byte(uuid.New().String())}}}
+			r2 := &kgo.Record{Key: key, Value: []byte("payload2"), Headers: []kgo.RecordHeader{{Key: "uuid", Value: []byte(uuid.New().String())}}}
 
 			err := handler(context.Background(), r1)
 			So(err, ShouldBeNil)
@@ -333,6 +341,20 @@ func TestDeduplicationMiddleware(t *testing.T) {
 			So(err, ShouldBeNil)
 
 			So(callCount.Load(), ShouldEqual, 2)
+		})
+
+		Convey("fallback to offset: duplicate message (same Topic:Partition:Offset, no UUID) is dropped", func() {
+			r1 := &kgo.Record{Topic: "t", Partition: 0, Offset: 1, Key: []byte("key-4")}
+			r2 := &kgo.Record{Topic: "t", Partition: 0, Offset: 1, Key: []byte("key-4")}
+
+			err := handler(context.Background(), r1)
+			So(err, ShouldBeNil)
+			time.Sleep(100 * time.Millisecond)
+
+			err = handler(context.Background(), r2)
+			So(err, ShouldBeNil)
+
+			So(callCount.Load(), ShouldEqual, 1)
 		})
 
 		Convey("disabled dedup passes all messages through", func() {
@@ -349,8 +371,13 @@ func TestDeduplicationMiddleware(t *testing.T) {
 			})
 
 			key := []byte("key-5")
+			sameUUID := uuid.New().String()
 			for range 3 {
-				err := passHandler(context.Background(), &kgo.Record{Key: key, Value: []byte("x")})
+				err := passHandler(context.Background(), &kgo.Record{
+					Key:     key,
+					Value:   []byte("x"),
+					Headers: []kgo.RecordHeader{{Key: "uuid", Value: []byte(sameUUID)}},
+				})
 				So(err, ShouldBeNil)
 			}
 			So(passCount.Load(), ShouldEqual, 3)

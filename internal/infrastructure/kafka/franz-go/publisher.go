@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
@@ -26,6 +27,12 @@ func (p *Publisher) Publish(ctx context.Context, topic string, key []byte, event
 		Topic: topic,
 		Key:   key,
 		Value: data,
+		Headers: []kgo.RecordHeader{
+			{
+				Key:   "uuid",
+				Value: []byte(uuid.New().String()),
+			},
+		},
 	}
 
 	if produceErr := p.client.ProduceSync(ctx, rec).FirstErr(); produceErr != nil {
