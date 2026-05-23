@@ -6,7 +6,7 @@ pkgname: "{{.SrcPackageName}}_test"
 structname: "{{.InterfaceName}}"
 
 packages:
-  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/ai/service:
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/agent/service:
     config:
       all: true
       pkgname: "mocks"
