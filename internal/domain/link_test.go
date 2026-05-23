@@ -11,7 +11,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
-func TestLinkUpdate_MarshalUnmarshal(t *testing.T) {
+func TestLink_MarshalUnmarshal(t *testing.T) {
 	testURL := url.URL{Scheme: "https", Host: "github.com"}
 
 	original, err := domain.NewLink(1, testURL, []string{"tag1", "tag2"}, []string{"flag1"}, time.Time{})

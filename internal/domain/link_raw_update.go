@@ -31,6 +31,7 @@ func NewRawLinkUpdate(id int64, u url.URL, author string, description string, tg
 
 func (lu RawLinkUpdate) MarshalJSON() ([]byte, error) {
 	enc := jx.GetEncoder()
+	defer jx.PutEncoder(enc)
 	enc.ObjStart()
 	{
 		enc.FieldStart("id")

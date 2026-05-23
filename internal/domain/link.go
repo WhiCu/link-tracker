@@ -34,6 +34,7 @@ func NewLink(id int64, url url.URL, tags []string, filters []string, lastChecked
 
 func (l Link) MarshalJSON() ([]byte, error) {
 	enc := jx.GetEncoder()
+	defer jx.PutEncoder(enc)
 	enc.ObjStart()
 	{
 		enc.FieldStart("id")
