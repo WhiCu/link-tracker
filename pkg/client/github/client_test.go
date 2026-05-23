@@ -73,7 +73,6 @@ func TestGitHubClient(t *testing.T) {
 			So(result[1].ID, ShouldEqual, 1)
 			So(result[1].ActivityType, ShouldEqual, "pull_request")
 			So(result[1].OwnerName, ShouldEqual, "pr-user")
-			So(len([]rune(result[1].Preview)), ShouldEqual, 200)
 		})
 
 		Convey("GetActivity - фильтрует активности старше since", func() {

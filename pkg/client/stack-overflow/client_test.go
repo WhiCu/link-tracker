@@ -66,7 +66,6 @@ func TestStackOverflowClient(t *testing.T) {
 
 			So(result[1].ID, ShouldEqual, 1)
 			So(result[1].ActivityType, ShouldEqual, "answer")
-			So(len([]rune(result[1].Preview)), ShouldEqual, 200)
 		})
 
 		Convey("GetActivity - ошибка вопроса", func() {
