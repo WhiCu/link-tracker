@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/agent/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -53,18 +54,18 @@ func New(ctx context.Context, cfg Config, log *slog.Logger) (*Client, error) {
 func (c *Client) SendUpdate(ctx context.Context, update domain.ProcessedLinkUpdate) error {
 	c.log.DebugContext(ctx, "publishing processed update to kafka",
 		slog.Int64("linkID", update.ID),
-		slog.String("priority", update.Priority),
+		slog.String("priority", update.Priority.Level),
 	)
 
 	event := &kafkadomain.ProcessedLinkUpdateEvent{
 		ID:          update.ID,
 		URL:         update.URL.String(),
-		Priority:    update.Priority,
+		Priority:    update.Priority.Level,
 		Description: update.Description,
 		TgChatIds:   update.TgChatIDs,
 	}
 
-	key := fmt.Appendf(nil, "%d", update.ID)
+	key := []byte(strconv.FormatInt(update.ID, 10))
 	if err := c.publisher.Publish(ctx, c.topic, key, event); err != nil {
 		return fmt.Errorf("publish processed update event: %w", err)
 	}

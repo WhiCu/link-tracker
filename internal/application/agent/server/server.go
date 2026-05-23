@@ -47,6 +47,7 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 	}
 
 	handler := func(ctx context.Context, record *kgo.Record) error {
+		log.Debug("received kafka record")
 		var event kafkadomain.RawLinkUpdateEvent
 		if decodeErr := codec.Decode(record.Value, &event); decodeErr != nil {
 			log.Error("failed to decode record", slog.String("error", decodeErr.Error()))
@@ -74,6 +75,10 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 			return franzgo.NewNonRetryableError(domainErr)
 		}
 
+		log.DebugContext(ctx, "received raw update from kafka",
+			slog.Int64("link_id", rawUpdate.ID),
+			slog.String("url", rawUpdate.URL.String()),
+		)
 		return service.SendUpdate(ctx, rawUpdate)
 	}
 
