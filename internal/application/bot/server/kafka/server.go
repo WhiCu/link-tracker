@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"github.com/twmb/franz-go/pkg/kgo"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/metrics"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	kafkadomain "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/kafka/domain"
@@ -24,7 +25,7 @@ type Server struct {
 	dlqClient *kgo.Client
 }
 
-func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service Service) (*Server, error) {
+func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service Service, metrics *metrics.BotMetrics) (*Server, error) {
 	if len(cfg.Brokers) == 0 {
 		return nil, errors.New("create kafka server: empty brokers list")
 	}
@@ -53,7 +54,7 @@ func New(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, service 
 			log.Error("failed to decode record", slog.String("error", decodeErr.Error()))
 			return franzgo.NewNonRetryableError(decodeErr)
 		}
-		return handleLinkProcessedUpdate(ctx, &event, service, log)
+		return handleLinkProcessedUpdate(ctx, &event, service, log, metrics)
 	}
 
 	dedup, err := franzgo.Deduplication(franzgo.DeduplicationConfig{
@@ -112,6 +113,7 @@ func handleLinkProcessedUpdate(
 	event *kafkadomain.ProcessedLinkUpdateEvent,
 	service Service,
 	log *slog.Logger,
+	metrics *metrics.BotMetrics,
 ) error {
 	if event.URL == "" {
 		log.ErrorContext(ctx, "link update event has empty url, skipping",
@@ -152,6 +154,10 @@ func handleLinkProcessedUpdate(
 
 	if err = service.SendUpdate(ctx, update); err != nil {
 		return fmt.Errorf("send update: %w", err)
+	}
+
+	if metrics != nil {
+		metrics.SentNotifications.Add(ctx, 1)
 	}
 
 	log.InfoContext(ctx, "link update processed",

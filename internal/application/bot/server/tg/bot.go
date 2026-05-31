@@ -7,9 +7,12 @@ import (
 	"net/url"
 	"strings"
 
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/metrics"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/telegram"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"go.uber.org/fx"
 )
 
@@ -23,7 +26,13 @@ type Service interface {
 	RemoveLinkTag(ctx context.Context, ChatID int64, linkURL url.URL, tag string) error
 }
 
-func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycle, svc Service) (*telegram.Bot, error) {
+func AddCommand(ctx context.Context, metrics *metrics.BotMetrics, command string) {
+	metrics.CommandRequests.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("command", command),
+	))
+}
+
+func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logger, lc fx.Lifecycle, svc Service, metrics *metrics.BotMetrics) (*telegram.Bot, error) {
 	b, err := telegram.New(appCtx, cfg, log)
 	if err != nil {
 		return nil, fmt.Errorf("create telegram bot: %w", err)
@@ -37,13 +46,15 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 		return send(message.Chat.ID, "Используйте /help для списка доступных команд.")
 	})
 
-	registerStartCommand(appCtx, b, log, svc)
-	registerCancelCommand(b)
-	registerTrackCommand(appCtx, b, svc)
-	registerUntrackCommand(appCtx, b, svc)
-	registerAddTagCommand(appCtx, b, svc)
-	registerRemoveTagCommand(appCtx, b, svc)
-	registerListCommand(appCtx, b, svc)
+	svc = NewMetricsClient(svc, metrics)
+
+	registerStartCommand(appCtx, b, log, svc, metrics)
+	registerCancelCommand(appCtx, b, metrics)
+	registerTrackCommand(appCtx, b, svc, metrics)
+	registerUntrackCommand(appCtx, b, svc, metrics)
+	registerAddTagCommand(appCtx, b, svc, metrics)
+	registerRemoveTagCommand(appCtx, b, svc, metrics)
+	registerListCommand(appCtx, b, svc, metrics)
 
 	b.EnableHelpCommand()
 
@@ -66,9 +77,10 @@ func New(appCtx context.Context, cfg config.TelegramServerConfig, log *slog.Logg
 	return b, nil
 }
 
-func registerStartCommand(ctx context.Context, b *telegram.Bot, log *slog.Logger, svc Service) {
+func registerStartCommand(ctx context.Context, b *telegram.Bot, log *slog.Logger, svc Service, metrics *metrics.BotMetrics) {
 	b.AddCommand("start", "Зарегистрироваться и начать работу", func(message telegram.Message, send telegram.Send) error {
 		log.Info("bot started by user", slog.String("username", message.From.UserName))
+		AddCommand(ctx, metrics, "start")
 
 		if err := svc.RegisterChat(ctx, message.Chat.ID); err != nil {
 			return send(message.Chat.ID, fmt.Sprintf("Ошибка регистрации: %s", err.Error()))
@@ -79,15 +91,17 @@ func registerStartCommand(ctx context.Context, b *telegram.Bot, log *slog.Logger
 	})
 }
 
-func registerCancelCommand(b *telegram.Bot) {
+func registerCancelCommand(ctx context.Context, b *telegram.Bot, metrics *metrics.BotMetrics) {
 	b.AddCommand("cancel", "Отменить текущую операцию", func(message telegram.Message, send telegram.Send) error {
+		AddCommand(ctx, metrics, "cancel")
 		b.Data.Clear(message.Chat.ID)
 		return send(message.Chat.ID, "Операция отменена.")
 	})
 }
 
-func registerTrackCommand(ctx context.Context, b *telegram.Bot, svc Service) {
+func registerTrackCommand(ctx context.Context, b *telegram.Bot, svc Service, metrics *metrics.BotMetrics) {
 	trackCmd := b.AddCommand("track", "Начать отслеживание ссылки", func(message telegram.Message, send telegram.Send) error {
+		AddCommand(ctx, metrics, "track")
 		b.Data.Clear(message.Chat.ID)
 		return send(message.Chat.ID, "Отправьте ссылку для отслеживания (или /cancel для отмены):")
 	})
@@ -144,8 +158,9 @@ func handleTrackAddWithTags(ctx context.Context, b *telegram.Bot, svc Service) t
 	}
 }
 
-func registerUntrackCommand(ctx context.Context, b *telegram.Bot, svc Service) {
+func registerUntrackCommand(ctx context.Context, b *telegram.Bot, svc Service, metrics *metrics.BotMetrics) {
 	untrackCmd := b.AddCommand("untrack", "Прекратить отслеживание ссылки", func(message telegram.Message, send telegram.Send) error {
+		AddCommand(ctx, metrics, "untrack")
 		b.Data.Clear(message.Chat.ID)
 		return send(message.Chat.ID, "Отправьте ссылку для удаления из отслеживания (или /cancel для отмены):")
 	})
@@ -168,7 +183,7 @@ func registerUntrackCommand(ctx context.Context, b *telegram.Bot, svc Service) {
 	})
 }
 
-func registerAddTagCommand(ctx context.Context, b *telegram.Bot, svc Service) {
+func registerAddTagCommand(ctx context.Context, b *telegram.Bot, svc Service, metrics *metrics.BotMetrics) {
 	registerTagCommand(
 		ctx,
 		b,
@@ -184,10 +199,11 @@ func registerAddTagCommand(ctx context.Context, b *telegram.Bot, svc Service) {
 		func(tag, link string) string {
 			return fmt.Sprintf("Тег %q добавлен к ссылке %s.", tag, link)
 		},
+		metrics,
 	)
 }
 
-func registerRemoveTagCommand(ctx context.Context, b *telegram.Bot, svc Service) {
+func registerRemoveTagCommand(ctx context.Context, b *telegram.Bot, svc Service, metrics *metrics.BotMetrics) {
 	registerTagCommand(
 		ctx,
 		b,
@@ -203,6 +219,7 @@ func registerRemoveTagCommand(ctx context.Context, b *telegram.Bot, svc Service)
 		func(tag, link string) string {
 			return fmt.Sprintf("Тег %q удалён у ссылки %s.", tag, link)
 		},
+		metrics,
 	)
 }
 
@@ -217,8 +234,10 @@ func registerTagCommand(
 	parseErrorPrompt string,
 	action func(context.Context, int64, url.URL, string) error,
 	successMessage func(tag, link string) string,
+	metrics *metrics.BotMetrics,
 ) {
 	cmd := b.AddCommand(command, description, func(message telegram.Message, send telegram.Send) error {
+		AddCommand(ctx, metrics, command)
 		b.Data.Clear(message.Chat.ID)
 		return send(message.Chat.ID, urlPrompt)
 	})
@@ -258,8 +277,9 @@ func registerTagCommand(
 	})
 }
 
-func registerListCommand(ctx context.Context, b *telegram.Bot, svc Service) {
+func registerListCommand(ctx context.Context, b *telegram.Bot, svc Service, metrics *metrics.BotMetrics) {
 	listCmd := b.AddCommand("list", "Список отслеживаемых ссылок", func(message telegram.Message, send telegram.Send) error {
+		AddCommand(ctx, metrics, "list")
 		b.Data.Clear(message.Chat.ID)
 		return send(message.Chat.ID, "Введите теги через запятую для фильтрации (или /skip чтобы показать все):")
 	})
