@@ -1,0 +1,115 @@
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: memory-alerts
+      folder: OTel
+      interval: 1m
+      rules:
+        - uid: dfnqknwpfas5ca
+          title: RAM ALERT SCRAPPER
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: sum(otel_go_memory_used_bytes{service_name="scrapper"}) by (service_name)
+                instant: true
+                intervalMs: 1000
+                legendFormat: 'SERVICE: {{service_name}}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 2.68435456e+08
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations: {}
+          labels:
+            language: go
+            service: scrapper
+          isPaused: false
+          notification_settings:
+            receiver: empty
+        - uid: dfnqknwpfas5cb
+          title: RAM ALERT BOT
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: sum(otel_go_memory_used_bytes{service_name="bot"}) by (service_name)
+                instant: true
+                intervalMs: 1000
+                legendFormat: 'SERVICE: {{service_name}}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 2.68435456e+08
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations: {}
+          labels:
+            language: go
+            service: bot
+          isPaused: false
+          notification_settings:
+            receiver: empty

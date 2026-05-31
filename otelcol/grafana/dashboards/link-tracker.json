@@ -951,7 +951,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "sum(rate(otel_sent_notification_total{service_name=\"bot\"}[$__rate_interval]))",
+                        "expr": "sum(otel_sent_notification_total{service_name=\"bot\"}) by (service_name)",
                         "legendFormat": "Нотификации/с"
                       }
                     },
@@ -1272,7 +1272,7 @@
       "timezone": "browser",
       "from": "now-30m",
       "to": "now",
-      "autoRefresh": "",
+      "autoRefresh": "5s",
       "autoRefreshIntervals": [
         "5s",
         "10s",
