@@ -43,8 +43,10 @@ func (m *metricsLinkChecker) CheckForUpdates(ctx context.Context, link url.URL, 
 			attribute.String("scope_type", host),
 		),
 	)
-
-	return res, fmt.Errorf("failed to check for updates: %w", err)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check for updates: %w", err)
+	}
+	return res, nil
 }
 
 func normalizeHost(link url.URL) string {
