@@ -4,6 +4,8 @@ Telegram-бот для отслеживания обновлений по ссы
 
 Система состоит из двух микросервисов - **Bot** и **Scrapper**, которые взаимодействуют по HTTP или gRPC.
 
+![Bot](./.gitlab/bot.gif)
+
 ## Архитектура
 
 ```
@@ -221,28 +223,153 @@ config/                 - конфигурационные файлы
 ![Agent Dependency Graph](./.gitlab/agent.svg)
 
 
+## Телеметрия
+
+### Архитерктура
+
+```mermaid
+graph TD
+    %% Стиль для компонентов
+    classDef apps fill;
+    classDef infra fill;
+    classDef storage fill;
+    classDef visual fill;
+
+    subgraph Applications [Приложения]
+        Bot[Telegram Bot]:::apps
+        Scrapper[Scrapper Service]:::apps
+    end
+
+    subgraph TelemetryLayer [Сбор данных]
+        OtelCol[OpenTelemetry Collector]:::infra
+        MetricsEP["Endpoint: :8889/metrics <br> (Prometheus Exporter)"]:::infra
+    end
+
+    subgraph Monitoring [Мониторинг]
+        Prom[Prometheus Server]:::storage
+    end
+
+    subgraph Visualization [Визуализация]
+        Grafana[Grafana Dashboard]:::visual
+    end
+
+    Bot -- "Push OTLP (gRPC:4317)" --> OtelCol
+    Scrapper -- "Push OTLP (gRPC:4317)" --> OtelCol
+    
+    OtelCol -.-> MetricsEP
+    
+    Prom -- "Pull / Scrape (HTTP:8889/metrics)" --> MetricsEP
+    Grafana -- "PromQL Queries" --> Prom
+```
+
+Scrapper и Bot работают по push модели, и передают на OpenTelemetry Collector, который уже работает по pull модели и реализует endpoint /metrics. Сбор данных происходит в Prometheus, и визуализируется в Grafana.
+
+### Scrapper telemetry
+
+![Scrapper Telemetry](./.gitlab/grafana_scrapper.png)
+
+#### Scrapper: RED — Rate (RPS по методам)
+```promql
+sum(rate(otel_api_requests_total{service_name="scrapper"}[5m])) by (method)
+```
+![Scrapper PromQL 1](./.gitlab/prom_q/scrapper_1.png)
+
+#### Scrapper: RED — Error Rate (по статусам)
+```promql
+sum(rate(otel_api_requests_total{service_name="scrapper"}[5m])) by (status_code)
+```
+![Scrapper PromQL 2](./.gitlab/prom_q/scrapper_2.png)
+
+#### Scrapper: Duration scrape — p50 / p95 / p99 по домену
+```promql
+histogram_quantile(0.50, sum(rate(otel_request_duration_ms_total_milliseconds_bucket{service_name="scrapper", scope="external_source"}[5m])) by (le, scope_type))
+```
+![Scrapper PromQL 3](./.gitlab/prom_q/scrapper_3.png)
+
+#### Scrapper: Ссылки на мониторинге (по домену)
+```promql
+otel_links_on_track_total{service_name="scrapper"}
+```
+![Scrapper PromQL 4](./.gitlab/prom_q/scrapper_4.png)
+
+#### Scrapper: Память (Heap / Stack)
+```promql
+otel_go_memory_used_bytes{service_name="scrapper", go_memory_type="other"}
+otel_go_memory_used_bytes{service_name="scrapper", go_memory_type="stack"}
+```
+![Scrapper PromQL 5](./.gitlab/prom_q/scrapper_5.png)
+
+#### Scrapper: Горутины
+```promql
+otel_go_goroutine_count{service_name="scrapper"}
+```
+![Scrapper PromQL 6](./.gitlab/prom_q/scrapper_6.png)
+
+### Bot telemetry
+
+![Agent Telemetry](./.gitlab/grafana_bot.png)
+
+Bot: RED — Запросы к боту (по командам)
+```promql
+sum(rate(otel_command_requests_total{service_name="bot"}[5m])) by (command)
+```
+![Bot PromQL 1](./.gitlab/prom_q/bot_1.png)
+
+Bot: Duration обработки команды — p50 / p95 / p99 по типу
+```promql
+histogram_quantile(0.50, sum(rate(otel_command_duration_ms_total_milliseconds_bucket{service_name="bot"}[5m])) by (le, scope_type))
+```
+![Bot PromQL 2](./.gitlab/prom_q/bot_2.png)
+
+Bot: Отправленные нотификации
+```promql
+sum(otel_sent_notification_total{service_name="bot"}) by (service_name)
+```
+![Bot PromQL 3](./.gitlab/prom_q/bot_3.png)
+
+Bot: Память (Heap / Stack)
+```promql
+otel_go_memory_used_bytes{service_name="bot", go_memory_type="other"}
+otel_go_memory_used_bytes{service_name="bot", go_memory_type="stack"}
+```
+![Bot PromQL 4](./.gitlab/prom_q/bot_4.png)
+
+Bot: Горутины
+```promql
+otel_go_goroutine_count{service_name="bot"}
+```
+![Bot PromQL 5](./.gitlab/prom_q/bot_5.png)
+
 ## Функциональные требования
 
 | № | Описание |
 |---|----------|
-| FR-1 | AI Agent должен выполнять приоритизацию обновлений |
-| FR-2 | AI Agent должен выполнять группировку связанных обновлений |
-| FR-3 | AI Agent должен публиковать обработанные события в Kafka |
+| FR-1 | Компоненты внешних систем для Scrapper-сервиса (БД, источники данных, LLM, Kafka) собирают метрики о количестве и длительности запросов |
+| FR-2 | Компоненты пользовательского ввода для Bot-приложения собирают метрики о количестве и типе запросов (label - request_type) |
+| FR-3 | Компоненты сетевого взаимодействия для Scrapper-сервиса собирают RED метрики |
+| FR-4 | Scrapper-сервис имеет ручку /metrics для передачи метрик |
+| FR-5 | Bot-приложение имеет выделенный порт и ручку /metrics на нем для передачи метрик (например, bot-service:8011/metrics) |
 
 ## Нефункциональные требования
 
 | № | Описание |
 |---|----------|
-| NFR-1 | Коммуникация между сервисами осуществляется через Apache Kafka |
+| NFR-1 | Метрики отдаются в формате Prometheus |
+| NFR-2 | Метрики унифицированы для одинаковых случаев (например, поход во внешний источник) |
+| NFR-3 | Дашборд в Grafana читаем, у каждой визуализации есть аннотация и понятное название |
 
 ## Критерии оценки
 
 | Требование | Балл | Статус |
 |-----------|------|--------|
-| Приоритизация (FR-1) | 15 | ✅ |
-| Группировка (FR-2) | 15 | ✅ |
-| Публикация в Kafka (FR-3) | 15 | ✅ |
-| Обязательные тесты | 10 | ✅ |
-| Основных баллов | 55 | ✅ |
-| Кросс-ревью кода (дополнительные баллы) | 10 | — |
-| Максимальное количество баллов | 65 | — |
+| Собираются метрики из Scrapper-сервиса | 30 | 🟡 |
+| Собираются метрики по Bot-приложению | 30 | 🟡 |
+| Построен дашборд в Grafana и описаны PromQL запросы для визуализаций | 15 | 🟢 |
+| Основных баллов | 55 | 🟡 |
+| Метрики передаются приложениями по Push-модели через Prometheus Pushgateway | 5 | 🟢 |
+| На метрику потребления RAM добавлен алерт через Grafana Alert | 5 | 🟢 |
+| Кросс-ревью | 10 | — |
+| Баллы за дополнительные критерии | 20 | — |
+| Максимальное количество баллов | 75 | — |
+
+*FR-4 и FR-5 - требования по отдаче метрик реализованы через агрегатор OpenTelemetry Collector. В нём присутствует endpoint /metrics, который возвращает метрики в формате Prometheus. Это гораздо удобнее для настройки телеметрии и не добавляет лишние порты в приложение*

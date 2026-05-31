@@ -1,0 +1,34 @@
+Scrapper: RED — Rate (RPS по методам)
+sum(rate(otel_api_requests_total{service_name=\"scrapper\"}[$__rate_interval])) by (method)
+
+Scrapper: RED — Error Rate (по статусам)
+sum(rate(otel_api_requests_total{service_name=\"scrapper\"}[$__rate_interval])) by (status_code)
+
+Scrapper: Duration scrape — p50 / p95 / p99 по домену
+histogram_quantile(0.50, sum(rate(otel_request_duration_ms_total_milliseconds_bucket{service_name=\"scrapper\", scope=\"external_source\"}[$__rate_interval])) by (le, scope_type))
+
+Scrapper: Ссылки на мониторинге (по домену)
+otel_links_on_track_total{service_name=\"scrapper\"}
+
+Scrapper: Память (Heap / Stack)
+otel_go_memory_used_bytes{service_name=\"scrapper\", go_memory_type=\"other\"}
+otel_go_memory_used_bytes{service_name=\"scrapper\", go_memory_type=\"stack\"}
+
+Scrapper: Горутины
+otel_go_goroutine_count{service_name=\"scrapper\"}
+
+Bot: RED — Запросы к боту (по командам)
+sum(rate(otel_command_requests_total{service_name=\"bot\"}[$__rate_interval])) by (command)
+
+Bot: Duration обработки команды — p50 / p95 / p99 по типу
+histogram_quantile(0.50, sum(rate(otel_command_duration_ms_total_milliseconds_bucket{service_name=\"bot\"}[$__rate_interval])) by (le, scope_type))
+
+Bot: Отправленные нотификации
+sum(otel_sent_notification_total{service_name=\"bot\"}) by (service_name)
+
+Bot: Память (Heap / Stack)
+otel_go_memory_used_bytes{service_name=\"bot\", go_memory_type=\"other\"}
+otel_go_memory_used_bytes{service_name=\"bot\", go_memory_type=\"stack\"}
+
+Bot: Горутины
+otel_go_goroutine_count{service_name=\"bot\"}
