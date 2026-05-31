@@ -15,6 +15,7 @@ dotenv:
 
 vars:
   KAFKA_COMPOSE_FILE: docker-compose.kafka.yaml
+  TELEMETRY_COMPOSE_FILE: docker-compose.telemetry.yaml
   PATH_MAIN_BOT: ./cmd/bot
   PATH_MAIN_SCRAPPER: ./cmd/scrapper
   DOCKER_BOT_KAFKA_HTTP: docker/bot/kafka/Dockerfile.kafka.http
@@ -349,17 +350,17 @@ tasks:
   docker:up:kafka:grpc:
     desc: Start full stack (Kafka mode, gRPC variant)
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile kafka-grpc up -d --wait
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} -f {{.TELEMETRY_COMPOSE_FILE}} --profile kafka-grpc up -d --wait
 
   docker:down:
     desc: Stop all containers
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc down
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} -f {{.TELEMETRY_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc down
 
   docker:down:v:
     desc: Stop all containers and remove volumes
     cmds:
-      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc down -v
+      - docker compose -f docker-compose.yaml -f {{.KAFKA_COMPOSE_FILE}} -f {{.TELEMETRY_COMPOSE_FILE}} --profile http --profile grpc --profile kafka-http --profile kafka-grpc down -v
 
   docker:logs:
     desc: Follow logs for all running containers

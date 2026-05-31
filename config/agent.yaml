@@ -44,5 +44,5 @@ grouping:
   window-ms: 30000
 
 ai:
-  enable: true
+  enable: false
   model: "llama3.2:3b"

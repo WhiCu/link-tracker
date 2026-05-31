@@ -13,6 +13,19 @@ telegram_server:
     target_url: "http://localhost:8080"
     timeout: 10s
 
+telemetry:
+  service_name: "bot"
+  service_version: "dev"
+  environment: "local"
+  exporter:
+    endpoint: "otelcol:4317"
+    insecure: true
+    timeout: "10s"
+  sampler:
+    type: "always"
+  metric:
+    interval: "10s"
+
 kafka:
   topic: "link-processed-updates"
   dlq_topic: "link-updates.dlq"
