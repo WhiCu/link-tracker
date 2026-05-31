@@ -12,8 +12,11 @@ import (
 	scrapperservice "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/scrapper/v1/service"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/scrapper/v1/service/v1serviceconnect"
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/metrics"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 )
@@ -209,7 +212,35 @@ func domainErrorToConnect(err error) *connect.Error {
 		return connect.NewError(connect.CodeInternal, err)
 	}
 }
-func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Server, error) {
+
+func newMetricsInterceptor(metrics *metrics.ScrapperMetrics) connect.UnaryInterceptorFunc {
+	return func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			if metrics == nil {
+				return next(ctx, req)
+			}
+
+			resp, err := next(ctx, req)
+			code := connect.CodeOf(err)
+
+			source := req.Header().Get("X-Source")
+			if source == "" {
+				source = "bot"
+			}
+
+			metrics.APIRequests.Add(ctx, 1, metric.WithAttributes(
+				attribute.String("method", req.Spec().Procedure),
+				attribute.String("protocol", req.Peer().Protocol),
+				attribute.String("status_code", code.String()),
+				attribute.String("source", source),
+			))
+
+			return resp, err
+		}
+	}
+}
+
+func New(cfg config.ServerConfig, log *slog.Logger, service Service, metrics *metrics.ScrapperMetrics) (*http.Server, error) {
 	srv := &Server{log: log, service: service}
 
 	validateInterceptor := validate.NewInterceptor(
@@ -218,7 +249,10 @@ func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Serv
 
 	path, handler := v1serviceconnect.NewScrapperServiceHandler(
 		srv,
-		connect.WithInterceptors(validateInterceptor),
+		connect.WithInterceptors(
+			newMetricsInterceptor(metrics),
+			validateInterceptor,
+		),
 	)
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)

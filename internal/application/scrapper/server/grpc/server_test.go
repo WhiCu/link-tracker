@@ -22,7 +22,7 @@ import (
 
 func newGRPCTestServer(t *testing.T, svc *mocks.Service) (*httptest.Server, v1serviceconnect.ScrapperServiceClient) {
 	t.Helper()
-	srv, err := New(config.ServerConfig{}, logger.NewNOPSlog(), svc)
+	srv, err := New(config.ServerConfig{}, logger.NewNOPSlog(), svc, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +300,7 @@ func TestScrapperGRPCServer(t *testing.T) {
 
 		Convey("New", func() {
 			Convey("Создание сервера с конфигурацией", func() {
-				srv, err := New(config.ServerConfig{Host: "0.0.0.0", Port: "9092"}, logger.NewNOPSlog(), svc)
+				srv, err := New(config.ServerConfig{Host: "0.0.0.0", Port: "9092"}, logger.NewNOPSlog(), svc, nil)
 				So(err, ShouldBeNil)
 				So(srv, ShouldNotBeNil)
 				So(srv.Addr, ShouldEqual, "0.0.0.0:9092")

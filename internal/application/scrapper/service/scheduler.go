@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/go-co-op/gocron/v2"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/metrics"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 )
@@ -40,6 +41,7 @@ type Scheduler struct {
 	client    Client
 	strategy  UpdateStrategy
 	log       *slog.Logger
+	metrics   *metrics.ScrapperMetrics
 }
 
 func NewScheduler(
@@ -50,6 +52,7 @@ func NewScheduler(
 	checker LinkChecker,
 	client Client,
 	strategy UpdateStrategy,
+	metrics *metrics.ScrapperMetrics,
 ) (*Scheduler, error) {
 	s, err := gocron.NewScheduler()
 	if err != nil {
@@ -60,11 +63,12 @@ func NewScheduler(
 		scheduler: s,
 		ctx:       ctx,
 		storage:   storage,
-		checker:   checker,
+		checker:   newMetricsLinkChecker(checker, metrics),
 		client:    client,
 		log:       log,
 		cfg:       cfg,
 		strategy:  strategy,
+		metrics:   metrics,
 	}
 
 	_, err = s.NewJob(

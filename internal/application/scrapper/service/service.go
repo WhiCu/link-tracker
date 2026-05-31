@@ -9,6 +9,7 @@ import (
 	"time"
 
 	srverror "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/error"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/metrics"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/cache"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
@@ -252,8 +253,9 @@ func New(
 	cache LinksCache,
 	schedulerStorage SchedulerStorage,
 	checker LinkChecker,
+	metrics *metrics.ScrapperMetrics,
 ) (*Service, error) {
-	scheduler, err := NewScheduler(appCtx, cfg.Scheduler, log.WithGroup("scheduler"), schedulerStorage, checker, client, strategy)
+	scheduler, err := NewScheduler(appCtx, cfg.Scheduler, log.WithGroup("scheduler"), schedulerStorage, checker, client, strategy, metrics)
 	if err != nil {
 		return nil, fmt.Errorf("create scheduler: %w", err)
 	}

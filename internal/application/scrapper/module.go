@@ -14,12 +14,14 @@ import (
 	httpclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/http"
 	kafkaclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/kafka"
 	storclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/client/storage"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/metrics"
 	grpcserver "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/grpc"
 	server "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/server/http"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/service"
 	infcache "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/cache"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	infstorage "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/storage"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/telemetry"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/transport"
 	pkgclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/client"
 	"go.uber.org/fx"
@@ -31,12 +33,13 @@ func provideFallbackHTTPClient(
 	kafkaCfg config.KafkaConfig,
 	log *slog.Logger,
 	lc fx.Lifecycle,
+	metrics *metrics.ScrapperMetrics,
 ) (service.Client, error) {
 	httpClient, err := provideHTTPClient(clientCfg, log)
 	if err != nil {
 		return nil, fmt.Errorf("create primary http client for fallback: %w", err)
 	}
-	kafkaCli, err := provideKafkaClient(ctx, kafkaCfg, log, lc)
+	kafkaCli, err := provideKafkaClient(ctx, kafkaCfg, log, lc, metrics)
 	if err != nil {
 		return nil, fmt.Errorf("create fallback kafka client: %w", err)
 	}
@@ -72,8 +75,8 @@ func provideGRPCClient(cfg config.ClientConfig, log *slog.Logger) (*grpcclient.C
 	return c, nil
 }
 
-func provideKafkaClient(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, lc fx.Lifecycle) (*kafkaclient.Client, error) {
-	c, err := kafkaclient.New(ctx, cfg, log)
+func provideKafkaClient(ctx context.Context, cfg config.KafkaConfig, log *slog.Logger, lc fx.Lifecycle, metrics *metrics.ScrapperMetrics) (*kafkaclient.Client, error) {
+	c, err := kafkaclient.New(ctx, cfg, log, metrics)
 	if err != nil {
 		return nil, fmt.Errorf("create kafka client: %w", err)
 	}
@@ -226,11 +229,15 @@ func makeModule(clientProvider any, serviceAs any, serverProvider any, useOutbox
 		loadconf.NewSubConfig[config.ScrapperConfig, config.KafkaConfig](),
 		loadconf.NewSubConfig[config.ScrapperServiceConfig, config.ServerConfig](),
 		loadconf.NewSubConfig[config.ScrapperConfig, config.StorageConfig](),
+		loadconf.NewSubConfig[config.ScrapperConfig, config.TelemetryConfig](),
 		clientModule(clientProvider),
 		storageModule(),
 		checkerModule(),
 		strategyModule(useOutbox),
 		serviceModule(serviceAs),
+
+		fx.Invoke(telemetry.New),
+		fx.Provide(metrics.NewScrapperMetrics),
 		fx.Provide(serverProvider),
 		fx.Invoke(New),
 	)
@@ -240,7 +247,7 @@ var HTTPModule = makeModule(provideHTTPClient, new(server.Service), server.New, 
 
 var GRPCModule = makeModule(provideGRPCClient, new(grpcserver.Service), grpcserver.New, false)
 
-var KafkaGRPCModule = makeModule(provideKafkaClient, new(grpcserver.Service), grpcserver.New, true)
+var KafkaGRPCModule = makeModule(provideKafkaClient, new(grpcserver.Service), grpcserver.New, true) // main
 
 var KafkaHTTPModule = makeModule(provideKafkaClient, new(server.Service), server.New, true)
 
