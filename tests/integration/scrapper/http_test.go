@@ -84,7 +84,7 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelWarn}))
 
 	storage := inmemory.NewStorage(log.WithGroup("storage"))
-	storageWrapper := scrapperclientstorage.NewStorage(log.WithGroup("storage-wrapper"), storage)
+	storageWrapper := scrapperclientstorage.NewStorage(log.WithGroup("storage-wrapper"), storage, nil)
 	recorder := &updateRecorder{}
 
 	mockChecker := mocks.NewLinkChecker(t)
@@ -115,6 +115,7 @@ func setupScrapperHTTP(t *testing.T) *scrapperTestEnv {
 		log.WithGroup("scrapper-service"), lc,
 		recorder, scrapperservice.NewSimpleUpdateStrategy(recorder, storageWrapper),
 		storageWrapper, cache.NopLinksCache{}, storageWrapper, mockChecker,
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)

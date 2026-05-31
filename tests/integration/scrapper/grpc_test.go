@@ -35,7 +35,7 @@ func setupScrapperGRPC(t *testing.T) *grpcScrapperTestEnv {
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelWarn}))
 
 	storage := inmemory.NewStorage(log.WithGroup("storage"))
-	storageWrapper := scrapperclientstorage.NewStorage(log.WithGroup("storage-wrapper"), storage)
+	storageWrapper := scrapperclientstorage.NewStorage(log.WithGroup("storage-wrapper"), storage, nil)
 	recorder := &updateRecorder{}
 
 	mockChecker := mocks.NewLinkChecker(t)
@@ -51,13 +51,14 @@ func setupScrapperGRPC(t *testing.T) *grpcScrapperTestEnv {
 		log.WithGroup("scrapper-service"), lc,
 		recorder, scrapperservice.NewSimpleUpdateStrategy(recorder, storageWrapper),
 		storageWrapper, cache.NopLinksCache{}, storageWrapper, mockChecker,
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	srv, err := scrapperservergrpc.New(
-		config.ServerConfig{Host: "127.0.0.1"}, log.WithGroup("scrapper-server"), svc,
+		config.ServerConfig{Host: "127.0.0.1"}, log.WithGroup("scrapper-server"), svc, nil,
 	)
 	if err != nil {
 		t.Fatal(err)
