@@ -8,6 +8,39 @@ import (
 	logconf "github.com/whicu-modules/logger/config"
 )
 
+type TelemetryConfig struct {
+	ServiceName    string `yaml:"service_name" env:"SERVICE_NAME" env-required:"true"`
+	ServiceVersion string `yaml:"service_version" env:"SERVICE_VERSION" env-required:"true"`
+	Environment    string `yaml:"environment" env:"ENVIRONMENT" env-required:"true"`
+
+	Exporter ExporterConfig `yaml:"exporter"`
+
+	Sampler SamplerConfig `yaml:"sampler"`
+	Metric  MetricConfig  `yaml:"metric"`
+}
+
+type ExporterConfig struct {
+	Endpoint string `yaml:"endpoint" env:"OTEL_EXPORTER_ENDPOINT" env-required:"true"`
+
+	Insecure bool `yaml:"insecure" env:"OTEL_EXPORTER_INSECURE" env-default:"false"`
+
+	Compressor string `yaml:"compressor" env:"OTEL_EXPORTER_COMPRESSOR" env-default:""`
+
+	Timeout time.Duration `yaml:"timeout" env:"OTEL_EXPORTER_TIMEOUT" env-default:"10s"`
+}
+
+type SamplerConfig struct {
+	Type string `yaml:"type" env:"SAMPLER_TYPE" env-default:"always"`
+
+	Ratio float64 `yaml:"ratio" env:"SAMPLER_RATIO" env-default:"1"`
+
+	ParentBased bool `yaml:"parent_based" env:"SAMPLER_PARENT_BASED" env-default:"false"`
+}
+
+type MetricConfig struct {
+	Interval time.Duration `yaml:"interval" env:"METRIC_INTERVAL" env-default:"60s"`
+}
+
 type AgentConfig struct {
 	AI             AIConfig             `yaml:"ai"`
 	Kafka          KafkaConfig          `yaml:"kafka"`
@@ -20,7 +53,7 @@ type AgentConfig struct {
 }
 
 type AIConfig struct {
-	Enable     bool   `yaml:"enable" env:"AI_ENABLE" env-required:"true"`
+	Enable     bool   `yaml:"enable" env:"AI_ENABLE" env-default:"false"`
 	Model      string `yaml:"model" env:"AI_MODEL" env-default:"llama3"`
 	ServerURL  string `yaml:"server_url" env:"AI_SERVER_URL" env-default:"http://127.0.0.1:11434"`
 	TimeoutSec int    `yaml:"timeout_sec" env:"AI_TIMEOUT_SEC" env-default:"120"`
@@ -245,6 +278,7 @@ type ValkeyCacheConfig struct {
 type BotConfig struct {
 	Kafka          KafkaConfig          `yaml:"kafka"`
 	TelegramServer TelegramServerConfig `yaml:"telegram_server"`
+	Telemetry      TelemetryConfig      `yaml:"telemetry"`
 	Logger         logconf.Config       `yaml:"logger"`
 	DI             DI                   `yaml:"di"`
 }
@@ -253,6 +287,7 @@ type ScrapperConfig struct {
 	Kafka           KafkaConfig           `yaml:"kafka"`
 	ScrapperService ScrapperServiceConfig `yaml:"scrapper_service"`
 	Cache           ValkeyCacheConfig     `yaml:"cache"`
+	Telemetry       TelemetryConfig       `yaml:"telemetry"`
 	Logger          logconf.Config        `yaml:"logger"`
 	DI              DI                    `yaml:"di"`
 	Storage         StorageConfig         `yaml:"storage"`
