@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"time"
 
@@ -30,7 +31,7 @@ func (m *metricsLinkChecker) CheckForUpdates(ctx context.Context, link url.URL, 
 	res, err := m.next.CheckForUpdates(ctx, link, since)
 
 	if m.metrics == nil {
-		return res, err
+		return res, fmt.Errorf("metrics not initialized: %w", err)
 	}
 
 	host := normalizeHost(link)
@@ -43,7 +44,7 @@ func (m *metricsLinkChecker) CheckForUpdates(ctx context.Context, link url.URL, 
 		),
 	)
 
-	return res, err
+	return res, fmt.Errorf("failed to check for updates: %w", err)
 }
 
 func normalizeHost(link url.URL) string {

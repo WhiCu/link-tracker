@@ -17,8 +17,6 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 )
 
 type Service interface {
@@ -259,8 +257,15 @@ func New(cfg config.ServerConfig, log *slog.Logger, service Service, metrics *me
 
 	log.Debug("grpc server started", slog.String("host", cfg.Host), slog.String("port", cfg.Port))
 
-	return &http.Server{
+	s := &http.Server{
 		Addr:    cfg.Host + ":" + cfg.Port,
-		Handler: h2c.NewHandler(mux, &http2.Server{}),
-	}, nil
+		Handler: mux,
+	}
+
+	s.Protocols = new(http.Protocols)
+	s.Protocols.SetHTTP1(true)
+	s.Protocols.SetUnencryptedHTTP2(true)
+
+	return s, nil
+
 }

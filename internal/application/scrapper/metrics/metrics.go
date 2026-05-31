@@ -1,6 +1,8 @@
 package metrics
 
 import (
+	"fmt"
+
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/metric"
 )
@@ -19,7 +21,7 @@ func NewScrapperMetrics() (*ScrapperMetrics, error) {
 		metric.WithDescription("Number of tracked links in storage"),
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to create links_on_track_total counter: %w", err)
 	}
 
 	durationBuckets := []float64{5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
@@ -30,7 +32,7 @@ func NewScrapperMetrics() (*ScrapperMetrics, error) {
 		metric.WithExplicitBucketBoundaries(durationBuckets...),
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to create request_duration_ms_total histogram: %w", err)
 	}
 
 	apiReq, err := meter.Int64Counter(
@@ -38,7 +40,7 @@ func NewScrapperMetrics() (*ScrapperMetrics, error) {
 		metric.WithDescription("Count of incoming API requests"),
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to create api_requests_total counter: %w", err)
 	}
 
 	return &ScrapperMetrics{

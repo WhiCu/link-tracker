@@ -35,40 +35,6 @@ func NewStorage(_ *slog.Logger, storage infstorage.Backend, metrics *metrics.Scr
 	}
 }
 
-func (s *Storage) recordDuration(ctx context.Context, scopeType string, start time.Time) {
-	if s.metrics == nil {
-		return
-	}
-	if scopeType == "" {
-		scopeType = "unknown"
-	}
-	durationMs := time.Since(start).Milliseconds()
-	s.metrics.RequestDuration.Record(
-		ctx,
-		durationMs,
-		metric.WithAttributes(
-			attribute.String("scope", "database"),
-			attribute.String("scope_type", scopeType),
-		),
-	)
-}
-func (s *Storage) upLinksOnTrack(ctx context.Context, domain string) {
-	if s.metrics == nil {
-		return
-	}
-	s.metrics.LinksOnTrack.Add(ctx, 1, metric.WithAttributes(
-		attribute.String("tracked_source", domain),
-	))
-}
-func (s *Storage) downLinksOnTrack(ctx context.Context, domain string) {
-	if s.metrics == nil {
-		return
-	}
-	s.metrics.LinksOnTrack.Add(ctx, -1, metric.WithAttributes(
-		attribute.String("tracked_source", domain),
-	))
-}
-
 func mapStorageError(err error) error {
 	if err == nil {
 		return nil
@@ -220,4 +186,37 @@ func (s *Storage) RunInTransaction(ctx context.Context, fn func(ctx context.Cont
 		return mapStorageError(err)
 	}
 	return nil
+}
+func (s *Storage) recordDuration(ctx context.Context, scopeType string, start time.Time) {
+	if s.metrics == nil {
+		return
+	}
+	if scopeType == "" {
+		scopeType = "unknown"
+	}
+	durationMs := time.Since(start).Milliseconds()
+	s.metrics.RequestDuration.Record(
+		ctx,
+		durationMs,
+		metric.WithAttributes(
+			attribute.String("scope", "database"),
+			attribute.String("scope_type", scopeType),
+		),
+	)
+}
+func (s *Storage) upLinksOnTrack(ctx context.Context, domain string) {
+	if s.metrics == nil {
+		return
+	}
+	s.metrics.LinksOnTrack.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("tracked_source", domain),
+	))
+}
+func (s *Storage) downLinksOnTrack(ctx context.Context, domain string) {
+	if s.metrics == nil {
+		return
+	}
+	s.metrics.LinksOnTrack.Add(ctx, -1, metric.WithAttributes(
+		attribute.String("tracked_source", domain),
+	))
 }

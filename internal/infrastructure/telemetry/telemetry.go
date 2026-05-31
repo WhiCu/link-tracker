@@ -49,21 +49,21 @@ func InitTelemetry(ctx context.Context, cfg config.TelemetryConfig, log *slog.Lo
 		return nil, err
 	}
 
-	if err := runtime.Start(runtime.WithMinimumReadMemStatsInterval(otelRuntimeInterval)); err != nil {
-		log.Error("Failed to start runtime metrics", slog.Any("error", err))
+	if errRuntime := runtime.Start(runtime.WithMinimumReadMemStatsInterval(otelRuntimeInterval)); errRuntime != nil {
+		log.Error("Failed to start runtime metrics", slog.Any("error", errRuntime))
 		_ = tp.Shutdown(ctx)
 		_ = mp.Shutdown(ctx)
-		return nil, fmt.Errorf("failed to start runtime metrics: %w", err)
+		return nil, fmt.Errorf("failed to start runtime metrics: %w", errRuntime)
 	}
 
 	shutdownFunc := func(shutdownCtx context.Context) {
-		if err := tp.Shutdown(shutdownCtx); err != nil {
-			log.Error("Failed to shutdown tracer provider", slog.Any("error", err))
-			otel.Handle(fmt.Errorf("failed to shutdown tracer provider: %w", err))
+		if errTrace := tp.Shutdown(shutdownCtx); errTrace != nil {
+			log.Error("Failed to shutdown tracer provider", slog.Any("error", errTrace))
+			otel.Handle(fmt.Errorf("failed to shutdown tracer provider: %w", errTrace))
 		}
-		if err := mp.Shutdown(shutdownCtx); err != nil {
-			log.Error("Failed to shutdown meter provider", slog.Any("error", err))
-			otel.Handle(fmt.Errorf("failed to shutdown meter provider: %w", err))
+		if errMeter := mp.Shutdown(shutdownCtx); errMeter != nil {
+			log.Error("Failed to shutdown meter provider", slog.Any("error", errMeter))
+			otel.Handle(fmt.Errorf("failed to shutdown meter provider: %w", errMeter))
 		}
 	}
 

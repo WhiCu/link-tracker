@@ -11,8 +11,6 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/gen/go/bot/v1/service/v1serviceconnect"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/config"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 )
 
 type Service interface {
@@ -60,8 +58,14 @@ func New(cfg config.ServerConfig, log *slog.Logger, service Service) (*http.Serv
 
 	log.Debug("grpc server started", slog.String("host", cfg.Host), slog.String("port", cfg.Port))
 
-	return &http.Server{
+	// https://www.clarityboss.com/blog/go-http2-cleartext-h2c-cloud-run
+	s := &http.Server{
 		Addr:    cfg.Host + ":" + cfg.Port,
-		Handler: h2c.NewHandler(mux, &http2.Server{}),
-	}, nil
+		Handler: mux,
+	}
+	s.Protocols = new(http.Protocols)
+	s.Protocols.SetHTTP1(true)
+	s.Protocols.SetUnencryptedHTTP2(true)
+
+	return s, nil
 }
