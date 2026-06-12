@@ -135,7 +135,7 @@ task docker:build:kafka
 task docker:up:kafka
 
 # 3) Смотреть логи
-task docker:logs:service
+task docker:logs:services
 
 ```
 
@@ -150,7 +150,7 @@ task docker:build:kafka
 task docker:up:kafka:grpc
 
 # 3) Смотреть логи
-task docker:logs:service
+task docker:logs:services
 
 ```
 
@@ -224,6 +224,23 @@ config/                 - конфигурационные файлы
 
 
 ## Телеметрия
+
+### Запуск с телеметрией
+
+```bash
+
+# 1) Собрать образы
+task docker:build:kafka
+
+# 2) Поднять Postgres + Bot + Scrapper(gRPC) + Agent + telemetry
+# Команда ниже является аналогом
+# docker compose -f .\docker-compose.yaml -f .\docker-compose.kafka.yaml -f .\docker-compose.telemetry.yaml --profile kafka-grpc up -d --wait
+task docker:up:kafka:grpc
+
+# 3) Смотреть логи
+task docker:logs:services
+
+```
 
 ### Архитерктура
 
